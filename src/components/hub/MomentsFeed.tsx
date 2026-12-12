@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom'
 import Hls from 'hls.js'
 import {
   BadgeCheck,
+  ChevronDown,
+  ChevronUp,
   Download,
   Eye,
   Film,
@@ -57,6 +59,10 @@ function MomentCard({
   mine,
   active,
   muted,
+  hasPrev,
+  hasNext,
+  onPrev,
+  onNext,
   onToggleMute,
   onLike,
   onDelete,
@@ -68,6 +74,10 @@ function MomentCard({
   mine: boolean
   active: boolean
   muted: boolean
+  hasPrev: boolean
+  hasNext: boolean
+  onPrev: () => void
+  onNext: () => void
   onToggleMute: () => void
   onLike: (m: HubMoment) => void
   onDelete: (id: number) => void
@@ -76,13 +86,16 @@ function MomentCard({
 }) {
   const [audio, setAudio] = useState<'sub' | 'dub'>(moment.audio === 'dub' ? 'dub' : 'sub')
   const [streamUrl, setStreamUrl] = useState<string | null>(null)
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [buffering, setBuffering] = useState(true)
   const [err, setErr] = useState<string | null>(null)
   const [paused, setPaused] = useState(false)
   const [progress, setProgress] = useState(0)
+  const [controlsVisible, setControlsVisible] = useState(true)
   const [reportOpen, setReportOpen] = useState(false)
   const videoRef = useRef<HTMLVideoElement>(null)
   const hlsRef = useRef<Hls | null>(null)
+  const hideTimerRef = useRef<number | null>(null)
 
   const serverStatus = resolveWebMomentServer(moment.server_id)
   const startSec = moment.start_ms / 1000
@@ -90,11 +103,28 @@ function MomentCard({
   const clipLen = Math.max(1, endSec - startSec)
   const author = moment.dname || moment.uname || 'Otaku'
 
+  const bumpControls = useCallback(() => {
+    setControlsVisible(true)
+    if (hideTimerRef.current != null) window.clearTimeout(hideTimerRef.current)
+    hideTimerRef.current = window.setTimeout(() => {
+      if (!paused) setControlsVisible(false)
+    }, 3000)
+  }, [paused])
+
+  useEffect(() => {
+    bumpControls()
+    return () => {
+      if (hideTimerRef.current != null) window.clearTimeout(hideTimerRef.current)
+    }
+  }, [bumpControls, active])
+
   useEffect(() => {
     if (!active || serverStatus.mode !== 'web') return
     let alive = true
     setLoading(true)
+    setBuffering(true)
     setErr(null)
+    setStreamUrl(null)
     void fetchStream({
       id: Number(moment.anime_id),
       ep: moment.episode,
@@ -109,6 +139,7 @@ function MomentCard({
       .catch((e) => {
         if (!alive) return
         setErr(e instanceof Error ? e.message : 'Stream unavailable')
+        setBuffering(false)
       })
       .finally(() => {
         if (alive) setLoading(false)
@@ -130,7 +161,13 @@ function MomentCard({
     const startPlayback = () => {
       v.currentTime = startSec
       v.muted = muted
-      if (!paused) void v.play().catch(() => {})
+      if (!paused) {
+        void v.play().catch(() => {
+          // Autoplay with audio may be blocked by browser before user gesture; fallback to muted play
+          v.muted = true
+          void v.play().catch(() => {})
+        })
+      }
     }
 
     if (streamUrl.includes('.m3u8') && Hls.isSupported()) {
@@ -139,6 +176,12 @@ function MomentCard({
       hls.loadSource(streamUrl)
       hls.attachMedia(v)
       hls.on(Hls.Events.MANIFEST_PARSED, startPlayback)
+      hls.on(Hls.Events.ERROR, (_ev, data) => {
+        if (data.fatal) {
+          setErr('Stream failed to load on this server')
+          setBuffering(false)
+        }
+      })
     } else {
       v.src = streamUrl
       v.addEventListener('loadedmetadata', startPlayback, { once: true })
@@ -157,24 +200,51 @@ function MomentCard({
 
   useEffect(() => {
     const v = videoRef.current
-    if (!v || !active) return
+    if (!v || !active || !streamUrl) return
     if (paused) v.pause()
     else void v.play().catch(() => {})
-  }, [paused, active])
+  }, [paused, active, streamUrl])
+
+  const showOverlay = controlsVisible || paused || loading || buffering || Boolean(err)
 
   return (
     <article
       ref={(el) => observe(el, moment.id)}
       data-moment-id={moment.id}
-      className="relative mx-auto w-full max-w-md overflow-hidden rounded-3xl border border-border/60 bg-black shadow-2xl"
+      onMouseMove={bumpControls}
+      onTouchStart={bumpControls}
+      className="relative mx-auto flex w-full max-w-md snap-center items-center justify-center"
     >
-      <div className="relative aspect-[9/14] w-full bg-black">
+      <div className="relative aspect-[9/14] w-full overflow-hidden rounded-3xl border border-border/60 bg-black shadow-2xl">
+        {/* Background cover poster while loading/buffering */}
+        {moment.anime_cover && (loading || buffering || !streamUrl) && serverStatus.mode === 'web' && (
+          <img
+            src={moment.anime_cover}
+            alt={moment.anime_title}
+            className="pointer-events-none absolute inset-0 size-full object-cover opacity-35 blur-md scale-105"
+          />
+        )}
+
         {serverStatus.mode === 'web' ? (
           <>
             <video
               ref={videoRef}
               playsInline
-              onClick={() => setPaused((p) => !p)}
+              onClick={() => {
+                if (!controlsVisible) {
+                  bumpControls()
+                } else {
+                  setPaused((p) => !p)
+                  bumpControls()
+                }
+              }}
+              onWaiting={() => setBuffering(true)}
+              onCanPlay={() => setBuffering(false)}
+              onPlaying={() => setBuffering(false)}
+              onError={() => {
+                setErr('Video playback error')
+                setBuffering(false)
+              }}
               onTimeUpdate={(e) => {
                 const v = e.currentTarget
                 if (v.currentTime >= endSec) {
@@ -186,12 +256,17 @@ function MomentCard({
               }}
               className="size-full cursor-pointer object-cover"
             />
-            {loading && (
-              <div className="pointer-events-none absolute inset-0 grid place-items-center bg-black/50">
-                <Loader2 className="size-8 animate-spin text-white" />
+            {(loading || buffering) && !err && (
+              <div className="pointer-events-none absolute inset-0 grid place-items-center bg-black/40">
+                <div className="flex flex-col items-center gap-2">
+                  <Loader2 className="size-9 animate-spin text-white" />
+                  <span className="text-[11px] font-semibold text-white/80">
+                    {loading ? 'Resolving stream…' : 'Buffering…'}
+                  </span>
+                </div>
               </div>
             )}
-            {paused && !loading && (
+            {paused && !loading && !buffering && !err && (
               <div className="pointer-events-none absolute inset-0 grid place-items-center">
                 <span className="grid size-14 place-items-center rounded-full bg-black/60 text-white backdrop-blur">
                   <Play className="size-7 fill-current" />
@@ -260,8 +335,13 @@ function MomentCard({
           </div>
         )}
 
-        {/* Top controls */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between bg-gradient-to-b from-black/75 to-transparent p-3.5">
+        {/* Top controls (auto-hide after 3s) */}
+        <div
+          className={cn(
+            'pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between bg-gradient-to-b from-black/75 to-transparent p-3.5 transition-opacity duration-300',
+            showOverlay ? 'opacity-100' : 'opacity-0',
+          )}
+        >
           <div className="pointer-events-auto flex items-center gap-2">
             {Boolean(moment.is_nsfw) && (
               <span className="rounded-full bg-rose-500/85 px-2 py-0.5 text-[10px] font-bold text-white">
@@ -270,16 +350,25 @@ function MomentCard({
             )}
             <button
               type="button"
-              onClick={() => setAudio((a) => (a === 'sub' ? 'dub' : 'sub'))}
+              onClick={() => {
+                setAudio((a) => (a === 'sub' ? 'dub' : 'sub'))
+                bumpControls()
+              }}
               className="rounded-full bg-black/60 px-2.5 py-1 text-[11px] font-bold uppercase text-white backdrop-blur hover:bg-black/80"
             >
               {audio}
             </button>
+            <span className="rounded-full bg-black/50 px-2 py-1 text-[10px] font-semibold text-white/75 backdrop-blur">
+              {moment.server_id}
+            </span>
           </div>
           {serverStatus.mode === 'web' && (
             <button
               type="button"
-              onClick={onToggleMute}
+              onClick={() => {
+                onToggleMute()
+                bumpControls()
+              }}
               aria-label={muted ? 'Unmute' : 'Mute'}
               className="pointer-events-auto grid size-8 place-items-center rounded-full bg-black/60 text-white backdrop-blur hover:bg-black/80"
             >
@@ -288,10 +377,15 @@ function MomentCard({
           )}
         </div>
 
-        {/* Bottom overlay info + actions */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/55 to-transparent p-4 pt-12">
+        {/* Bottom overlay: Media Card + Author + Actions + Seek Bar (auto-hide after 3s) */}
+        <div
+          className={cn(
+            'pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/65 to-transparent p-4 pt-12 transition-opacity duration-300',
+            showOverlay ? 'opacity-100' : 'opacity-0',
+          )}
+        >
           <div className="flex items-end justify-between gap-3">
-            <div className="pointer-events-auto min-w-0 flex-1 space-y-1.5 text-white">
+            <div className={cn('min-w-0 flex-1 space-y-2 text-white', showOverlay ? 'pointer-events-auto' : 'pointer-events-none')}>
               <Link
                 to={`/u/${encodeURIComponent(moment.uname || moment.uid)}`}
                 className="inline-flex items-center gap-2"
@@ -304,18 +398,36 @@ function MomentCard({
                 <span className="text-[11px] text-white/60">· {ago(moment.ts)}</span>
               </Link>
               {moment.caption && <p className="text-sm leading-snug text-white/95">{moment.caption}</p>}
-              <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                <Link
-                  to={`/watch/${moment.anime_id}?ep=${moment.episode}`}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-xs font-bold text-white hover:opacity-90"
-                >
-                  <Play className="size-3 fill-current" />
-                  Watch {moment.anime_title} · Ep {moment.episode}
-                </Link>
-              </div>
+
+              {/* Media Card */}
+              <Link
+                to={`/watch/${moment.anime_id}?ep=${moment.episode}`}
+                className="flex items-center gap-2.5 rounded-2xl border border-white/15 bg-black/65 p-2 backdrop-blur-md transition hover:border-accent"
+              >
+                {moment.anime_cover ? (
+                  <img
+                    src={moment.anime_cover}
+                    alt={moment.anime_title}
+                    className="h-11 w-8 shrink-0 rounded-lg object-cover"
+                  />
+                ) : (
+                  <span className="grid h-11 w-8 shrink-0 place-items-center rounded-lg bg-white/10">
+                    <Film className="size-4 text-white/70" />
+                  </span>
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-bold text-white">{moment.anime_title}</p>
+                  <p className="mt-0.5 text-[10.5px] font-medium text-white/70">
+                    Episode {moment.episode} · {audio.toUpperCase()} · {moment.server_id}
+                  </p>
+                </div>
+                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-accent text-white">
+                  <Play className="size-3.5 fill-current" />
+                </span>
+              </Link>
             </div>
 
-            <div className="pointer-events-auto flex flex-col items-center gap-3 text-white">
+            <div className={cn('flex flex-col items-center gap-3 text-white', showOverlay ? 'pointer-events-auto' : 'pointer-events-none')}>
               <button
                 type="button"
                 onClick={() => onLike(moment)}
@@ -361,11 +473,42 @@ function MomentCard({
                 const frac = Number(e.target.value)
                 setProgress(frac)
                 if (videoRef.current) videoRef.current.currentTime = startSec + frac * clipLen
+                bumpControls()
               }}
-              className="pointer-events-auto mt-3 h-1 w-full cursor-pointer accent-accent"
+              className={cn(
+                'mt-3 h-1 w-full cursor-pointer accent-accent',
+                showOverlay ? 'pointer-events-auto' : 'pointer-events-none',
+              )}
             />
           )}
         </div>
+      </div>
+
+      {/* Reels-style Up / Down arrows on desktop */}
+      <div
+        className={cn(
+          'ml-3 hidden flex-col gap-2 transition-opacity duration-300 sm:flex',
+          showOverlay ? 'opacity-100' : 'opacity-40 hover:opacity-100',
+        )}
+      >
+        <button
+          type="button"
+          disabled={!hasPrev}
+          onClick={onPrev}
+          aria-label="Previous moment"
+          className="grid size-10 place-items-center rounded-full border border-border/60 bg-card text-foreground shadow transition hover:border-accent disabled:opacity-30"
+        >
+          <ChevronUp className="size-5" />
+        </button>
+        <button
+          type="button"
+          disabled={!hasNext}
+          onClick={onNext}
+          aria-label="Next moment"
+          className="grid size-10 place-items-center rounded-full border border-border/60 bg-card text-foreground shadow transition hover:border-accent disabled:opacity-30"
+        >
+          <ChevronDown className="size-5" />
+        </button>
       </div>
 
       <Dialog open={reportOpen} onOpenChange={setReportOpen}>
@@ -401,6 +544,7 @@ export function MomentsFeed({ onNeedAuth }: { onNeedAuth: () => void }) {
   const [activeId, setActiveId] = useState<number | null>(null)
   const [muted, setMuted] = useState(false)
   const viewedRef = useRef<Set<number>>(new Set())
+  const cardElsRef = useRef<Map<number, HTMLElement>>(new Map())
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -421,8 +565,37 @@ export function MomentsFeed({ onNeedAuth }: { onNeedAuth: () => void }) {
     return () => window.removeEventListener('zk:nsfw_changed', onNsfw)
   }, [load])
 
+  const scrollToIndex = useCallback((idx: number) => {
+    const target = moments[idx]
+    if (!target) return
+    const el = cardElsRef.current.get(target.id)
+    el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }, [moments])
+
+  // Keyboard ArrowUp / ArrowDown Reels navigation
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
+      const curIdx = moments.findIndex((m) => m.id === activeId)
+      if (curIdx < 0) return
+      if (e.key === 'ArrowDown' && curIdx < moments.length - 1) {
+        e.preventDefault()
+        scrollToIndex(curIdx + 1)
+      } else if (e.key === 'ArrowUp' && curIdx > 0) {
+        e.preventDefault()
+        scrollToIndex(curIdx - 1)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [moments, activeId, scrollToIndex])
+
   const observe = useCallback((el: HTMLElement | null, id: number) => {
-    if (!el) return
+    if (!el) {
+      cardElsRef.current.delete(id)
+      return
+    }
+    cardElsRef.current.set(id, el)
     const io = new IntersectionObserver(
       (entries) => {
         if (!entries[0]?.isIntersecting) return
@@ -478,7 +651,7 @@ export function MomentsFeed({ onNeedAuth }: { onNeedAuth: () => void }) {
         <Film className="mx-auto size-10 text-muted" />
         <p className="mt-3 font-display text-lg font-bold">No anime moments yet</p>
         <p className="mx-auto mt-1 max-w-xs text-xs text-muted">
-          Share 5–60s anime clips directly from the Zenkai APK player to feature them here.
+          Share 5–60s anime clips directly from the Zenkai player to feature them here.
         </p>
         <Button variant="ghost" size="sm" className="mt-4" onClick={() => void load()}>
           Refresh
@@ -488,8 +661,8 @@ export function MomentsFeed({ onNeedAuth }: { onNeedAuth: () => void }) {
   }
 
   return (
-    <div className="space-y-6 px-3 py-5">
-      {moments.map((m) => (
+    <div className="snap-y snap-mandatory space-y-6 px-3 py-5">
+      {moments.map((m, i) => (
         <MomentCard
           key={m.id}
           moment={m}
@@ -497,6 +670,10 @@ export function MomentsFeed({ onNeedAuth }: { onNeedAuth: () => void }) {
           mine={user?.id === m.uid}
           active={activeId === m.id}
           muted={muted}
+          hasPrev={i > 0}
+          hasNext={i < moments.length - 1}
+          onPrev={() => scrollToIndex(i - 1)}
+          onNext={() => scrollToIndex(i + 1)}
           onToggleMute={() => setMuted((v) => !v)}
           onLike={onLike}
           onDelete={onDelete}
