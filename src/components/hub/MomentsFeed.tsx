@@ -137,8 +137,8 @@ function MomentCard({
     })
       .then((res) => {
         if (!alive) return
-        setStreamUrl(res.streamUrl)
-        setFallbackUrl(res.fallbackStreamUrl || null)
+        setStreamUrl(res.fallbackStreamUrl || res.streamUrl)
+        setFallbackUrl(res.streamUrl !== res.fallbackStreamUrl ? res.streamUrl : null)
       })
       .catch((e) => {
         if (!alive) return
