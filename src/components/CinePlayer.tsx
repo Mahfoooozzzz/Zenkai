@@ -2680,7 +2680,24 @@ const slider = (label: string, key: 'opacity' | 'lh' | 'width' | 'blur' | 'scale
                   <b>{fmt((tipF ?? 0) * dur)}</b>
                 </div>
               </div>
-              <span className="zp-tm r">{fmt(dur)}</span>
+              <div className="flex flex-col items-end gap-0.5">
+                {dur > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const v = vid.current
+                      if (v && Number.isFinite(v.duration)) {
+                        v.currentTime = Math.min(v.duration, v.currentTime + 85)
+                      }
+                    }}
+                    title="Skip +85s (OP/ED)"
+                    className="rounded bg-white/20 px-1.5 py-0.5 text-[10px] font-bold text-white hover:bg-white/35"
+                  >
+                    +85s
+                  </button>
+                )}
+                <span className="zp-tm r">{fmt(dur)}</span>
+              </div>
             </div>
 
             <div className="zp-cr">
