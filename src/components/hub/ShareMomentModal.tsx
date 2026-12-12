@@ -57,7 +57,7 @@ export function ShareMomentBar({
     const s = Math.max(0, cur - 10)
     const e = Math.min(maxDur, Math.max(s + 15, cur + 10))
     setStartSec(s)
-    setEndSec(Math.min(s + 60, e))
+    setEndSec(e)
     setPlayheadSec(s)
     setCaption('')
     setIsNsfw(false)
@@ -81,7 +81,7 @@ export function ShareMomentBar({
   if (!open) return null
 
   const clipLen = Math.round(endSec - startSec)
-  const validRange = clipLen >= 5 && clipLen <= 60
+  const validRange = clipLen >= 5
 
   const secFromClientX = (clientX: number) => {
     const rect = trackRef.current?.getBoundingClientRect()
@@ -96,11 +96,10 @@ export function ShareMomentBar({
       const nextS = Math.min(target, maxDur - 5)
       setStartSec(nextS)
       if (endSec < nextS + 5) setEndSec(Math.min(maxDur, nextS + 5))
-      else if (endSec > nextS + 60) setEndSec(nextS + 60)
       if (videoEl) videoEl.currentTime = nextS
       setPlayheadSec(nextS)
     } else if (draggingRef.current === 'end') {
-      const nextE = Math.max(startSec + 5, Math.min(target, Math.min(maxDur, startSec + 60)))
+      const nextE = Math.max(startSec + 5, Math.min(target, maxDur))
       setEndSec(nextE)
       if (videoEl) videoEl.currentTime = nextE
       setPlayheadSec(nextE)
