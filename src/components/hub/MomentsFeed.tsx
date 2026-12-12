@@ -170,7 +170,7 @@ function MomentCard({
       }
     }
 
-    if (streamUrl.includes('.m3u8') && Hls.isSupported()) {
+    if (!streamUrl.includes('.mp4') && Hls.isSupported()) {
       const hls = new Hls({ enableWorker: true })
       hlsRef.current = hls
       hls.loadSource(streamUrl)
