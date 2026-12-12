@@ -11,12 +11,14 @@ import {
   Flag,
   Heart,
   Loader2,
+  MessageCircle,
   Play,
   Trash2,
   Volume2,
   VolumeX,
 } from 'lucide-react'
 import { Avatar } from '../Avatar'
+import { CommentsSection } from '../CommentsSection'
 import { Button } from '../ui/button'
 import { ConfirmDialog } from '../ui/alert-dialog'
 import { Dialog, DialogContent, DialogTitle } from '../ui/dialog'
@@ -94,6 +96,7 @@ function MomentCard({
   const [paused, setPaused] = useState(false)
   const [progress, setProgress] = useState(0)
   const [controlsVisible, setControlsVisible] = useState(true)
+  const [commentsOpen, setCommentsOpen] = useState(false)
   const [reportOpen, setReportOpen] = useState(false)
   const videoRef = useRef<HTMLVideoElement>(null)
   const hlsRef = useRef<Hls | null>(null)
@@ -445,6 +448,18 @@ function MomentCard({
                 <Heart className={cn('size-6', liked && 'fill-rose-500 text-rose-500')} />
                 <span className="tabular-nums">{moment.score}</span>
               </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCommentsOpen(true)
+                  bumpControls()
+                }}
+                aria-label="Comments"
+                className="flex flex-col items-center gap-0.5 text-xs font-semibold"
+              >
+                <MessageCircle className="size-6" />
+                <span className="text-[10px]">Chat</span>
+              </button>
               <div className="flex flex-col items-center gap-0.5 text-[11px] text-white/75">
                 <Eye className="size-5" />
                 <span className="tabular-nums">{moment.views}</span>
@@ -520,6 +535,24 @@ function MomentCard({
         </button>
       </div>
 
+      <Dialog open={commentsOpen} onOpenChange={setCommentsOpen}>
+        <DialogContent className="max-h-[82dvh] overflow-y-auto sm:max-w-lg">
+          <DialogTitle className="px-5 pt-5 text-base font-bold">
+            Moment Comments · {moment.anime_title}
+          </DialogTitle>
+          <div className="px-5 pb-5 pt-2">
+            <CommentsSection
+              targetId={`moment:${moment.id}`}
+              targetType="hub"
+              targetTitle={moment.anime_title}
+              inlineExpandable
+              alwaysOpen
+              borderless
+            />
+          </div>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={reportOpen} onOpenChange={setReportOpen}>
         <DialogContent className="sm:max-w-xs">
           <DialogTitle className="px-5 pt-5 text-base font-bold">Report moment</DialogTitle>
@@ -545,32 +578,42 @@ function MomentCard({
   )
 }
 
+let cachedMoments: { moments: HubMoment[]; myVotes: Record<string, number>; uid: string | null } | null = null
+
 export function MomentsFeed({ onNeedAuth }: { onNeedAuth: () => void }) {
   const { user } = useAuth()
-  const [moments, setMoments] = useState<HubMoment[]>([])
-  const [myVotes, setMyVotes] = useState<Record<string, number>>({})
-  const [loading, setLoading] = useState(true)
-  const [activeId, setActiveId] = useState<number | null>(null)
+  const uid = user?.id ?? null
+  const [moments, setMoments] = useState<HubMoment[]>(() => (cachedMoments?.uid === uid ? cachedMoments.moments : []))
+  const [myVotes, setMyVotes] = useState<Record<string, number>>(() => (cachedMoments?.uid === uid ? cachedMoments.myVotes : {}))
+  const [loading, setLoading] = useState(() => !(cachedMoments && cachedMoments.uid === uid && cachedMoments.moments.length > 0))
+  const [activeId, setActiveId] = useState<number | null>(() => (cachedMoments?.uid === uid ? cachedMoments.moments[0]?.id ?? null : null))
   const [muted, setMuted] = useState(false)
   const [deleteId, setDeleteId] = useState<number | null>(null)
   const viewedRef = useRef<Set<number>>(new Set())
   const cardElsRef = useRef<Map<number, HTMLElement>>(new Map())
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (force = false) => {
+    if (!force && cachedMoments && cachedMoments.uid === uid && cachedMoments.moments.length > 0) {
+      setMoments(cachedMoments.moments)
+      setMyVotes(cachedMoments.myVotes)
+      setLoading(false)
+      return
+    }
     setLoading(true)
     try {
       const res = await fetchHubMoments({ sort: 'hot', limit: 20, nsfw: canViewNsfw(user) })
+      cachedMoments = { moments: res.moments, myVotes: res.myVotes, uid }
       setMoments(res.moments)
       setMyVotes(res.myVotes)
       if (res.moments[0]) setActiveId(res.moments[0].id)
     } finally {
       setLoading(false)
     }
-  }, [user])
+  }, [uid]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    void load()
-    const onNsfw = () => void load()
+    void load(false)
+    const onNsfw = () => void load(true)
     window.addEventListener('zk:nsfw_changed', onNsfw)
     return () => window.removeEventListener('zk:nsfw_changed', onNsfw)
   }, [load])
@@ -663,7 +706,7 @@ export function MomentsFeed({ onNeedAuth }: { onNeedAuth: () => void }) {
         <p className="mx-auto mt-1 max-w-xs text-xs text-muted">
           Share 5–60s anime clips directly from the Zenkai player to feature them here.
         </p>
-        <Button variant="ghost" size="sm" className="mt-4" onClick={() => void load()}>
+        <Button variant="ghost" size="sm" className="mt-4" onClick={() => void load(true)}>
           Refresh
         </Button>
       </div>

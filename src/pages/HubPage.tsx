@@ -161,11 +161,17 @@ export default function HubPage() {
     }
   }, [sort, query, focusPostId])
 
+  const lastLoadedKeyRef = useRef<string | null>(null)
   useEffect(() => {
     if (tab !== 'posts') return
-    const t = window.setTimeout(() => void loadFeed(), query ? 250 : 0)
+    const key = `${sort}:${query}:${focusPostId ?? ''}`
+    if (lastLoadedKeyRef.current === key && posts.length > 0) return
+    const t = window.setTimeout(() => {
+      lastLoadedKeyRef.current = key
+      void loadFeed()
+    }, query ? 250 : 0)
     return () => window.clearTimeout(t)
-  }, [tab, loadFeed, query])
+  }, [tab, loadFeed, query, sort, focusPostId, posts.length])
 
   useEffect(() => {
     const onNsfw = () => { if (tab === 'posts') void loadFeed() }
