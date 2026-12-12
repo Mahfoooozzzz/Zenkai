@@ -389,3 +389,28 @@ export async function reportHubTarget(
   })
   return r.ok
 }
+
+export async function createHubMoment(payload: {
+  anime_id: string
+  anime_title: string
+  anime_cover?: string | null
+  episode: number
+  server_id: string
+  audio: 'sub' | 'dub'
+  start_ms: number
+  end_ms: number
+  caption: string
+  is_nsfw?: boolean
+}): Promise<HubMoment> {
+  const headers = { 'Content-Type': 'application/json', ...(await authHeaders()) }
+  const r = await fetch(`${apiBase()}/api/hub/moments`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(payload),
+  })
+  const j = (await r.json().catch(() => ({}))) as { moment?: HubMoment; error?: string }
+  if (!r.ok || !j.moment) {
+    throw new Error(j.error || 'Could not share moment')
+  }
+  return j.moment
+}

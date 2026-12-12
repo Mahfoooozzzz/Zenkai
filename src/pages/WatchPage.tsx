@@ -20,6 +20,7 @@ import {
   movieRoomPath,
 } from '../lib/watchRooms'
 import { WatchTogetherModal } from '../components/WatchTogetherModal'
+import { ShareMomentModal } from '../components/hub/ShareMomentModal'
 import { LiveReactionsOverlay } from '../components/LiveReactionsOverlay'
 import { PartyChatPanel } from '../components/PartyChatPanel'
 import { ChangeShowModal } from '../components/ChangeShowModal'
@@ -113,6 +114,7 @@ export default function WatchPage() {
   const me = useProfile()
   const wide = useMedia('(min-width: 1280px)') // three columns: details | player | party or recommendations
   const [watchModalOpen, setWatchModalOpen] = useState(false)
+  const [shareMomentOpen, setShareMomentOpen] = useState(false)
   const [room, setRoom] = useState<WatchTogetherRoom | null>(null)
   const [peers, setPeers] = useState<PeerMember[]>([])
   const [chatMessages, setChatMessages] = useState<WatchChatMessage[]>([])
@@ -1129,6 +1131,19 @@ export default function WatchPage() {
                 <span>{room ? `Party (${peers.length})` : 'Watch Together'}</span>
                 {room && <span className="size-1.5 rounded-full bg-foreground" />}
               </button>
+              {server.kind === 'direct' && (
+                <button
+                  type="button"
+                  onClick={() => setShareMomentOpen(true)}
+                  className={cn(
+                    pill,
+                    'inline-flex items-center gap-1.5 border border-border bg-card/60 text-foreground transition hover:border-accent active:scale-95',
+                  )}
+                >
+                  <Film className="size-4" />
+                  <span>Share Moment</span>
+                </button>
+              )}
               <button
                 disabled={!hasPrev || Boolean(room && !room.isHost)}
                 onClick={() => prev && go({ ep: prev }, false)}
@@ -1981,6 +1996,18 @@ export default function WatchPage() {
           </div>
         </div>
       )}
+      <ShareMomentModal
+        open={shareMomentOpen}
+        onOpenChange={setShareMomentOpen}
+        animeId={String(id)}
+        animeTitle={title}
+        animeCover={a?.coverImage?.large || null}
+        episode={ep}
+        serverId={server.id}
+        audio={audio}
+        currentTimeSec={videoElRef.current?.currentTime || 0}
+        durationSec={videoElRef.current?.duration || 1440}
+      />
     </main>
     <Footer />
     </>
