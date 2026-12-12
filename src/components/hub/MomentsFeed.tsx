@@ -87,6 +87,7 @@ function MomentCard({
 }) {
   const [audio, setAudio] = useState<'sub' | 'dub'>(moment.audio === 'dub' ? 'dub' : 'sub')
   const [streamUrl, setStreamUrl] = useState<string | null>(null)
+  const [fallbackUrl, setFallbackUrl] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [buffering, setBuffering] = useState(true)
   const [err, setErr] = useState<string | null>(null)
@@ -126,6 +127,7 @@ function MomentCard({
     setBuffering(true)
     setErr(null)
     setStreamUrl(null)
+    setFallbackUrl(null)
     void fetchStream({
       id: Number(moment.anime_id),
       ep: moment.episode,
@@ -136,6 +138,7 @@ function MomentCard({
       .then((res) => {
         if (!alive) return
         setStreamUrl(res.streamUrl)
+        setFallbackUrl(res.fallbackStreamUrl || null)
       })
       .catch((e) => {
         if (!alive) return
@@ -179,8 +182,13 @@ function MomentCard({
       hls.on(Hls.Events.MANIFEST_PARSED, startPlayback)
       hls.on(Hls.Events.ERROR, (_ev, data) => {
         if (data.fatal) {
-          setErr('Stream failed to load on this server')
-          setBuffering(false)
+          if (fallbackUrl && fallbackUrl !== streamUrl) {
+            setStreamUrl(fallbackUrl)
+            setFallbackUrl(null)
+          } else {
+            setErr('Stream failed to load on this server')
+            setBuffering(false)
+          }
         }
       })
     } else {
