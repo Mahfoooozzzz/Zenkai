@@ -22,6 +22,7 @@ import { MovieSearchModal } from './components/MovieSearchModal'
 import { SearchModal } from './components/SearchModal'
 import { ChangelogModal } from './components/ChangelogModal'
 import { ChooseUsernameModal } from './components/ChooseUsernameModal'
+import { AgeGateModal } from './components/AgeGateModal'
 import { SystemLevelUpModal } from './components/ascension/SystemLevelUpModal'
 import { evaluateDailyLoginStreak } from './lib/ascension/ascensionStore'
 import { useTrackHistory } from './lib/backToDetails'
@@ -273,6 +274,7 @@ export default function App() {
       <ShieldGate />
       <ChangelogModal />
       <ChooseUsernameModal />
+      <AgeGateModal />
       <PreReleaseNotice enabled={!isApi && !isEmbed && !reader && !isWatchPath(pathname) && !isCall && !isMessages && pathname !== '/busted'} />
       <WelcomeNotes enabled={!isApi && !isEmbed && !reader && !isWatchPath(pathname) && !isCall && !isMessages && pathname !== '/busted'} />
       {!isApi && !isEmbed && !reader && !isWatchPath(pathname) && pathname !== '/busted' && <ApiIntro />}

@@ -1,6 +1,6 @@
 import { memo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { BadgeCheck, Bookmark, Eye, Film, Heart, MessageCircle, MoreHorizontal, Pin, Share2, Trash2, UserMinus, UserPlus } from 'lucide-react'
+import { BadgeCheck, Bookmark, Eye, Film, Flag, Heart, MessageCircle, MoreHorizontal, Pin, Share2, Trash2, UserMinus, UserPlus } from 'lucide-react'
 import { Avatar } from '../Avatar'
 import { CommentsSection } from '../CommentsSection'
 import { EmojiImg } from '../EmojiImg'
@@ -103,6 +103,7 @@ export interface PostCardProps {
   onDelete: (id: number) => void
   onToggleComments: (id: number) => void
   onShowLikes: (id: number) => void
+  onReport?: (id: number, reason: string) => void
   observe: (el: HTMLElement | null, id: number) => void
 }
 
@@ -113,6 +114,7 @@ export const PostCard = memo(function PostCard(p: PostCardProps) {
   const media = parseMediaList(post.media_json)
   const liked = p.myVote === 1
   const [burst, setBurst] = useState(false)
+  const [reportOpen, setReportOpen] = useState(false)
 
   const share = () => {
     const url = `${location.origin}/hub?post=${post.id}`
@@ -189,20 +191,30 @@ export const PostCard = memo(function PostCard(p: PostCardProps) {
                   {Boolean(post.is_pinned) ? 'Unpin post' : 'Pin post'}
                 </DropdownMenuItem>
               )}
-              {p.mine && (
+              {p.mine ? (
                 <DropdownMenuItem danger onSelect={() => p.onDelete(post.id)}>
                   <Trash2 />
                   Delete post
                 </DropdownMenuItem>
-              )}
+              ) : p.onReport ? (
+                <DropdownMenuItem danger onSelect={() => setReportOpen(true)}>
+                  <Flag />
+                  Report post
+                </DropdownMenuItem>
+              ) : null}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
 
         {Boolean(post.is_pinned) && (
-          <div className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-semibold text-accent">
+          <div className="mt-1.5 mr-1.5 inline-flex items-center gap-1 rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-semibold text-accent">
             <Pin className="size-3 fill-current" />
             Pinned
+          </div>
+        )}
+        {Boolean(post.is_nsfw) && (
+          <div className="mt-1.5 mr-1.5 inline-flex items-center gap-1 rounded-full bg-rose-500/15 px-2 py-0.5 text-[11px] font-bold text-rose-400">
+            18+ NSFW
           </div>
         )}
         {p.focused && (
@@ -215,6 +227,7 @@ export const PostCard = memo(function PostCard(p: PostCardProps) {
           <p className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-semibold text-accent">
             <Film className="size-4" />
             {post.anime_title}
+            {post.anime_episode ? ` · Ep ${post.anime_episode}` : ''}
           </p>
         )}
         <MediaGrid urls={media} title={post.title} />
@@ -248,6 +261,28 @@ export const PostCard = memo(function PostCard(p: PostCardProps) {
           </div>
         )}
       </div>
+
+      <Dialog open={reportOpen} onOpenChange={setReportOpen}>
+        <DialogContent className="sm:max-w-xs">
+          <DialogTitle className="px-5 pt-5 text-base font-bold">Report post</DialogTitle>
+          <div className="space-y-2 px-5 pb-5 pt-3">
+            {['Unmarked NSFW', 'Spam', 'Broken Stream'].map((reason) => (
+              <button
+                key={reason}
+                type="button"
+                onClick={() => {
+                  setReportOpen(false)
+                  p.onReport?.(post.id, reason)
+                }}
+                className="flex w-full items-center justify-between rounded-xl border border-border/60 bg-background/60 px-3.5 py-2.5 text-left text-sm font-medium text-foreground transition hover:bg-foreground/[0.06]"
+              >
+                <span>{reason}</span>
+                <Flag className="size-3.5 text-muted" />
+              </button>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
     </article>
   )
 })

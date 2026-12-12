@@ -9,6 +9,7 @@ import { CustomSelect } from '../components/CustomSelect'
 import { DISCORD_URL, REPO_URL, TELEGRAM_URL } from '../lib/app'
 import { getPrefs, savePrefs, type Audio } from '../lib/library'
 import { useWatchlistPrivacy } from '../lib/watchlistPrivacy'
+import { getNsfwPref, isUserAdult, setNsfwPref } from '../lib/ageGate'
 import { useProfile } from '../lib/profile'
 import { DIRECT } from '../lib/servers'
 import { toast } from '../lib/toast'
@@ -97,6 +98,11 @@ export default function ProfilePage() {
   const [editing, setEditing] = useState(false)
   const [editTab, setEditTab] = useState<SectionKey>('identity')
   const privacy = useWatchlistPrivacy(user?.id)
+  const adult = isUserAdult(user)
+  const [nsfwOn, setNsfwOn] = useState(() => adult && getNsfwPref())
+  useEffect(() => {
+    setNsfwOn(adult && getNsfwPref())
+  }, [adult])
 
   const [prefs, setPrefs] = useState(getPrefs)
   const [autoNext, setAutoNext] = useFlag('zk:autonext', true)
@@ -402,6 +408,53 @@ export default function ProfilePage() {
                 >
                   <Lock className="size-3.5" />
                   <span>Private</span>
+                </button>
+              </div>
+            </Row>
+
+            <Row
+              title="NSFW content (18+)"
+              hint={
+                !user
+                  ? 'Sign in and confirm you are 18+ to manage mature content in Zenkai Hub.'
+                  : !adult
+                    ? 'Locked — you must be 18 or older to view or post NSFW content.'
+                    : nsfwOn
+                      ? 'Enabled — 18+ posts and moments are visible in Zenkai Hub.'
+                      : 'Hidden — 18+ posts and moments are filtered out.'
+              }
+            >
+              <div className="inline-flex gap-1 rounded-full border border-border bg-card/60 p-1">
+                <button
+                  type="button"
+                  disabled={!adult}
+                  onClick={() => {
+                    setNsfwPref(false)
+                    setNsfwOn(false)
+                  }}
+                  aria-pressed={!nsfwOn}
+                  className={cn(
+                    'inline-flex h-8 items-center rounded-full px-3.5 text-sm font-semibold transition disabled:opacity-50',
+                    !nsfwOn ? 'bg-foreground text-background' : 'text-muted hover:text-foreground'
+                  )}
+                >
+                  Off
+                </button>
+                <button
+                  type="button"
+                  disabled={!adult}
+                  onClick={() => {
+                    if (!adult) return
+                    setNsfwPref(true)
+                    setNsfwOn(true)
+                  }}
+                  aria-pressed={nsfwOn}
+                  className={cn(
+                    'inline-flex h-8 items-center rounded-full px-3.5 text-sm font-semibold transition disabled:opacity-50',
+                    nsfwOn ? 'bg-foreground text-background' : 'text-muted hover:text-foreground'
+                  )}
+                >
+                  On
                 </button>
               </div>
             </Row>

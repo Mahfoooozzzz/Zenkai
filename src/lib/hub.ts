@@ -23,6 +23,8 @@ export interface HubPost {
   anime_id?: string | null
   anime_type?: string | null
   anime_title?: string | null
+  anime_episode?: number | null
+  is_nsfw?: number | boolean | null
   score: number
   comments_count: number
   views: number
@@ -64,6 +66,7 @@ export async function fetchHubFeed(params: {
   uid?: string
   offset?: number
   limit?: number
+  nsfw?: boolean
 }): Promise<{ posts: HubPost[]; myVotes: Record<string, number>; myBookmarks: Set<number>; followingUids: Set<string> }> {
   const qs = new URLSearchParams()
   if (params.sort) qs.set('sort', params.sort)
@@ -72,6 +75,7 @@ export async function fetchHubFeed(params: {
   if (params.uid) qs.set('uid', params.uid)
   if (params.offset) qs.set('offset', String(params.offset))
   if (params.limit) qs.set('limit', String(params.limit))
+  if (params.nsfw) qs.set('nsfw', '1')
   const headers = await authHeaders()
   const r = await fetch(`${apiBase()}/api/hub/feed?${qs.toString()}`, { headers })
   if (!r.ok) return { posts: [], myVotes: {}, myBookmarks: new Set(), followingUids: new Set() }
@@ -139,6 +143,8 @@ export async function createHubPost(payload: {
   anime_id?: string | null
   anime_type?: string | null
   anime_title?: string | null
+  anime_episode?: number | null
+  is_nsfw?: boolean
 }): Promise<HubPost | null> {
   const headers = { 'Content-Type': 'application/json', ...(await authHeaders()) }
   const r = await fetch(`${apiBase()}/api/hub/posts`, {
@@ -146,8 +152,11 @@ export async function createHubPost(payload: {
     headers,
     body: JSON.stringify(payload),
   })
-  if (!r.ok) return null
-  const j = (await r.json()) as { post?: HubPost }
+  const j = (await r.json().catch(() => ({}))) as { post?: HubPost; error?: string }
+  if (!r.ok) {
+    if (j.error) throw new Error(j.error)
+    return null
+  }
   return j.post ?? null
 }
 
@@ -293,4 +302,90 @@ export async function searchHubUsers(query: string): Promise<HubUserSearchResult
     .limit(8)
   if (error || !Array.isArray(data)) return []
   return (data as HubUserSearchResult[]).filter((u) => Boolean(u && u.username))
+}
+
+export interface HubMoment {
+  id: number
+  uid: string
+  uname?: string | null
+  dname?: string | null
+  avatar?: string | null
+  frame?: string | null
+  lvl?: number | null
+  verified?: number | boolean | null
+  anime_id: string
+  anime_title: string
+  anime_cover?: string | null
+  episode: number
+  server_id: string
+  audio: 'sub' | 'dub'
+  start_ms: number
+  end_ms: number
+  caption?: string | null
+  is_nsfw?: number | boolean | null
+  score: number
+  views: number
+  ts: number
+}
+
+export async function fetchHubMoments(params: {
+  sort?: 'hot' | 'latest' | 'top'
+  limit?: number
+  offset?: number
+  nsfw?: boolean
+} = {}): Promise<{ moments: HubMoment[]; myVotes: Record<string, number> }> {
+  const qs = new URLSearchParams()
+  if (params.sort) qs.set('sort', params.sort)
+  if (params.limit) qs.set('limit', String(params.limit))
+  if (params.offset) qs.set('offset', String(params.offset))
+  if (params.nsfw) qs.set('nsfw', '1')
+  const headers = await authHeaders()
+  const r = await fetch(`${apiBase()}/api/hub/moments?${qs.toString()}`, { headers })
+  if (!r.ok) return { moments: [], myVotes: {} }
+  const j = (await r.json()) as { moments?: HubMoment[]; my_votes?: Record<string, number> }
+  return {
+    moments: Array.isArray(j.moments) ? j.moments : [],
+    myVotes: j.my_votes ?? {},
+  }
+}
+
+export async function voteHubMoment(momentId: number, val: 0 | 1): Promise<number | null> {
+  const headers = { 'Content-Type': 'application/json', ...(await authHeaders()) }
+  const r = await fetch(`${apiBase()}/api/hub/moments/${momentId}/vote`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ val }),
+  })
+  if (!r.ok) return null
+  const j = (await r.json()) as { score?: number }
+  return typeof j.score === 'number' ? j.score : null
+}
+
+export async function recordMomentViews(ids: number[]): Promise<void> {
+  if (!ids.length) return
+  await fetch(`${apiBase()}/api/hub/moments/views`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids }),
+  }).catch(() => {})
+}
+
+export async function deleteHubMoment(momentId: number): Promise<boolean> {
+  const headers = await authHeaders()
+  const r = await fetch(`${apiBase()}/api/hub/moments/${momentId}`, { method: 'DELETE', headers })
+  return r.ok
+}
+
+export async function reportHubTarget(
+  targetType: 'post' | 'moment',
+  targetId: number,
+  reason: string,
+): Promise<boolean> {
+  const headers = { 'Content-Type': 'application/json', ...(await authHeaders()) }
+  const r = await fetch(`${apiBase()}/api/hub/report`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ target_type: targetType, target_id: targetId, reason }),
+  })
+  return r.ok
 }

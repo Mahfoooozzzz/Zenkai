@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { Film, ImagePlus, Loader2, Smile, X } from 'lucide-react'
+import { Film, ImagePlus, Loader2, ShieldAlert, Smile, X } from 'lucide-react'
 import { Avatar } from '../Avatar'
 import { EmojiPicker } from '../EmojiPicker'
 import { Button } from '../ui/button'
 import { Dialog, DialogContent, DialogTitle } from '../ui/dialog'
 import { createHubPost, uploadHubImage, type HubPost } from '../../lib/hub'
 import { toast } from '../../lib/toast'
+import { useAuth } from '../../context/AuthContext'
+import { isUserAdult } from '../../lib/ageGate'
 
 const MAX_FILES = 4
 
@@ -20,10 +22,14 @@ export function Composer({
   me: { name: string; avatar: string | null; frame: string | null }
   onPublished: (post: HubPost) => void
 }) {
+  const { user } = useAuth()
+  const adult = isUserAdult(user)
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
   const [anime, setAnime] = useState('')
+  const [episode, setEpisode] = useState('')
   const [animeOpen, setAnimeOpen] = useState(false)
+  const [isNsfw, setIsNsfw] = useState(false)
   const [files, setFiles] = useState<File[]>([])
   const [previews, setPreviews] = useState<string[]>([])
   const [emojiOpen, setEmojiOpen] = useState(false)
@@ -51,12 +57,23 @@ export function Composer({
     try {
       const media: string[] = []
       for (const f of files) media.push(await uploadHubImage(f))
-      const created = await createHubPost({ tag: '#Discussion', title: t, body: body.trim(), media, anime_title: anime.trim() || null })
+      const epNum = episode.trim() ? Math.max(1, Math.floor(Number(episode))) : null
+      const created = await createHubPost({
+        tag: '#Discussion',
+        title: t,
+        body: body.trim(),
+        media,
+        anime_title: anime.trim() || null,
+        anime_episode: epNum && Number.isFinite(epNum) ? epNum : null,
+        is_nsfw: adult && isNsfw,
+      })
       if (!created) return void toast('Could not publish post', 'error')
       setTitle('')
       setBody('')
       setAnime('')
+      setEpisode('')
       setAnimeOpen(false)
+      setIsNsfw(false)
       setEmojiOpen(false)
       setFiles([])
       setPreviews([])
@@ -99,6 +116,14 @@ export function Composer({
                   placeholder="Anime or movie title"
                   className="min-w-0 flex-1 bg-transparent text-sm font-semibold outline-none placeholder:text-muted/60"
                 />
+                <input
+                  type="number"
+                  min={1}
+                  value={episode}
+                  onChange={(e) => setEpisode(e.target.value.slice(0, 5))}
+                  placeholder="Ep #"
+                  className="w-16 rounded-lg border border-border/60 bg-background/60 px-2 py-1 text-xs font-semibold text-foreground outline-none placeholder:text-muted/60"
+                />
               </div>
             )}
             {previews.length > 0 && (
@@ -133,6 +158,18 @@ export function Composer({
             <Button variant="ghost" size="icon" aria-label="Tag anime or movie" onClick={() => setAnimeOpen((v) => !v)} className={animeOpen ? 'text-accent' : 'text-muted'}>
               <Film />
             </Button>
+            {adult && (
+              <button
+                type="button"
+                onClick={() => setIsNsfw((v) => !v)}
+                className={`ml-1 inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-bold transition ${
+                  isNsfw ? 'bg-rose-500/20 text-rose-400 ring-1 ring-rose-500/40' : 'text-muted hover:text-foreground'
+                }`}
+              >
+                <ShieldAlert className="size-3" />
+                18+
+              </button>
+            )}
             <span className="ml-2 text-xs tabular-nums text-muted">{files.length}/{MAX_FILES}</span>
           </div>
           <Button variant="accent" onClick={() => void publish()} disabled={!title.trim() || busy}>

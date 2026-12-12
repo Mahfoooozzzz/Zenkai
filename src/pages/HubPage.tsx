@@ -1,6 +1,6 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { BadgeCheck, Hash, Heart, ImagePlus, MessageCircle, PenLine, Plus, Search, X } from 'lucide-react'
+import { BadgeCheck, Film, Hash, Heart, ImagePlus, MessageCircle, PenLine, Plus, Search, X } from 'lucide-react'
 import { lazyRetry as lazy } from '../lib/lazyRetry'
 import { useAuth } from '../context/AuthContext'
 import { awardHubPostXp } from '../lib/ascension/ascensionStore'
@@ -8,7 +8,9 @@ import { useProfile } from '../lib/profile'
 import { Avatar } from '../components/Avatar'
 import { Leaderboard } from '../components/Leaderboard'
 import { Composer } from '../components/hub/Composer'
+import { MomentsFeed } from '../components/hub/MomentsFeed'
 import { PostCard } from '../components/hub/PostCard'
+import { canViewNsfw } from '../lib/ageGate'
 import { Button } from '../components/ui/button'
 import { ConfirmDialog } from '../components/ui/alert-dialog'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/ui/dialog'
@@ -21,6 +23,7 @@ import {
   fetchHubPost,
   fetchHubPostLikes,
   recordHubViews,
+  reportHubTarget,
   searchHubUsers,
   toggleHubBookmark,
   toggleHubFollow,
@@ -66,7 +69,8 @@ export default function HubPage() {
   const { user, username, signInWithGoogle } = useAuth()
   const profile = useProfile()
   const [params, setParams] = useSearchParams()
-  const tab: 'posts' | 'chat' = params.get('tab') === 'community' ? 'chat' : 'posts'
+  const rawTab = params.get('tab')
+  const tab: 'posts' | 'moments' | 'chat' = rawTab === 'community' ? 'chat' : rawTab === 'moments' ? 'moments' : 'posts'
   const focusPostId = Number(params.get('post') || 0) || null
 
   const [sort, setSort] = useState<Sort>(params.get('tab') === 'saved' ? 'saved' : 'hot')
@@ -108,7 +112,8 @@ export default function HubPage() {
 
   const me = { name: profile.name || username || 'You', avatar: profile.avatar ?? null, frame: profile.frame ?? null }
 
-  const setTab = (next: 'posts' | 'chat') => setParams(next === 'chat' ? { tab: 'community' } : {}, { replace: true })
+  const setTab = (next: 'posts' | 'moments' | 'chat') =>
+    setParams(next === 'chat' ? { tab: 'community' } : next === 'moments' ? { tab: 'moments' } : {}, { replace: true })
   const needAuth = () => {
     void signInWithGoogle()
     return false
@@ -127,7 +132,7 @@ export default function HubPage() {
         setSaved(new Set(list.map((p) => p.id)))
         return
       }
-      const res = await fetchHubFeed({ sort, q: query.trim() || undefined, limit: 25 })
+      const res = await fetchHubFeed({ sort, q: query.trim() || undefined, limit: 25, nsfw: canViewNsfw(user) })
       let list = res.posts
       const votes = { ...res.myVotes }
       const bms = new Set(res.myBookmarks)
@@ -160,6 +165,12 @@ export default function HubPage() {
     const t = window.setTimeout(() => void loadFeed(), query ? 250 : 0)
     return () => window.clearTimeout(t)
   }, [tab, loadFeed, query])
+
+  useEffect(() => {
+    const onNsfw = () => { if (tab === 'posts') void loadFeed() }
+    window.addEventListener('zk:nsfw_changed', onNsfw)
+    return () => window.removeEventListener('zk:nsfw_changed', onNsfw)
+  }, [tab, loadFeed])
 
   // A shared link (?post=ID): open its comments and bring it into view.
   useEffect(() => {
@@ -263,6 +274,17 @@ export default function HubPage() {
     },
     [user, loadFeed], // eslint-disable-line react-hooks/exhaustive-deps
   )
+  const onReport = useCallback(
+    async (id: number, reason: string) => {
+      if (!user) return void needAuth()
+      if (await reportHubTarget('post', id, reason)) {
+        setPosts((l) => l.filter((x) => x.id !== id))
+        toast('Report submitted')
+      }
+    },
+    [user], // eslint-disable-line react-hooks/exhaustive-deps
+  )
+
   const toggleComments = useCallback((id: number) => setOpenComments((p) => ({ ...p, [id]: !p[id] })), [])
   const showLikes = useCallback((id: number) => {
     setLikesFor(id)
@@ -280,9 +302,10 @@ export default function HubPage() {
       <header className="sticky top-14 z-30 shrink-0 border-b border-border/60 bg-background/85 backdrop-blur-xl md:top-0">
         <div className="flex h-12 items-center gap-2 px-2 sm:px-4">
           <h1 className="px-2 font-display text-lg font-black tracking-tight">Hub</h1>
-          <Tabs value={tab} onValueChange={(v) => setTab(v as 'posts' | 'chat')} className="min-w-0">
+          <Tabs value={tab} onValueChange={(v) => setTab(v as 'posts' | 'moments' | 'chat')} className="min-w-0">
             <TabsList>
               <TabsTrigger value="posts"><PenLine />Posts</TabsTrigger>
+              <TabsTrigger value="moments"><Film />Moments</TabsTrigger>
               <TabsTrigger value="chat"><Hash />Chat</TabsTrigger>
             </TabsList>
           </Tabs>
@@ -300,6 +323,8 @@ export default function HubPage() {
             <CommunityPage embedded />
           </Suspense>
         </div>
+      ) : tab === 'moments' ? (
+        <MomentsFeed onNeedAuth={() => void needAuth()} />
       ) : (
         <div className="grid lg:grid-cols-[minmax(0,1fr)_19rem]">
           {/* ------------------------------------------------ feed column */}
@@ -390,6 +415,7 @@ export default function HubPage() {
                   onDelete={setDeleteId}
                   onToggleComments={toggleComments}
                   onShowLikes={showLikes}
+                  onReport={onReport}
                   observe={observe}
                 />
               ))
