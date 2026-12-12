@@ -146,6 +146,17 @@ export async function deleteComment(commentId: number): Promise<boolean> {
   return r.ok
 }
 
+export async function editComment(commentId: number, body: string): Promise<boolean> {
+  const headers = { 'Content-Type': 'application/json', ...(await authHeaders()) }
+  const r = await fetch(`${apiBase()}/api/comments/${commentId}`, {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify({ body }),
+  })
+  if (r.ok) cache.clear()
+  return r.ok
+}
+
 /** Where a comment lives. Every list of comments (profile, home buzz) links through this so the target page is always right. */
 export function commentHref(c: { target_id: string; target_type?: string | null }): string {
   const id = c.target_id

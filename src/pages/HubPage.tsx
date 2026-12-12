@@ -28,6 +28,7 @@ import {
   toggleHubBookmark,
   toggleHubFollow,
   toggleHubPostPin,
+  updateHubPost,
   voteHubPost,
   type HubAuthorStats,
   type HubPost,
@@ -285,6 +286,20 @@ export default function HubPage() {
     [user], // eslint-disable-line react-hooks/exhaustive-deps
   )
 
+  const onEditPost = useCallback(
+    async (id: number, title: string, body: string) => {
+      const updated = await updateHubPost(id, title, body)
+      if (!updated) {
+        toast('Could not update post', 'error')
+        return false
+      }
+      setPosts((l) => l.map((x) => (x.id === id ? { ...x, title: updated.title, body: updated.body } : x)))
+      toast('Post updated')
+      return true
+    },
+    [],
+  )
+
   const toggleComments = useCallback((id: number) => setOpenComments((p) => ({ ...p, [id]: !p[id] })), [])
   const showLikes = useCallback((id: number) => {
     setLikesFor(id)
@@ -416,6 +431,7 @@ export default function HubPage() {
                   onToggleComments={toggleComments}
                   onShowLikes={showLikes}
                   onReport={onReport}
+                  onEdit={onEditPost}
                   observe={observe}
                 />
               ))

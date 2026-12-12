@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { BadgeCheck, ChevronDown, Heart, MessageSquare, Reply, Search, Send, Smile, Trash2, X } from 'lucide-react'
+import { BadgeCheck, Check, ChevronDown, Heart, MessageSquare, Pencil, Reply, Search, Send, Smile, Trash2, X } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { useAuth } from '../context/AuthContext'
 import { awardCommentXp } from '../lib/ascension/ascensionStore'
@@ -12,6 +12,7 @@ import { EmojiPicker } from './EmojiPicker'
 import { MentionSuggest, applyMentionPick } from './MentionSuggest'
 import {
   deleteComment,
+  editComment,
   fetchComments,
   postComment,
   reactToComment,
@@ -121,6 +122,9 @@ export function CommentsSection({ targetId, targetType = 'anime', targetTitle, t
   const { user, signInWithGoogle } = useAuth()
   const [open, setOpen] = useState(false)
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null)
+  const [editingId, setEditingId] = useState<number | null>(null)
+  const [editingText, setEditingText] = useState('')
+  const [savingEdit, setSavingEdit] = useState(false)
   const [sort, setSort] = useState<'top' | 'latest'>('top')
   const [items, setItems] = useState<CommentItem[]>([])
   const [likedIds, setLikedIds] = useState<Set<number>>(new Set())
@@ -278,7 +282,46 @@ export function CommentsSection({ targetId, targetType = 'anime', targetTitle, t
               <span className="text-[11px] font-medium text-muted">Lv {c.lvl || 1}</span>
               <span className="text-[11px] text-muted">{ago(c.ts)}</span>
             </div>
-            <CommentBody text={c.body} />
+            {editingId === c.id ? (
+              <div className="mt-1.5 flex items-center gap-1.5">
+                <input
+                  value={editingText}
+                  onChange={(e) => setEditingText(e.target.value.slice(0, 2000))}
+                  className="min-w-0 flex-1 rounded-lg border border-border/70 bg-background/80 px-2.5 py-1 text-xs text-foreground outline-none focus:border-accent"
+                />
+                <button
+                  type="button"
+                  disabled={savingEdit || !editingText.trim()}
+                  onClick={() => {
+                    const next = editingText.trim()
+                    if (!next) return
+                    setSavingEdit(true)
+                    void editComment(c.id, next).then((ok) => {
+                      setSavingEdit(false)
+                      if (ok) {
+                        setItems((list) => list.map((x) => (x.id === c.id ? { ...x, body: next } : x)))
+                        setEditingId(null)
+                        toast('Comment updated')
+                      } else {
+                        toast('Failed to update comment', 'error')
+                      }
+                    })
+                  }}
+                  className="grid size-7 place-items-center rounded-lg bg-accent text-white disabled:opacity-50"
+                >
+                  <Check className="size-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditingId(null)}
+                  className="grid size-7 place-items-center rounded-lg border border-border text-muted hover:text-foreground"
+                >
+                  <X className="size-3.5" />
+                </button>
+              </div>
+            ) : (
+              <CommentBody text={c.body} />
+            )}
             {rxList.length > 0 && (
               <div className="mt-1.5 flex flex-wrap items-center gap-1">
                 {rxList.map((r) => (
@@ -324,9 +367,21 @@ export function CommentsSection({ targetId, targetType = 'anime', targetTitle, t
                 </button>
               )}
               {user?.id === c.uid && (
-                <button type="button" onClick={() => setConfirmDeleteId(c.id)} className="flex items-center gap-1 text-red-400/80 transition hover:text-red-400">
-                  <Trash2 className="size-3.5" />
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingId(c.id)
+                      setEditingText(c.body)
+                    }}
+                    className="flex items-center gap-1 text-muted transition hover:text-foreground"
+                  >
+                    <Pencil className="size-3.5" />
+                  </button>
+                  <button type="button" onClick={() => setConfirmDeleteId(c.id)} className="flex items-center gap-1 text-red-400/80 transition hover:text-red-400">
+                    <Trash2 className="size-3.5" />
+                  </button>
+                </>
               )}
             </div>
           </div>

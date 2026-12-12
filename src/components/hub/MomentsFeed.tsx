@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import { Avatar } from '../Avatar'
 import { Button } from '../ui/button'
+import { ConfirmDialog } from '../ui/alert-dialog'
 import { Dialog, DialogContent, DialogTitle } from '../ui/dialog'
 import {
   deleteHubMoment,
@@ -543,6 +544,7 @@ export function MomentsFeed({ onNeedAuth }: { onNeedAuth: () => void }) {
   const [loading, setLoading] = useState(true)
   const [activeId, setActiveId] = useState<number | null>(null)
   const [muted, setMuted] = useState(false)
+  const [deleteId, setDeleteId] = useState<number | null>(null)
   const viewedRef = useRef<Set<number>>(new Set())
   const cardElsRef = useRef<Map<number, HTMLElement>>(new Map())
 
@@ -661,6 +663,7 @@ export function MomentsFeed({ onNeedAuth }: { onNeedAuth: () => void }) {
   }
 
   return (
+    <>
     <div className="snap-y snap-mandatory space-y-6 px-3 py-5">
       {moments.map((m, i) => (
         <MomentCard
@@ -676,11 +679,23 @@ export function MomentsFeed({ onNeedAuth }: { onNeedAuth: () => void }) {
           onNext={() => scrollToIndex(i + 1)}
           onToggleMute={() => setMuted((v) => !v)}
           onLike={onLike}
-          onDelete={onDelete}
+          onDelete={(id) => setDeleteId(id)}
           onReport={onReport}
           observe={observe}
         />
       ))}
     </div>
+    <ConfirmDialog
+      open={deleteId !== null}
+      onOpenChange={(v) => { if (!v) setDeleteId(null) }}
+      title="Delete moment?"
+      description="This removes your anime moment from Zenkai Hub permanently."
+      confirmLabel="Delete"
+      danger
+      onConfirm={() => {
+        if (deleteId !== null) void onDelete(deleteId)
+      }}
+    />
+    </>
   )
 }

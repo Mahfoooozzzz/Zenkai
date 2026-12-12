@@ -1,6 +1,6 @@
 import { memo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { BadgeCheck, Bookmark, Eye, Film, Flag, Heart, MessageCircle, MoreHorizontal, Pin, Share2, Trash2, UserMinus, UserPlus } from 'lucide-react'
+import { BadgeCheck, Bookmark, Eye, Film, Flag, Heart, MessageCircle, MoreHorizontal, Pencil, Pin, Share2, Trash2, UserMinus, UserPlus } from 'lucide-react'
 import { Avatar } from '../Avatar'
 import { CommentsSection } from '../CommentsSection'
 import { EmojiImg } from '../EmojiImg'
@@ -104,6 +104,7 @@ export interface PostCardProps {
   onToggleComments: (id: number) => void
   onShowLikes: (id: number) => void
   onReport?: (id: number, reason: string) => void
+  onEdit?: (id: number, title: string, body: string) => Promise<boolean>
   observe: (el: HTMLElement | null, id: number) => void
 }
 
@@ -115,6 +116,10 @@ export const PostCard = memo(function PostCard(p: PostCardProps) {
   const liked = p.myVote === 1
   const [burst, setBurst] = useState(false)
   const [reportOpen, setReportOpen] = useState(false)
+  const [editOpen, setEditOpen] = useState(false)
+  const [editTitle, setEditTitle] = useState(post.title)
+  const [editBody, setEditBody] = useState(post.body ?? '')
+  const [editBusy, setEditBusy] = useState(false)
 
   const share = () => {
     const url = `${location.origin}/hub?post=${post.id}`
@@ -192,10 +197,22 @@ export const PostCard = memo(function PostCard(p: PostCardProps) {
                 </DropdownMenuItem>
               )}
               {p.mine ? (
-                <DropdownMenuItem danger onSelect={() => p.onDelete(post.id)}>
-                  <Trash2 />
-                  Delete post
-                </DropdownMenuItem>
+                <>
+                  {p.onEdit && (
+                    <DropdownMenuItem onSelect={() => {
+                      setEditTitle(post.title)
+                      setEditBody(post.body ?? '')
+                      setEditOpen(true)
+                    }}>
+                      <Pencil />
+                      Edit post
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuItem danger onSelect={() => p.onDelete(post.id)}>
+                    <Trash2 />
+                    Delete post
+                  </DropdownMenuItem>
+                </>
               ) : p.onReport ? (
                 <DropdownMenuItem danger onSelect={() => setReportOpen(true)}>
                   <Flag />
@@ -261,6 +278,45 @@ export const PostCard = memo(function PostCard(p: PostCardProps) {
           </div>
         )}
       </div>
+
+      <Dialog open={editOpen} onOpenChange={setEditOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogTitle className="px-5 pt-5 text-base font-bold">Edit post</DialogTitle>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (!p.onEdit || !editTitle.trim() || editBusy) return
+              setEditBusy(true)
+              void p.onEdit(post.id, editTitle.trim(), editBody.trim()).then((ok) => {
+                setEditBusy(false)
+                if (ok) setEditOpen(false)
+              })
+            }}
+            className="space-y-3 px-5 pb-5 pt-3"
+          >
+            <input
+              value={editTitle}
+              onChange={(e) => setEditTitle(e.target.value.slice(0, 140))}
+              placeholder="Post title"
+              required
+              className="w-full rounded-xl border border-border/60 bg-background/70 px-3 py-2 text-sm font-semibold outline-none focus:border-accent"
+            />
+            <textarea
+              rows={4}
+              value={editBody}
+              onChange={(e) => setEditBody(e.target.value.slice(0, 2000))}
+              placeholder="Write your post…"
+              className="w-full resize-none rounded-xl border border-border/60 bg-background/70 px-3 py-2 text-sm outline-none focus:border-accent"
+            />
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="ghost" onClick={() => setEditOpen(false)}>Cancel</Button>
+              <Button type="submit" variant="accent" disabled={!editTitle.trim() || editBusy}>
+                {editBusy ? 'Saving…' : 'Save'}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={reportOpen} onOpenChange={setReportOpen}>
         <DialogContent className="sm:max-w-xs">

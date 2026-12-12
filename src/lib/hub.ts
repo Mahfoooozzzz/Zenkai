@@ -184,6 +184,18 @@ export async function deleteHubPost(postId: number): Promise<boolean> {
   return r.ok
 }
 
+export async function updateHubPost(postId: number, title: string, body: string): Promise<HubPost | null> {
+  const headers = { 'Content-Type': 'application/json', ...(await authHeaders()) }
+  const r = await fetch(`${apiBase()}/api/hub/posts/${postId}`, {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify({ title, body }),
+  })
+  if (!r.ok) return null
+  const j = (await r.json()) as { post?: HubPost }
+  return j.post ?? null
+}
+
 export async function toggleHubPostPin(postId: number): Promise<boolean | null> {
   const headers = await authHeaders()
   const r = await fetch(`${apiBase()}/api/hub/posts/${postId}/pin`, { method: 'POST', headers })
