@@ -188,5 +188,36 @@ export async function fetchWebNotifications(userId?: string | null, username?: s
     }
   }
 
+  // 4. New followers
+  if (userId) {
+    try {
+      const r = await fetch(`${apiBase()}/api/hub/follow/notifications?uid=${encodeURIComponent(userId)}`)
+      if (r.ok) {
+        const j = (await r.json()) as { followers?: Array<Record<string, unknown>> }
+        for (const f of j.followers ?? []) {
+          const uid = String(f.uid || '')
+          if (!uid) continue
+          const id = `follow_${uid}_${Number(f.ts) || 0}`
+          if (dismissedSet.has(id)) continue
+          const author = String(f.dname || f.uname || 'Otaku')
+          const handle = f.uname ? String(f.uname) : uid
+          items.push({
+            id,
+            title: `${author} started following you`,
+            message: 'Got a new follower · Tap to view profile',
+            type: 'system',
+            avatar: f.avatar ? String(f.avatar) : null,
+            actionLabel: 'View Profile',
+            actionUrl: `/u/${encodeURIComponent(handle)}`,
+            createdAt: new Date(Number(f.ts) || Date.now()).toISOString(),
+            isRead: readSet.has(id),
+          })
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+
   return items.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
 }
