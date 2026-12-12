@@ -20,7 +20,7 @@ import {
   movieRoomPath,
 } from '../lib/watchRooms'
 import { WatchTogetherModal } from '../components/WatchTogetherModal'
-import { ShareMomentModal } from '../components/hub/ShareMomentModal'
+import { ShareMomentBar } from '../components/hub/ShareMomentModal'
 import { LiveReactionsOverlay } from '../components/LiveReactionsOverlay'
 import { PartyChatPanel } from '../components/PartyChatPanel'
 import { ChangeShowModal } from '../components/ChangeShowModal'
@@ -1134,10 +1134,13 @@ export default function WatchPage() {
               {server.kind === 'direct' && (
                 <button
                   type="button"
-                  onClick={() => setShareMomentOpen(true)}
+                  onClick={() => setShareMomentOpen((v) => !v)}
                   className={cn(
                     pill,
-                    'inline-flex items-center gap-1.5 border border-border bg-card/60 text-foreground transition hover:border-accent active:scale-95',
+                    'inline-flex items-center gap-1.5 border transition active:scale-95',
+                    shareMomentOpen
+                      ? 'border-accent bg-accent/15 text-accent'
+                      : 'border-border bg-card/60 text-foreground hover:border-accent',
                   )}
                 >
                   <Film className="size-4" />
@@ -1163,6 +1166,19 @@ export default function WatchPage() {
             </div>
           </div>
 
+        </div>
+        <div className="px-3 sm:px-4 lg:px-4">
+          <ShareMomentBar
+            open={shareMomentOpen}
+            onClose={() => setShareMomentOpen(false)}
+            animeId={String(id)}
+            animeTitle={title}
+            animeCover={a?.coverImage?.large || null}
+            episode={ep}
+            serverId={server.id}
+            audio={audio}
+            videoEl={videoElRef.current}
+          />
         </div>
 
         <div className={cn('mt-2 grid gap-4 px-3 sm:px-4 lg:px-4', !wide && 'xl:grid-cols-[minmax(0,1fr)_340px]')}>
@@ -1996,18 +2012,6 @@ export default function WatchPage() {
           </div>
         </div>
       )}
-      <ShareMomentModal
-        open={shareMomentOpen}
-        onOpenChange={setShareMomentOpen}
-        animeId={String(id)}
-        animeTitle={title}
-        animeCover={a?.coverImage?.large || null}
-        episode={ep}
-        serverId={server.id}
-        audio={audio}
-        currentTimeSec={videoElRef.current?.currentTime || 0}
-        durationSec={videoElRef.current?.duration || 1440}
-      />
     </main>
     <Footer />
     </>
