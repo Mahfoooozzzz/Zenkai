@@ -1,6 +1,6 @@
 import { memo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { BadgeCheck, Bookmark, Eye, Film, Heart, MessageCircle, MoreHorizontal, Share2, Trash2, UserMinus, UserPlus } from 'lucide-react'
+import { BadgeCheck, Bookmark, Eye, Film, Heart, MessageCircle, MoreHorizontal, Pin, Share2, Trash2, UserMinus, UserPlus } from 'lucide-react'
 import { Avatar } from '../Avatar'
 import { CommentsSection } from '../CommentsSection'
 import { EmojiImg } from '../EmojiImg'
@@ -93,11 +93,13 @@ export interface PostCardProps {
   saved: boolean
   following: boolean
   mine: boolean
+  canPin?: boolean
   focused: boolean
   commentsOpen: boolean
   onVote: (p: HubPost, dir: 1 | -1) => void
   onSave: (p: HubPost) => void
   onFollow: (uid: string) => void
+  onPin?: (id: number) => void
   onDelete: (id: number) => void
   onToggleComments: (id: number) => void
   onShowLikes: (id: number) => void
@@ -181,6 +183,12 @@ export const PostCard = memo(function PostCard(p: PostCardProps) {
                   {p.following ? 'Unfollow' : `Follow ${author}`}
                 </DropdownMenuItem>
               )}
+              {p.canPin && p.onPin && (
+                <DropdownMenuItem onSelect={() => p.onPin!(post.id)}>
+                  <Pin className={cn(Boolean(post.is_pinned) && 'fill-current')} />
+                  {Boolean(post.is_pinned) ? 'Unpin post' : 'Pin post'}
+                </DropdownMenuItem>
+              )}
               {p.mine && (
                 <DropdownMenuItem danger onSelect={() => p.onDelete(post.id)}>
                   <Trash2 />
@@ -191,6 +199,12 @@ export const PostCard = memo(function PostCard(p: PostCardProps) {
           </DropdownMenu>
         </div>
 
+        {Boolean(post.is_pinned) && (
+          <div className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-semibold text-accent">
+            <Pin className="size-3 fill-current" />
+            Pinned
+          </div>
+        )}
         {p.focused && (
           <a href={`zenkai://hub/${post.id}`} className="mt-1 inline-block text-xs font-semibold text-accent hover:underline">Open in Zenkai app</a>
         )}

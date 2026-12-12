@@ -26,6 +26,7 @@ export interface HubPost {
   score: number
   comments_count: number
   views: number
+  is_pinned?: number | boolean | null
   ts: number
 }
 
@@ -172,6 +173,14 @@ export async function deleteHubPost(postId: number): Promise<boolean> {
   const headers = await authHeaders()
   const r = await fetch(`${apiBase()}/api/hub/posts/${postId}`, { method: 'DELETE', headers })
   return r.ok
+}
+
+export async function toggleHubPostPin(postId: number): Promise<boolean | null> {
+  const headers = await authHeaders()
+  const r = await fetch(`${apiBase()}/api/hub/posts/${postId}/pin`, { method: 'POST', headers })
+  if (!r.ok) return null
+  const j = (await r.json()) as { is_pinned?: boolean }
+  return Boolean(j.is_pinned)
 }
 
 const viewedInSession = new Set<number>()

@@ -24,6 +24,7 @@ import {
   searchHubUsers,
   toggleHubBookmark,
   toggleHubFollow,
+  toggleHubPostPin,
   voteHubPost,
   type HubAuthorStats,
   type HubPost,
@@ -82,6 +83,28 @@ export default function HubPage() {
   const [likesFor, setLikesFor] = useState<number | null>(null)
   const [likers, setLikers] = useState<HubPostLiker[] | null>(null)
   const [stats, setStats] = useState<HubAuthorStats | null>(null)
+  const [isVerified, setIsVerified] = useState(false)
+
+  useEffect(() => {
+    let alive = true
+    if (!user?.id) {
+      setIsVerified(false)
+      return
+    }
+    void import('../lib/supabase').then(({ supabase }) =>
+      supabase
+        .from('profiles')
+        .select('is_verified')
+        .eq('id', user.id)
+        .maybeSingle()
+        .then(({ data }) => {
+          if (alive) setIsVerified(Boolean(data?.is_verified))
+        }),
+    )
+    return () => {
+      alive = false
+    }
+  }, [user?.id])
 
   const me = { name: profile.name || username || 'You', avatar: profile.avatar ?? null, frame: profile.frame ?? null }
 
@@ -226,6 +249,20 @@ export default function HubPage() {
     },
     [user, following, loadFeed], // eslint-disable-line react-hooks/exhaustive-deps
   )
+  const onPin = useCallback(
+    async (id: number) => {
+      if (!user) return void needAuth()
+      const res = await toggleHubPostPin(id)
+      if (res === null) {
+        toast('Only verified users can pin posts', 'error')
+        return
+      }
+      setPosts((l) => l.map((x) => (x.id === id ? { ...x, is_pinned: res } : x)))
+      toast(res ? 'Post pinned' : 'Post unpinned')
+      void loadFeed()
+    },
+    [user, loadFeed], // eslint-disable-line react-hooks/exhaustive-deps
+  )
   const toggleComments = useCallback((id: number) => setOpenComments((p) => ({ ...p, [id]: !p[id] })), [])
   const showLikes = useCallback((id: number) => {
     setLikesFor(id)
@@ -343,11 +380,13 @@ export default function HubPage() {
                   saved={saved.has(post.id)}
                   following={following.has(post.uid)}
                   mine={user?.id === post.uid}
+                  canPin={isVerified}
                   focused={focusPostId === post.id}
                   commentsOpen={!!openComments[post.id]}
                   onVote={onVote}
                   onSave={onSave}
                   onFollow={onFollow}
+                  onPin={onPin}
                   onDelete={setDeleteId}
                   onToggleComments={toggleComments}
                   onShowLikes={showLikes}
