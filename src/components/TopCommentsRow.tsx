@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { BadgeCheck, Heart, MessageSquare } from 'lucide-react'
 import { commentHref, fetchTopFeedComments, type CommentItem } from '../lib/comments'
+import { CommentRichText } from './CommentsSection'
 import { Avatar } from './Avatar'
 import { cn } from '../lib/utils'
 
@@ -80,7 +81,9 @@ export function TopCommentsRow() {
                   <span className="truncate text-[11px] font-semibold text-foreground">{author}</span>
                   {Boolean(c.verified) && <BadgeCheck className="size-3 shrink-0 text-sky-400" />}
                 </button>
-                <p className="mt-1.5 line-clamp-2 text-xs leading-snug text-foreground/85">{c.body}</p>
+                <div className="mt-1.5 line-clamp-2 text-xs leading-snug text-foreground/85">
+                  <CommentRichText text={c.body} compact />
+                </div>
                 <div className="mt-1.5 flex items-center gap-1 text-[11px] text-muted">
                   <Heart className="size-3 text-rose-400" />
                   <span>{c.likes}</span>
