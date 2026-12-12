@@ -23,7 +23,7 @@ export function MobileHeader({ onOpenDrawer }: MobileHeaderProps) {
     window.addEventListener('scroll', on, { passive: true })
     return () => window.removeEventListener('scroll', on)
   }, [])
-  const chip = 'grid size-9 place-items-center rounded-xl border border-white/10 bg-background/30 text-foreground/80 backdrop-blur-md transition hover:text-foreground active:scale-90'
+  const chip = 'grid size-9 place-items-center rounded-full text-foreground/80 transition-colors hover:bg-foreground/[0.08] hover:text-foreground active:scale-90'
 
   return (
     <header
@@ -55,7 +55,7 @@ export function MobileHeader({ onOpenDrawer }: MobileHeaderProps) {
           <Bookmark className="size-4" />
         </Link>
         <Link
-          to="/community"
+          to="/hub?tab=community"
           aria-label="Community"
           className={chip}
         >

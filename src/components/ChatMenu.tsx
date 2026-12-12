@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { Copy, Pencil, Reply, Trash2 } from 'lucide-react'
+import { Copy, Pencil, Pin, PinOff, Reply, Trash2 } from 'lucide-react'
 import { cn } from '../lib/utils'
 
 /** Open-source Fluent Emoji (MIT, Microsoft), bundled in /public/emoji. Stored in the DB as the unicode char. */
@@ -37,16 +37,19 @@ type Props = {
   open: boolean
   preview: string
   mine: boolean
+  canPin?: boolean
+  pinned?: boolean
   mineReacts: string[]
   onClose: () => void
   onReact: (emoji: string) => void
   onReply: () => void
   onCopy: () => void
   onEdit: () => void
+  onPin?: () => void
   onUnsend: () => void
 }
 
-export function MsgMenu({ open, preview, mine, mineReacts, onClose, onReact, onReply, onCopy, onEdit, onUnsend }: Props) {
+export function MsgMenu({ open, preview, mine, canPin, pinned, mineReacts, onClose, onReact, onReply, onCopy, onEdit, onPin, onUnsend }: Props) {
   const t0 = useRef(0)
   const [armed, setArmed] = useState(false)
   useEffect(() => {
@@ -77,6 +80,12 @@ export function MsgMenu({ open, preview, mine, mineReacts, onClose, onReact, onR
         <div className="border-t border-border pt-1">
           <button type="button" onClick={go(onReply)} className={row}><Reply className="size-4 text-muted" />Reply</button>
           <button type="button" onClick={go(onCopy)} className={row}><Copy className="size-4 text-muted" />Copy</button>
+          {canPin && onPin && (
+            <button type="button" onClick={go(onPin)} className={row}>
+              {pinned ? <PinOff className="size-4 text-accent" /> : <Pin className="size-4 text-accent" />}
+              {pinned ? 'Unpin' : 'Pin message'}
+            </button>
+          )}
           {mine && <button type="button" onClick={go(onEdit)} className={row}><Pencil className="size-4 text-muted" />Edit</button>}
           {mine && (
             <button type="button" onClick={() => (armed ? (onClose(), onUnsend()) : setArmed(true))} className={cn(row, 'text-red-400', armed && 'bg-red-500/10')}>

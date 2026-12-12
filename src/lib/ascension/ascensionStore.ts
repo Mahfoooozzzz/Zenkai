@@ -339,7 +339,7 @@ export async function recordProgressionActivity({
   refId,
   periodKey,
 }: {
-  action: 'watch_episode' | 'watch_movie' | 'send_message' | 'read_manga_chapter' | 'read_novel_chapter' | 'daily_login' | 'streak_milestone' | 'add_watchlist' | 'watch_party'
+  action: 'watch_episode' | 'watch_movie' | 'send_message' | 'hub_post' | 'post_comment' | 'read_manga_chapter' | 'read_novel_chapter' | 'daily_login' | 'streak_milestone' | 'add_watchlist' | 'watch_party'
   xp: number
   refId: string
   periodKey?: string
@@ -398,7 +398,7 @@ export async function recordProgressionActivity({
     advanceQuest('weekly_novel_5', 1)
   } else if (action === 'daily_login') {
     advanceQuest('daily_login', 1)
-  } else if (action === 'send_message') {
+  } else if (action === 'send_message' || action === 'hub_post' || action === 'post_comment') {
     advanceQuest('daily_community', 1)
     advanceQuest('weekly_community_5', 1)
   } else if (action === 'add_watchlist') {
@@ -456,6 +456,44 @@ export async function awardMessageXp(messageId: string, text: string) {
   try { n = Number(localStorage.getItem(key)) || 0 } catch {}
   if (n >= MSG_DAILY_CAP) return
   const r = await recordProgressionActivity({ action: 'send_message', xp: MSG_XP, refId: messageId })
+  if (!r.success) return
+  try { localStorage.setItem(key, String(n + 1)) } catch {}
+  if (Date.now() - lastMsgPush > 60_000) {
+    lastMsgPush = Date.now()
+    void pushAscensionToCloud()
+  }
+}
+
+const COMMENT_XP = 5
+const COMMENT_DAILY_CAP = 15
+
+/** +5 XP per comment (15/day). */
+export async function awardCommentXp(commentId: string | number, body: string) {
+  if (body.trim().length < 1) return
+  const key = `zk:cmtxp:${TODAY()}`
+  let n = 0
+  try { n = Number(localStorage.getItem(key)) || 0 } catch {}
+  if (n >= COMMENT_DAILY_CAP) return
+  const r = await recordProgressionActivity({ action: 'post_comment', xp: COMMENT_XP, refId: `comment_${commentId}` })
+  if (!r.success) return
+  try { localStorage.setItem(key, String(n + 1)) } catch {}
+  if (Date.now() - lastMsgPush > 60_000) {
+    lastMsgPush = Date.now()
+    void pushAscensionToCloud()
+  }
+}
+
+const HUB_POST_XP = 15
+const HUB_POST_DAILY_CAP = 5
+
+/** +15 XP per Zenkai Hub post (5/day). */
+export async function awardHubPostXp(postId: string | number, title: string) {
+  if (title.trim().length < 1) return
+  const key = `zk:hubxp:${TODAY()}`
+  let n = 0
+  try { n = Number(localStorage.getItem(key)) || 0 } catch {}
+  if (n >= HUB_POST_DAILY_CAP) return
+  const r = await recordProgressionActivity({ action: 'hub_post', xp: HUB_POST_XP, refId: `hub_post_${postId}` })
   if (!r.success) return
   try { localStorage.setItem(key, String(n + 1)) } catch {}
   if (Date.now() - lastMsgPush > 60_000) {

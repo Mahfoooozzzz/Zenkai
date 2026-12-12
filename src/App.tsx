@@ -1,5 +1,6 @@
-import { lazy, Suspense, useEffect, useState, useCallback } from 'react'
-import { Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { Suspense, useEffect, useState, useCallback } from 'react'
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { lazyRetry as lazy } from './lib/lazyRetry'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { AniListDownBanner } from './components/AniListDownBanner'
 import { Footer } from './components/Footer'
@@ -57,7 +58,8 @@ const ProfilePage = lazy(() => import('./pages/ProfilePage'))
 const PublicProfilePage = lazy(() => import('./pages/PublicProfilePage'))
 const MessagesPage = lazy(() => import('./pages/MessagesPage'))
 const RankingPage = lazy(() => import('./pages/RankingPage'))
-const CommunityPage = lazy(() => import('./pages/CommunityPage'))
+const HubPage = lazy(() => import('./pages/HubPage'))
+const HubBetaPage = lazy(() => import('./pages/HubBetaPage'))
 const WatchPartyPage = lazy(() => import('./pages/WatchPartyPage'))
 const AniListCallbackPage = lazy(() => import('./pages/AniListCallbackPage'))
 const AuthCallbackPage = lazy(() => import('./pages/AuthCallbackPage'))
@@ -72,15 +74,15 @@ const AscensionPage = lazy(() => import('./pages/AscensionPage'))
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
 
 export default function App() {
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const navigate = useNavigate()
 
-  // Sidebar collapse state
+  // Sidebar collapse state (slim icon-only sidebar by default)
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
     try {
-      return localStorage.getItem('zk_sidebar_collapsed') === 'true'
+      return localStorage.getItem('zk_sidebar_collapsed') !== 'false'
     } catch {
-      return false
+      return true
     }
   })
 
@@ -104,11 +106,34 @@ export default function App() {
     }
   }, [pathname, navigate])
 
+  // Pause CSS/emoji animations while scrolling to eliminate scroll jank
+  useEffect(() => {
+    let timer: number | null = null
+    const root = document.documentElement
+    const onScroll = () => {
+      if (!root.classList.contains('is-scrolling')) {
+        root.classList.add('is-scrolling')
+        window.dispatchEvent(new CustomEvent('zk:scroll', { detail: true }))
+      }
+      if (timer !== null) window.clearTimeout(timer)
+      timer = window.setTimeout(() => {
+        root.classList.remove('is-scrolling')
+        window.dispatchEvent(new CustomEvent('zk:scroll', { detail: false }))
+      }, 160)
+    }
+    window.addEventListener('scroll', onScroll, { passive: true, capture: true })
+    return () => {
+      window.removeEventListener('scroll', onScroll, true)
+      if (timer !== null) window.clearTimeout(timer)
+      root.classList.remove('is-scrolling')
+    }
+  }, [])
+
   const reader = isReaderPath(pathname) // Novel / manga readers are full-screen
   const isEmbed = pathname === '/embed' || pathname.startsWith('/embed/')
   const isApi = pathname === '/api' || pathname.startsWith('/api') || pathname === '/docs'
   const isMessages = pathname.startsWith('/messages')
-  const isCommunity = pathname.startsWith('/community') // full-screen chat: no footer, no bottom dock
+  const isCommunity = pathname.startsWith('/hub') && new URLSearchParams(search).get('tab') === 'community' // full-screen chat: no footer, no bottom dock
   const inChat = /^\/messages\/[^/]+$/.test(pathname)
   const isCall = pathname === '/call'
   const isAuth = pathname.startsWith('/auth/') || pathname === '/login'
@@ -169,6 +194,7 @@ export default function App() {
       >
         <ErrorBoundary resetKey={pathname}>
           <Suspense fallback={<PageLoader />}>
+            <div key={pathname} className="zk-route flex w-full min-w-0 flex-1 flex-col">
             <Routes>
               <Route path="/" element={<LandingPage />} />
               <Route path="/home" element={<HomePage />} />
@@ -190,7 +216,9 @@ export default function App() {
               <Route path="/messages" element={<MessagesPage />} />
               <Route path="/messages/:partnerHandle" element={<MessagesPage />} />
               <Route path="/call" element={<CallPage />} />
-              <Route path="/community" element={<CommunityPage />} />
+              <Route path="/hub" element={<HubPage />} />
+              <Route path="/hub-beta" element={<HubBetaPage />} />
+              <Route path="/community" element={<Navigate to="/hub?tab=community" replace />} />
               <Route path="/watchparty" element={<WatchPartyPage />} />
               <Route path="/watchtogether" element={<WatchPartyPage />} />
               <Route path="/auth/anilist" element={<AniListCallbackPage />} />
@@ -230,6 +258,7 @@ export default function App() {
               <Route path="/busted" element={<BustedPage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Routes>
+            </div>
           </Suspense>
         </ErrorBoundary>
 

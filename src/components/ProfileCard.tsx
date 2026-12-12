@@ -44,11 +44,11 @@ export function ProfileCard() {
       </a>
 
       <Link
-        to="/community"
+        to="/hub?tab=community"
         className="group relative flex items-center justify-between gap-4 overflow-hidden rounded-3xl border border-accent/25 bg-gradient-to-r from-accent/10 via-card/85 to-card/65 p-4 pr-5 transition duration-300 hover:border-accent/60 hover:shadow-xl hover:shadow-accent/10 active:scale-[0.99] sm:p-5"
       >
         <div className="flex min-w-0 items-center gap-4">
-          <div className="grid size-12 shrink-0 place-items-center rounded-2xl bg-accent text-accent-fg shadow-lg shadow-accent/30 transition-transform duration-300 group-hover:scale-105 group-hover:rotate-3 sm:size-14">
+          <div className="grid size-12 shrink-0 place-items-center rounded-2xl bg-accent text-accent-fg transition-transform duration-300 group-hover:scale-105 group-hover:rotate-3 sm:size-14">
             <MessagesSquare className="size-6 sm:size-7" />
           </div>
           <div className="min-w-0 flex-1">

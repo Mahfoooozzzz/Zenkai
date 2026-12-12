@@ -16,6 +16,7 @@ export interface PublicUserData {
   id?: string
   username: string
   profile: Profile
+  isVerified?: boolean
   level?: number
   totalXp?: number
   streak?: number
@@ -296,6 +297,7 @@ export async function fetchPublicProfile(username: string): Promise<PublicUserDa
       level,
       totalXp,
       streak,
+      isVerified: Boolean(profileRow?.is_verified),
       equippedTitle,
       equippedTextEffect,
       equippedFontStyle,

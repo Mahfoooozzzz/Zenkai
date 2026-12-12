@@ -6,36 +6,7 @@ import { WatchInfoRail } from '../components/WatchRails'
 import { Footer } from '../components/Footer'
 import { SiteHeader } from '../components/SiteHeader'
 import { useBackToDetails } from '../lib/backToDetails'
-import {
-  ChevronLeft,
-  ChevronRight,
-  ExternalLink,
-  Flag,
-  Info,
-  Loader2,
-  Lock,
-  Unlock,
-  ShieldCheck,
-  Users,
-  X,
-  MonitorPlay,
-  Radio,
-  Copy,
-  Check,
-  Film,
-  Smile,
-  EyeOff,
-  LogOut,
-  MessageSquare,
-  List,
-  Crown,
-  Send,
-  Mic,
-  MicOff,
-  Volume2,
-  VolumeX,
-  Languages,
-} from 'lucide-react'
+import { ArrowRight, Check, ChevronLeft, ChevronRight, Copy, Crown, ExternalLink, EyeOff, Film, Flag, Info, Languages, List, Loader2, Lock, LogOut, MessageSquare, Mic, MicOff, MonitorPlay, Radio, Send, ShieldCheck, Smile, Unlock, Users, Volume2, VolumeX, X } from 'lucide-react'
 import { makeDriftCheck, sameTrack } from '../lib/partySync'
 import { WatchTogetherRoom, generateWatchRoomId, type PeerMember, type WatchChatMessage, type WatchReaction } from '../lib/webrtcWatchTogether'
 import {
@@ -77,6 +48,7 @@ import { cn, formatLabel, formatStatus, pickTitle, stripHtml } from '../lib/util
 import { requestMicrophoneStream } from '../lib/microphone'
 import CinePlayer from '../components/CinePlayer'
 import { EpisodeList } from '../components/EpisodeList'
+import { CommentsSection } from '../components/CommentsSection'
 import { MoreLikeThis } from '../components/MoreLikeThis'
 import type { CardItem } from '../types/anime'
 import { ErrorState } from '../components/ErrorState'
@@ -125,7 +97,7 @@ const WATCH_TOUR: TourStep[] = [
   { target: '[data-tour="w-eps"]', title: 'Episodes', text: 'Jump to any episode from this list.' },
 ]
 
-const pill = 'rounded-full border px-4 py-2 text-sm font-semibold transition active:scale-95'
+const pill = 'rounded-full border px-3.5 py-1.5 text-sm font-semibold transition active:scale-95'
 
 export default function WatchPage() {
   const id = Number(useParams().id)
@@ -876,7 +848,7 @@ export default function WatchPage() {
                     </Link>
                     {sequel && (
                       <Link to={`/watch/${sequel.node.id}`} className={flat}>
-                        Next season →
+                        Next season <ArrowRight className="inline size-3.5" />
                       </Link>
                     )}
                     <button type="button" onClick={() => setReportOpen(true)} className={flat}>
@@ -1107,7 +1079,7 @@ export default function WatchPage() {
                   <span className="size-1.5 rounded-full bg-emerald-400" />
                   <span>Helper APK Active</span>
                   {companion.apkVersion && (
-                    <span className="text-[10px] text-emerald-200/60 font-mono">v{companion.apkVersion}</span>
+                    <span className="text-[10px] text-muted font-mono">v{companion.apkVersion}</span>
                   )}
                 </Link>
               ) : companion.installed ? (
@@ -1736,6 +1708,17 @@ export default function WatchPage() {
 
         {/* Side card */}
         <aside className={cn('space-y-4 xl:sticky xl:top-24 xl:self-start', wide && 'hidden')}>
+          <div className="px-4 py-3">
+            <CommentsSection
+              targetId={String(id)}
+              targetType="anime"
+              targetTitle={title}
+              targetPoster={a?.coverImage.large ?? null}
+              alwaysOpen
+              borderless
+            />
+          </div>
+
           {a ? (
             <div className="overflow-hidden border-t border-border">
               <div className="flex gap-4 p-4">
@@ -1760,7 +1743,7 @@ export default function WatchPage() {
                 </Link>
                 {sequel && (
                   <Link to={`/watch/${sequel.node.id}`} className={cn(pill, 'border-transparent bg-accent text-accent-fg')}>
-                    Next season →
+                    Next season <ArrowRight className="inline size-3.5" />
                   </Link>
                 )}
                 <button

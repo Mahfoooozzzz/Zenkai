@@ -138,7 +138,8 @@ export function NavDrawer({
       title: 'Social & Inbox',
       items: [
         { label: 'Direct Messages', to: '/messages', icon: MessageSquare },
-        { label: 'Community Lounge', to: '/community', icon: Users, badge: 'Live' },
+        { label: 'Zenkai Hub', to: '/hub', icon: Users, badge: 'Hub' },
+        { label: 'Community Chat', to: '/hub?tab=community', icon: MessageSquare, badge: 'Live' },
         ...(username ? [{ label: 'My Public Profile', to: `/u/${username}`, icon: User }] : []),
       ],
     },

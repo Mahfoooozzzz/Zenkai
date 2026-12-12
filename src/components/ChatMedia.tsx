@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ExternalLink, Maximize2, X } from 'lucide-react'
+import { EMO } from '../lib/emojis'
 
 export type Media = { t: 'media'; kind: 'img' | 'video'; url: string; alt: string }
 export type Seg = { t: 'text'; v: string } | Media | { t: 'link'; url: string }
@@ -8,8 +9,10 @@ export type Seg = { t: 'text'; v: string } | Media | { t: 'link'; url: string }
 const VIDEO = /\.(mp4|webm|mov|m4v)(\?|#|$)/i
 const IMAGE = /\.(gif|jpe?g|png|webp|avif|bmp)(\?|#|$)/i
 const IMG_HOST = /^https?:\/\/(?:[\w-]+\.)?(?:giphy\.com\/media|tenor\.com\/|media\.tenor\.com|i\.giphy\.com)/i
-// "[GIF|url|title]" tokens or any bare http(s) URL
-const TOKEN = /\[GIF\|(https?:\/\/[^|\]\s]+)\|([^\]]*)\]|(https?:\/\/[^\s<>"']+)/gi
+// Inline APK/Web animated emoji tokens: "[EMOJI|url|name]"
+export const INLINE_EMOJI_TOKEN = /\[EMOJI\|(https?:\/\/[^|\]\s]+)\|([^\]]*)\]/gi
+// "[GIF|url|title]" tokens or any bare http(s) URL (skipping "[EMOJI|...|...]" so emojis stay inline in text)
+const TOKEN = /\[EMOJI\|https?:\/\/[^|\]\s]+\|[^\]]*\]|\[GIF\|(https?:\/\/[^|\]\s]+)\|([^\]]*)\]|(https?:\/\/[^\s<>"']+)/gi
 
 function classify(url: string, alt = ''): Seg {
   if (VIDEO.test(url)) return { t: 'media', kind: 'video', url, alt }
@@ -22,6 +25,10 @@ export function parseContent(text: string): Seg[] {
   let last = 0
   for (const m of text.matchAll(TOKEN)) {
     const at = m.index ?? 0
+    if (!m[1] && !m[3]) {
+      // Matched "[EMOJI|url|name]" — keep it inside text so RichText renders it inline!
+      continue
+    }
     let url = m[1] || m[3]
     let tail = ''
     if (m[3]) {
@@ -41,7 +48,7 @@ export function parseContent(text: string): Seg[] {
 export function previewOf(text: string): string {
   const segs = parseContent(text)
   const words = segs.map((s) => (s.t === 'text' ? s.v : s.t === 'link' ? 'link' : s.kind === 'video' ? '🎬 Video' : /\.gif|giphy|tenor/i.test(s.url) ? 'GIF' : '📷 Photo')).join(' ')
-  return words.replace(/\|\|/g, '').replace(/\s+/g, ' ').trim().slice(0, 120)
+  return words.replace(INLINE_EMOJI_TOKEN, (_, _u, name) => `:${name || 'emoji'}:`).replace(EMO, '[emoji]').replace(/\|\|/g, '').replace(/\s+/g, ' ').trim().slice(0, 120)
 }
 
 function Lightbox({ m, onClose }: { m: Media; onClose: () => void }) {

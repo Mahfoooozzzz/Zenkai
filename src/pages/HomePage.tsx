@@ -4,6 +4,7 @@ import { useAsync } from '../hooks/useAsync'
 import { mediaToCard } from '../lib/mappers'
 import { getSeason, humanize } from '../lib/utils'
 import { ContinueRow } from '../components/ContinueRow'
+import { TopCommentsRow } from '../components/TopCommentsRow'
 import { AnimeRow } from '../components/AnimeRow'
 import { LatestEpisodesRow } from '../components/LatestEpisodesRow'
 import { AppPromo } from '../components/AppPromo'
@@ -58,6 +59,9 @@ export default function HomePage() {
       <div className="relative z-10 mt-4 space-y-8 pb-16 sm:space-y-10">
         {/* Continue Watching Row */}
         <ContinueRow />
+
+        {/* Community Buzz / Top & Latest Comments */}
+        <TopCommentsRow />
 
         {/* Latest Released Episodes Row */}
         <LatestEpisodesRow

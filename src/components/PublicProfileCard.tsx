@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import {
+  BadgeCheck,
   Check,
   Copy,
   MessageSquare,
@@ -116,7 +117,7 @@ export function PublicProfileCard({
             {/* Identity Info */}
             <div className="min-w-0 flex-1 pt-1">
               {/* Name */}
-              <h1 className="font-display text-2xl sm:text-3xl font-black tracking-tight text-[#F4F4F5] truncate max-w-full -mx-6 px-6 -my-4 py-4">
+              <h1 className="font-display text-2xl sm:text-3xl font-black tracking-tight text-[#F4F4F5] truncate max-w-full -mx-6 px-6 -my-4 py-4 flex items-center gap-2">
                 <TextEffectRenderer
                   text={displayName}
                   effectId={userTextEffect}
@@ -124,6 +125,7 @@ export function PublicProfileCard({
                   colorId={userNameColor}
                   fallbackClass="text-foreground"
                 />
+                {data.isVerified && <BadgeCheck className="size-5 shrink-0 text-sky-400" />}
               </h1>
 
               {/* Handle */}

@@ -1,20 +1,34 @@
 import { useEffect, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { UserX, Compass, MessageSquare, Bookmark, Lock } from 'lucide-react'
+import { UserX, Compass, MessageSquare, Bookmark, Lock, Heart, Flame, Eye, ArrowBigUp, Globe } from 'lucide-react'
 import { fetchPublicProfile, type PublicUserData } from '../lib/profile'
+import { commentHref, fetchUserComments, type CommentItem } from '../lib/comments'
+import { fetchHubFeed, fetchHubFollowStatus, parseMediaList, toggleHubFollow, type HubPost } from '../lib/hub'
+import { useWatchlistPrivacy } from '../lib/watchlistPrivacy'
 import { PublicProfileCard } from '../components/PublicProfileCard'
 import { useAuth } from '../context/AuthContext'
 import { useCustomLists, useList } from '../lib/library'
 import { WatchlistPanel } from '../components/WatchlistPanel'
+import { CommentRichText } from '../components/CommentsSection'
+import { cn } from '../lib/utils'
 
 export default function PublicProfilePage() {
   const { username } = useParams<{ username: string }>()
-  const { username: authUsername } = useAuth()
+  const { user, username: authUsername } = useAuth()
   const selfList = useList()
   const selfLists = useCustomLists()
+  const privacy = useWatchlistPrivacy(user?.id)
 
   const [loading, setLoading] = useState(true)
   const [userData, setUserData] = useState<PublicUserData | null>(null)
+  const [userComments, setUserComments] = useState<CommentItem[]>([])
+  const [userPosts, setUserPosts] = useState<HubPost[]>([])
+  const [followState, setFollowState] = useState<{ followers_count: number; following_count: number; following: boolean }>({
+    followers_count: 0,
+    following_count: 0,
+    following: false,
+  })
+  const [profileTab, setProfileTab] = useState<'activity' | 'watchlist'>('activity')
 
   useEffect(() => {
     if (!username) {
@@ -31,6 +45,20 @@ export default function PublicProfilePage() {
         setUserData(data)
         if (data) {
           document.title = `${data.profile.name || data.username} (@${data.username}) — Zenkai`
+          const uid = data.id && data.id !== 'local' ? data.id : null
+          void fetchUserComments({ uid, uname: data.username }).then((c) => {
+            if (alive) setUserComments(c)
+          })
+          if (uid) {
+            void fetchHubFeed({ uid, sort: 'latest', limit: 30 }).then((res) => {
+              if (alive) setUserPosts(res.posts)
+            })
+            void fetchHubFollowStatus(uid).then((st) => {
+              if (alive) setFollowState(st)
+            })
+          } else {
+            setUserPosts([])
+          }
         } else {
           document.title = `@${username} Not Found — Zenkai`
         }
@@ -77,33 +105,224 @@ export default function PublicProfilePage() {
               {/* Public Profile Card */}
               <PublicProfileCard data={userData} isSelf={isSelf} watchlist={activeWatchlist} />
 
-              <section className="space-y-4" aria-label="User Watchlist">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <Bookmark className="size-5 text-foreground" />
-                    <h2 className="font-display text-xl font-bold tracking-tight text-foreground">Watchlist</h2>
-                  </div>
-                  <span className="font-mono text-xs text-muted">{userData.watchlistPrivate && !isSelf ? 'Private' : `${activeWatchlist.length} anime`}</span>
+              {/* Follow & Followers Bar */}
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/70 bg-card-2/40 px-4 py-2.5">
+                <div className="flex items-center gap-4 text-xs">
+                  <span>
+                    <strong className="text-foreground">{followState.followers_count}</strong>{' '}
+                    <span className="text-muted">Followers</span>
+                  </span>
+                  <span>
+                    <strong className="text-foreground">{followState.following_count}</strong>{' '}
+                    <span className="text-muted">Following</span>
+                  </span>
                 </div>
-                {userData.watchlistPrivate && !isSelf ? (
-                  <div className="grid place-items-center rounded-3xl border border-dashed border-border px-6 py-14 text-center">
-                    <Lock className="size-9 text-muted/70" />
-                    <p className="mt-3 text-sm font-semibold">This watchlist is private</p>
-                    <p className="mt-1 max-w-xs text-xs text-muted">@{userData.username} chose to keep their list to themselves.</p>
-                  </div>
-                ) : (
-                  <>
-                    {userData.watchlistPrivate && isSelf && (
-                      <p className="flex items-center gap-1.5 text-xs text-muted"><Lock className="size-3.5" /> Private: only you can see this list.</p>
+                {!isSelf && userData.id && userData.id !== 'local' && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const prev = followState
+                      setFollowState((s) => ({
+                        ...s,
+                        following: !s.following,
+                        followers_count: Math.max(0, s.followers_count + (s.following ? -1 : 1)),
+                      }))
+                      const targetId = userData.id
+                      if (!targetId) return
+                      const res = await toggleHubFollow(targetId)
+                      if (!res) setFollowState(prev)
+                    }}
+                    className={cn(
+                      'rounded-full px-4 py-1.5 text-xs font-bold transition active:scale-95',
+                      followState.following
+                        ? 'bg-card-2 text-muted hover:text-foreground'
+                        : 'bg-foreground text-background hover:opacity-90',
                     )}
-                    <WatchlistPanel
-                      items={activeWatchlist}
-                      lists={isSelf && selfLists.length ? selfLists : userData.customLists || []}
-                      emptyTitle={`@${userData.username} hasn’t added any anime to their public watchlist yet.`}
-                    />
-                  </>
+                  >
+                    {followState.following ? 'Following' : 'Follow'}
+                  </button>
                 )}
-              </section>
+              </div>
+
+              {/* Two-sided Profile Tabs: Activity (Posts & Comments) | Watchlist & Watching */}
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-3">
+                <div className="flex items-center gap-1 rounded-full border border-border bg-card p-1">
+                  <button
+                    type="button"
+                    onClick={() => setProfileTab('activity')}
+                    className={cn(
+                      'flex items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-1.5 text-xs font-bold transition',
+                      profileTab === 'activity' ? 'bg-accent text-accent-fg' : 'text-muted hover:text-foreground',
+                    )}
+                  >
+                    <Flame className="size-3.5 shrink-0" />
+                    Posts &amp; Comments ({userPosts.length + userComments.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setProfileTab('watchlist')}
+                    className={cn(
+                      'flex items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-1.5 text-xs font-bold transition',
+                      profileTab === 'watchlist' ? 'bg-accent text-accent-fg' : 'text-muted hover:text-foreground',
+                    )}
+                  >
+                    <Bookmark className="size-3.5 shrink-0" />
+                    Watchlist &amp; Watching ({userData.watchlistPrivate && !isSelf ? 'Private' : activeWatchlist.length})
+                  </button>
+                </div>
+
+                {isSelf && (
+                  <button
+                    type="button"
+                    disabled={privacy.busy}
+                    onClick={() => void privacy.set(!privacy.priv)}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card-2 px-3 py-1.5 text-xs font-semibold text-muted transition hover:text-foreground disabled:opacity-50"
+                    title="Toggle whether visitors can see your Watchlist & Watching info"
+                  >
+                    {privacy.priv ? <Lock className="size-3.5 text-amber-400" /> : <Globe className="size-3.5 text-emerald-400" />}
+                    <span>Watchlist: {privacy.priv ? 'Private' : 'Public'}</span>
+                  </button>
+                )}
+              </div>
+
+              {profileTab === 'watchlist' ? (
+                <section className="space-y-4" aria-label="User Watchlist">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2.5">
+                      <Bookmark className="size-5 text-foreground" />
+                      <h2 className="font-display text-xl font-bold tracking-tight text-foreground">Watchlist &amp; Watching</h2>
+                    </div>
+                    <span className="font-mono text-xs text-muted">
+                      {userData.watchlistPrivate && !isSelf ? 'Private' : `${activeWatchlist.length} anime`}
+                    </span>
+                  </div>
+                  {(isSelf ? privacy.priv : userData.watchlistPrivate) && !isSelf ? (
+                    <div className="grid place-items-center rounded-3xl border border-dashed border-border px-6 py-14 text-center">
+                      <Lock className="size-9 text-muted/70" />
+                      <p className="mt-3 text-sm font-semibold">This watchlist is private</p>
+                      <p className="mt-1 max-w-xs text-xs text-muted">@{userData.username} chose to keep their list to themselves.</p>
+                    </div>
+                  ) : (
+                    <>
+                      {(isSelf ? privacy.priv : userData.watchlistPrivate) && isSelf && (
+                        <p className="flex items-center gap-1.5 text-xs text-muted">
+                          <Lock className="size-3.5" /> Private: only you can see this list.
+                        </p>
+                      )}
+                      <WatchlistPanel
+                        items={activeWatchlist}
+                        lists={isSelf && selfLists.length ? selfLists : userData.customLists || []}
+                        emptyTitle={`@${userData.username} hasn’t added any anime to their public watchlist yet.`}
+                      />
+                    </>
+                  )}
+                </section>
+              ) : (
+                <div className="space-y-6">
+                  {/* User Hub Posts */}
+                  <section className="space-y-3" aria-label="User Hub Posts">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2.5">
+                        <Flame className="size-5 text-foreground" />
+                        <h2 className="font-display text-xl font-bold tracking-tight text-foreground">Hub Posts</h2>
+                      </div>
+                      <span className="font-mono text-xs text-muted">{userPosts.length}</span>
+                    </div>
+                    {userPosts.length === 0 ? (
+                      <p className="rounded-2xl border border-border/60 bg-card-2/40 px-4 py-6 text-center text-xs text-muted">
+                        No Hub posts yet.
+                      </p>
+                    ) : (
+                      <div className="space-y-2.5">
+                        {userPosts.map((p) => {
+                          const media = parseMediaList(p.media_json)
+                          return (
+                            <Link
+                              key={p.id}
+                              to={`/hub?post=${p.id}`}
+                              className="flex items-start gap-3 rounded-2xl border border-border/70 bg-card-2/50 p-3.5 transition hover:border-accent/40"
+                            >
+                              {media[0] && (
+                                <img src={media[0]} alt="" loading="lazy" className="size-16 shrink-0 rounded-xl object-cover" />
+                              )}
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-bold text-accent">{p.tag}</span>
+                                  <span className="shrink-0 text-[11px] text-muted">{new Date(p.ts).toLocaleDateString()}</span>
+                                </div>
+                                <p className="mt-1 truncate text-sm font-bold text-foreground">{p.title}</p>
+                                {p.body && <p className="mt-0.5 line-clamp-2 text-xs text-muted">{p.body}</p>}
+                                <div className="mt-2 flex items-center gap-4 text-[11px] text-muted">
+                                  <span className="inline-flex items-center gap-1">
+                                    <ArrowBigUp className="size-3.5 text-accent" />
+                                    {p.score}
+                                  </span>
+                                  <span className="inline-flex items-center gap-1">
+                                    <Eye className="size-3.5" />
+                                    {p.views}
+                                  </span>
+                                  <span className="inline-flex items-center gap-1">
+                                    <MessageSquare className="size-3.5" />
+                                    {p.comments_count}
+                                  </span>
+                                </div>
+                              </div>
+                            </Link>
+                          )
+                        })}
+                      </div>
+                    )}
+                  </section>
+
+                  {/* User Comments */}
+                  <section className="space-y-3" aria-label="User Comments">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2.5">
+                        <MessageSquare className="size-5 text-foreground" />
+                        <h2 className="font-display text-xl font-bold tracking-tight text-foreground">Comments</h2>
+                      </div>
+                      <span className="font-mono text-xs text-muted">{userComments.length}</span>
+                    </div>
+                    {userComments.length === 0 ? (
+                      <p className="rounded-2xl border border-border/60 bg-card-2/40 px-4 py-6 text-center text-xs text-muted">
+                        No comments yet.
+                      </p>
+                    ) : (
+                      <div className="space-y-2.5">
+                        {userComments.map((c) => {
+                          const href = commentHref(c)
+                          return (
+                            <Link
+                              key={c.id}
+                              to={href}
+                              className="flex items-start gap-3 rounded-2xl border border-border/70 bg-card-2/50 p-3 transition hover:border-accent/40"
+                            >
+                              {c.target_poster && (
+                                <img src={c.target_poster} alt="" loading="lazy" className="h-14 w-10 shrink-0 rounded-lg object-cover" />
+                              )}
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="truncate text-xs font-bold text-accent">{c.target_title || c.target_id}</span>
+                                  <span className="shrink-0 text-[11px] text-muted">
+                                    {new Date(c.ts).toLocaleDateString()}
+                                  </span>
+                                </div>
+                                <div className="mt-1">
+                                  <CommentRichText text={c.body} compact />
+                                </div>
+                                <div className="mt-1 flex items-center gap-1 text-[11px] text-muted">
+                                  <Heart className="size-3 text-rose-400" />
+                                  <span>{c.likes}</span>
+                                </div>
+                              </div>
+                            </Link>
+                          )
+                        })}
+                      </div>
+                    )}
+                  </section>
+                </div>
+              )}
         </div>
       ) : (
         /* Not Found Fallback */
@@ -118,8 +337,8 @@ export default function PublicProfilePage() {
           </p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
             <Link
-              to="/community"
-              className="inline-flex h-10 items-center gap-2 rounded-full bg-accent px-5 text-sm font-bold text-accent-fg shadow-lg shadow-accent/25 transition hover:brightness-110 active:scale-95"
+              to="/hub?tab=community"
+              className="inline-flex h-10 items-center gap-2 rounded-full bg-accent px-5 text-sm font-bold text-accent-fg transition hover:brightness-110 active:scale-95"
             >
               <MessageSquare className="size-4" />
               <span>Community Lounge</span>

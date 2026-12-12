@@ -30,7 +30,7 @@ export const NAV_LINKS: { label: string; to: string }[] = [
   { label: 'Home', to: '/home' },
   { label: 'Trending', to: '/trending' },
   { label: 'Popular', to: '/popular' },
-  { label: 'Community', to: '/community' },
+  { label: 'Community', to: '/hub?tab=community' },
   { label: 'Browse', to: '/browse' },
   { label: 'Schedule', to: '/schedule' },
   { label: 'My List', to: '/list' },

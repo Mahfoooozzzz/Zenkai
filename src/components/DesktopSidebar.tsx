@@ -48,7 +48,7 @@ const MAIN: Item[] = [
 const MORE: Item[] = [
   { label: 'Ascension', to: '/ascension', icon: ChevronsUp, match: (p) => p.startsWith('/ascension') || p === '/missions' || p === '/quests' },
   { label: 'WatchParty', to: '/watchparty', icon: Tv, match: (p) => p.startsWith('/watchparty') || p.startsWith('/watchtogether') },
-  { label: 'Community', to: '/community', icon: Users, match: (p) => p.startsWith('/community') },
+  { label: 'Zenkai Hub', to: '/hub', icon: Users, match: (p) => p.startsWith('/hub') || p.startsWith('/community') },
   { label: 'Messages', to: '/messages', icon: MessageSquare, match: (p) => p.startsWith('/messages') },
   { label: 'Support', to: '/support', icon: Heart, match: (p) => p === '/support' },
 ]
@@ -61,7 +61,7 @@ function NavItem({ item, collapsed, active }: { item: Item; collapsed: boolean; 
     'relative flex items-center rounded-2xl transition-colors duration-150',
     collapsed ? 'size-11 mx-auto justify-center' : 'gap-3.5 px-3.5 py-2.5',
     active
-      ? 'bg-foreground/[0.10] text-foreground ring-1 ring-foreground/10 ' + (collapsed ? '' : 'font-semibold')
+      ? 'bg-foreground/[0.08] text-foreground ' + (collapsed ? '' : 'font-semibold')
       : 'text-muted hover:text-foreground hover:bg-foreground/[0.06]',
   )
   const body = (

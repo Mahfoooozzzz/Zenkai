@@ -1,16 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import {
-  Lock,
-  LockOpen,
-  ChevronRight,
-  Moon,
-  Sun,
-  UserCheck,
-  ChevronsUp,
-  Check,
-  MessagesSquare,
-} from 'lucide-react'
+import { ArrowRight, Check, ChevronRight, ChevronsUp, Lock, LockOpen, MessagesSquare, Moon, Sun, UserCheck } from 'lucide-react'
 import { AccountPanel, AuthPanel } from '../components/CloudSyncCard'
 import { useAuth } from '../context/AuthContext'
 import { AniListCard } from '../components/AniListCard'
@@ -220,7 +210,7 @@ export default function ProfilePage() {
 
           {/* Zenkai Community Lounge Link */}
           <Link
-            to="/community"
+            to="/hub?tab=community"
             className="flex w-full items-center justify-between gap-4 rounded-3xl border border-border bg-card/60 p-4 sm:p-5 shadow-lg transition hover:border-foreground/40 active:scale-[0.99]"
           >
             <div className="flex items-center gap-3.5 min-w-0">
@@ -444,7 +434,7 @@ export default function ProfilePage() {
                 to="/ascension"
                 className="inline-flex items-center gap-1.5 rounded-full border border-border bg-foreground/5 px-4 py-1.5 text-xs font-mono font-bold text-foreground transition hover:bg-foreground/10"
               >
-                <span>Full Ascension System ➔</span>
+                <span>Full Ascension System <ArrowRight className="inline size-3.5" /></span>
               </Link>
             </div>
 
