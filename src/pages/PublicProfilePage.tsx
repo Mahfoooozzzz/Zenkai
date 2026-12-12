@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { UserX, Compass, MessageSquare, Bookmark, Lock, Heart, Flame, Eye, ArrowBigUp, Globe } from 'lucide-react'
+import { UserX, Compass, MessageSquare, Bookmark, Lock, Heart, Flame, Eye, ArrowBigUp, Globe, BadgeCheck, X } from 'lucide-react'
 import { fetchPublicProfile, type PublicUserData } from '../lib/profile'
 import { commentHref, fetchUserComments, type CommentItem } from '../lib/comments'
-import { fetchHubFeed, fetchHubFollowStatus, parseMediaList, toggleHubFollow, type HubPost } from '../lib/hub'
+import { fetchHubFeed, fetchHubFollowList, fetchHubFollowStatus, fetchHubUserLikes, parseMediaList, toggleHubFollow, type HubPost, type HubPostLiker, type HubUserLikeEntry } from '../lib/hub'
 import { useWatchlistPrivacy } from '../lib/watchlistPrivacy'
+import { Avatar } from '../components/Avatar'
 import { PublicProfileCard } from '../components/PublicProfileCard'
 import { useAuth } from '../context/AuthContext'
 import { useCustomLists, useList } from '../lib/library'
@@ -29,6 +30,33 @@ export default function PublicProfilePage() {
     following: false,
   })
   const [profileTab, setProfileTab] = useState<'activity' | 'watchlist'>('activity')
+  const [socialModal, setSocialModal] = useState<{ kind: 'followers' | 'following' | 'likes'; title: string } | null>(null)
+  const [socialLoading, setSocialLoading] = useState(false)
+  const [followUsers, setFollowUsers] = useState<HubPostLiker[]>([])
+  const [userLikes, setUserLikes] = useState<HubUserLikeEntry[]>([])
+
+  function openSocialModal(kind: 'followers' | 'following' | 'likes') {
+    const uid = userData?.id
+    if (!uid || uid === 'local') return
+    setSocialModal({
+      kind,
+      title: kind === 'followers' ? 'Followers' : kind === 'following' ? 'Following' : 'Likes received',
+    })
+    setSocialLoading(true)
+    setFollowUsers([])
+    setUserLikes([])
+    if (kind === 'likes') {
+      void fetchHubUserLikes(uid).then((list) => {
+        setUserLikes(list)
+        setSocialLoading(false)
+      })
+    } else {
+      void fetchHubFollowList(uid, kind).then((list) => {
+        setFollowUsers(list)
+        setSocialLoading(false)
+      })
+    }
+  }
 
   useEffect(() => {
     if (!username) {
@@ -108,14 +136,31 @@ export default function PublicProfilePage() {
               {/* Follow & Followers Bar */}
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/70 bg-card-2/40 px-4 py-2.5">
                 <div className="flex items-center gap-4 text-xs">
-                  <span>
+                  <button
+                    type="button"
+                    onClick={() => openSocialModal('followers')}
+                    className="transition hover:underline"
+                  >
                     <strong className="text-foreground">{followState.followers_count}</strong>{' '}
                     <span className="text-muted">Followers</span>
-                  </span>
-                  <span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openSocialModal('following')}
+                    className="transition hover:underline"
+                  >
                     <strong className="text-foreground">{followState.following_count}</strong>{' '}
                     <span className="text-muted">Following</span>
-                  </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openSocialModal('likes')}
+                    className="inline-flex items-center gap-1 transition hover:underline"
+                  >
+                    <Heart className="size-3 text-rose-400" />
+                    <strong className="text-foreground">{userPosts.reduce((acc, p) => acc + (p.score || 0), 0)}</strong>{' '}
+                    <span className="text-muted">Likes</span>
+                  </button>
                 </div>
                 {!isSelf && userData.id && userData.id !== 'local' && (
                   <button
@@ -350,6 +395,85 @@ export default function PublicProfilePage() {
               <Compass className="size-4" />
               <span>Explore Zenkai</span>
             </Link>
+          </div>
+        </div>
+      )}
+
+      {socialModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setSocialModal(null)}
+          className="fixed inset-0 z-[110] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-2xl border border-border bg-[#0D0E13] p-5 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <h4 className="text-base font-bold text-foreground">{socialModal.title}</h4>
+              <button type="button" onClick={() => setSocialModal(null)} className="text-muted hover:text-foreground">
+                <X className="size-4" />
+              </button>
+            </div>
+            <div className="mt-3 max-h-72 space-y-2 overflow-y-auto">
+              {socialLoading ? (
+                <p className="py-6 text-center text-xs text-muted">Loading…</p>
+              ) : socialModal.kind === 'likes' ? (
+                userLikes.length === 0 ? (
+                  <p className="py-6 text-center text-xs text-muted">No likes yet.</p>
+                ) : (
+                  userLikes.map((item, i) => (
+                    <div key={`${item.uid}_${item.post_id}_${i}`} className="flex items-center gap-2.5 rounded-xl p-2 hover:bg-card-2">
+                      <Link
+                        to={`/u/${encodeURIComponent(item.uname || item.uid)}`}
+                        onClick={() => setSocialModal(null)}
+                        className="flex min-w-0 flex-1 items-center gap-2.5"
+                      >
+                        <Avatar src={item.avatar} name={item.dname} size={30} />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1">
+                            <span className="truncate text-xs font-bold text-foreground">{item.dname}</span>
+                            {item.verified && <BadgeCheck className="size-3 shrink-0 text-sky-400" />}
+                          </div>
+                          <p className="truncate text-[11px] text-muted">liked &ldquo;{item.post_title}&rdquo;</p>
+                        </div>
+                      </Link>
+                      <Link
+                        to={`/hub?post=${item.post_id}`}
+                        onClick={() => setSocialModal(null)}
+                        className="shrink-0 rounded-full bg-foreground/10 px-2.5 py-1 text-[10px] font-semibold text-foreground hover:bg-foreground/20"
+                      >
+                        View
+                      </Link>
+                    </div>
+                  ))
+                )
+              ) : followUsers.length === 0 ? (
+                <p className="py-6 text-center text-xs text-muted">Nobody here yet.</p>
+              ) : (
+                followUsers.map((u) => (
+                  <Link
+                    key={u.uid}
+                    to={`/u/${encodeURIComponent(u.uname || u.uid)}`}
+                    onClick={() => setSocialModal(null)}
+                    className="flex items-center gap-2.5 rounded-xl p-2 transition hover:bg-card-2"
+                  >
+                    <Avatar src={u.avatar} name={u.dname} size={32} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1">
+                        <span className="truncate text-sm font-bold text-foreground">{u.dname}</span>
+                        {u.verified && <BadgeCheck className="size-3.5 shrink-0 text-sky-400" />}
+                        <span className="rounded-full bg-foreground/10 px-1.5 py-0.5 text-[10px] font-semibold text-muted">
+                          Lv {u.lvl}
+                        </span>
+                      </div>
+                      {u.uname && <p className="text-[11px] text-muted">@{u.uname}</p>}
+                    </div>
+                  </Link>
+                ))
+              )}
+            </div>
           </div>
         </div>
       )}

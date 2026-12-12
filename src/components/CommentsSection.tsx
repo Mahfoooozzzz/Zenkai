@@ -9,6 +9,7 @@ import { Avatar } from './Avatar'
 import { MediaBlock, parseContent } from './ChatMedia'
 import { EmojiImg } from './EmojiImg'
 import { EmojiPicker } from './EmojiPicker'
+import { MentionSuggest, applyMentionPick } from './MentionSuggest'
 import {
   deleteComment,
   fetchComments,
@@ -24,6 +25,25 @@ import { cn } from '../lib/utils'
 const COMMENT_EMOJI = /:(noto|7tv)-([0-9A-Za-z_]+):|\[EMOJI\|(https?:\/\/[^|\]\s]+)\|([^\]]*)\]/gi
 const QUICK_REACTIONS = ['❤️', '😂', '🔥', '👍', '😮', '😭']
 
+const MENTION_SPAN_RE = /(@[A-Za-z0-9_]{2,32})/g
+
+function renderWithMentions(chunk: string, keyPrefix: string | number): ReactNode {
+  if (!chunk.includes('@')) return chunk
+  return chunk.split(MENTION_SPAN_RE).map((part, i) =>
+    part.startsWith('@') && part.length >= 3 ? (
+      <Link
+        key={`${keyPrefix}_m_${i}`}
+        to={`/u/${encodeURIComponent(part.slice(1))}`}
+        className="font-semibold text-accent hover:underline"
+      >
+        {part}
+      </Link>
+    ) : (
+      part
+    ),
+  )
+}
+
 export function CommentRichText({ text, compact = false }: { text: string; compact?: boolean }) {
   const cleaned = compact ? text.replace(/\[(GIF|IMG|MEDIA)\|[^\]]+\]/gi, '[$1]') : text
   const iconSize = compact ? 16 : 22
@@ -31,7 +51,7 @@ export function CommentRichText({ text, compact = false }: { text: string; compa
   let last = 0
   for (const m of cleaned.matchAll(COMMENT_EMOJI)) {
     const at = m.index ?? 0
-    if (at > last) out.push(cleaned.slice(last, at))
+    if (at > last) out.push(renderWithMentions(cleaned.slice(last, at), at))
     if (m[3]) {
       out.push(
         <img
@@ -51,7 +71,7 @@ export function CommentRichText({ text, compact = false }: { text: string; compa
     }
     last = at + m[0].length
   }
-  if (last < cleaned.length) out.push(cleaned.slice(last))
+  if (last < cleaned.length) out.push(renderWithMentions(cleaned.slice(last), 'end'))
   return (
     <p className={cn('break-words leading-snug', compact ? 'line-clamp-2 text-xs text-foreground/85' : 'whitespace-pre-wrap text-sm text-foreground/90')}>
       {out}
@@ -453,6 +473,7 @@ export function CommentsSection({ targetId, targetType = 'anime', targetTitle, t
             </button>
           </div>
         )}
+        <MentionSuggest text={text} onPick={(uname) => setText((prev) => applyMentionPick(prev, uname).slice(0, 1000))} />
         <div className="flex items-center gap-2">
           <button
             type="button"

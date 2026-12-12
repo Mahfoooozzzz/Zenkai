@@ -237,6 +237,22 @@ export async function fetchHubPostLikes(postId: number): Promise<HubPostLiker[]>
   return Array.isArray(j.likes) ? j.likes : []
 }
 
+export async function fetchHubFollowList(uid: string, type: 'followers' | 'following'): Promise<HubPostLiker[]> {
+  const r = await fetch(`${apiBase()}/api/hub/follow/${encodeURIComponent(uid)}/list?type=${type}`)
+  if (!r.ok) return []
+  const j = (await r.json()) as { users?: HubPostLiker[] }
+  return Array.isArray(j.users) ? j.users : []
+}
+
+export type HubUserLikeEntry = HubPostLiker & { post_id: number; post_title: string }
+
+export async function fetchHubUserLikes(uid: string): Promise<HubUserLikeEntry[]> {
+  const r = await fetch(`${apiBase()}/api/hub/user/${encodeURIComponent(uid)}/likes`)
+  if (!r.ok) return []
+  const j = (await r.json()) as { likes?: HubUserLikeEntry[] }
+  return Array.isArray(j.likes) ? j.likes : []
+}
+
 export async function fetchHubBookmarks(): Promise<HubPost[]> {
   const headers = await authHeaders()
   const r = await fetch(`${apiBase()}/api/hub/bookmarks`, { headers })

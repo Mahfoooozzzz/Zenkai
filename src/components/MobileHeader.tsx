@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Menu, Search, MessagesSquare, Bookmark } from 'lucide-react'
 import { Logo } from './Logo'
 import { Avatar } from './Avatar'
+import { NotificationsBell } from './NotificationsBell'
 import { ThemeToggle } from './ThemeToggle'
 import { useProfile } from '../lib/profile'
 import { useSearch } from '../context/SearchContext'
@@ -69,6 +70,7 @@ export function MobileHeader({ onOpenDrawer }: MobileHeaderProps) {
         >
           <Search className="size-4" />
         </button>
+        <NotificationsBell className={chip} />
         <ThemeToggle />
         <Link to="/profile" aria-label="Profile" className="ml-1 shrink-0 rounded-full active:scale-90 transition">
           <Avatar size={30} src={me.avatar} frame={me.frame} name={me.name} />

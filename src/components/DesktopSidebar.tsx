@@ -25,6 +25,7 @@ import { useProfile } from '../lib/profile'
 import { useAuth } from '../context/AuthContext'
 import { useList } from '../lib/library'
 import { Avatar } from './Avatar'
+import { NotificationsBell } from './NotificationsBell'
 import { ThemeToggle } from './ThemeToggle'
 
 interface DesktopSidebarProps {
@@ -135,6 +136,7 @@ export const DesktopSidebar = memo(function DesktopSidebar({ collapsed, onToggle
             <button type="button" onClick={() => openSearch()} title="Search (Ctrl + K)" className={cn(iconBtn, 'size-10 rounded-xl')}>
               <Search className="size-5" />
             </button>
+            <NotificationsBell className={cn(iconBtn, 'size-10 rounded-xl')} />
             <Link
               to="/list"
               title="Watchlist"
@@ -177,6 +179,7 @@ export const DesktopSidebar = memo(function DesktopSidebar({ collapsed, onToggle
               <button type="button" onClick={() => openSearch()} title="Search (Ctrl + K)" className={cn(iconBtn, 'size-8 rounded-lg')}>
                 <Search className="size-4" />
               </button>
+              <NotificationsBell className={cn(iconBtn, 'size-8 rounded-lg')} />
               <button type="button" onClick={onToggle} title="Collapse sidebar" className={cn(iconBtn, 'size-8 rounded-lg')}>
                 <PanelLeft className="size-4" />
               </button>

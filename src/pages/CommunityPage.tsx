@@ -21,6 +21,7 @@ import { MediaBlock, parseContent, previewOf } from '../components/ChatMedia'
 import { ChatInput, type ChatInputHandle } from '../components/ChatInput'
 import { EmojiImg } from '../components/EmojiImg'
 import { EmojiPicker } from '../components/EmojiPicker'
+import { MentionSuggest, applyMentionPick } from '../components/MentionSuggest'
 import { Emoji, MsgMenu, REACTIONS, holdProps } from '../components/ChatMenu'
 import { TextEffectRenderer } from '../components/ascension/TextEffectRenderer'
 import { ascensionCell, getAscensionState } from '../lib/ascension/ascensionStore'
@@ -1512,6 +1513,13 @@ export default function CommunityPage({ topBar, embedded = false }: { topBar?: R
                   </div>
                 </div>
 
+                <MentionSuggest
+                  text={text}
+                  onPick={(uname) => {
+                    setText((prev) => applyMentionPick(prev, uname).slice(0, MAX_LEN))
+                    inputRef.current?.focus()
+                  }}
+                />
                 <div className="relative flex items-end gap-1 rounded-3xl bg-foreground/[0.06] p-1.5 pl-2 transition-colors focus-within:bg-foreground/[0.09]">
                   {pickerOpen && <EmojiPicker onPick={(t) => { inputRef.current?.insert(t) }} onClose={() => setPickerOpen(false)} />}
                   <button type="button" onClick={() => setPickerOpen((o) => !o)} aria-label="Emojis" aria-expanded={pickerOpen} className={cn('grid size-9 shrink-0 place-items-center rounded-full transition-colors active:scale-90', pickerOpen ? 'text-accent' : 'text-muted hover:text-foreground')}>
