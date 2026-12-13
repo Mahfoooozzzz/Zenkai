@@ -138,21 +138,40 @@ export function AnimatedBadgeIcon({
   const Icon = getBadgeIcon(iconKey)
   const tier = rarity.toLowerCase()
   const isTranscendent = tier === 'transcendent' || tier === 'max'
-  const isHigh = isTranscendent || tier === 'mythic' || tier === 'legendary' || tier === 'epic'
+  const isMythicOrLeg = tier === 'mythic' || tier === 'legendary'
+  const isMid = tier === 'epic' || tier === 'rare'
+  const color = colorHex || '#FFFFFF'
+  const glowRadius = isTranscendent ? 8 : isMythicOrLeg ? 6 : isMid ? 4 : 2
 
   return (
     <motion.span
-      className="inline-flex items-center justify-center"
+      className="relative inline-flex items-center justify-center overflow-hidden rounded-full"
       animate={
         isTranscendent
-          ? { scale: [0.94, 1.12, 0.94], rotate: [-5, 5, -5] }
-          : isHigh
-            ? { scale: [0.95, 1.08, 0.95], rotate: [-3, 3, -3] }
-            : { scale: [0.97, 1.04, 0.97] }
+          ? { y: [-2.5, 2.5, -2.5], scale: [0.94, 1.13, 0.94], rotate: [-5, 5, -5] }
+          : isMythicOrLeg
+            ? { scale: [0.95, 1.09, 0.95], rotate: [-3, 3, -3] }
+            : isMid
+              ? { scale: [0.96, 1.06, 0.96] }
+              : { scale: [0.97, 1.04, 0.97] }
       }
-      transition={{ duration: isTranscendent ? 2.2 : 3.0, repeat: Infinity, ease: 'easeInOut' }}
+      transition={{ duration: isTranscendent ? 2.1 : 2.8, repeat: Infinity, ease: 'easeInOut' }}
+      style={{ filter: `drop-shadow(0 0 ${glowRadius}px ${color}88)` }}
     >
-      <Icon style={{ width: size, height: size, color: colorHex || '#FFFFFF' }} />
+      <Icon style={{ width: size, height: size, color }} />
+      <motion.span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background: `linear-gradient(120deg, transparent 25%, rgba(255,255,255,${isTranscendent ? 0.55 : isMythicOrLeg ? 0.35 : 0.2}) 50%, transparent 75%)`,
+        }}
+        animate={{ x: ['-120%', '140%'] }}
+        transition={{
+          duration: isTranscendent ? 1.9 : isMythicOrLeg ? 2.6 : 3.4,
+          repeat: Infinity,
+          ease: 'linear',
+        }}
+      />
     </motion.span>
   )
 }
