@@ -207,7 +207,7 @@ export function CommentsSection({ targetId, targetType = 'anime', targetTitle, t
       target_type: targetType,
       target_title: targetTitle,
       target_poster: targetPoster ?? undefined,
-      parent_id: replyTo?.id ?? null,
+      parent_id: replyTo ? (replyTo.parent_id ?? replyTo.id) : null,
       body,
     })
     setSubmitting(false)
@@ -216,7 +216,7 @@ export function CommentsSection({ targetId, targetType = 'anime', targetTitle, t
       return
     }
     setText('')
-    if (replyTo) setExpanded((p) => ({ ...p, [replyTo.id]: true }))
+    if (replyTo) setExpanded((p) => ({ ...p, [replyTo.parent_id ?? replyTo.id]: true }))
     setReplyTo(null)
     void awardCommentXp(created.id, body)
     await load(true)
@@ -360,12 +360,20 @@ export function CommentsSection({ targetId, targetType = 'anime', targetTitle, t
                   </div>
                 )}
               </div>
-              {!isReply && (
-                <button type="button" onClick={() => setReplyTo(c)} className="flex items-center gap-1 transition hover:text-foreground">
-                  <Reply className="size-3.5" />
-                  <span>Reply</span>
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setReplyTo(c)
+                  if (isReply && c.uname) {
+                    const mention = `@${c.uname} `
+                    setText((prev) => (prev.startsWith(mention) ? prev : mention + prev))
+                  }
+                }}
+                className="flex items-center gap-1 transition hover:text-foreground"
+              >
+                <Reply className="size-3.5" />
+                <span>Reply</span>
+              </button>
               {user?.id === c.uid && (
                 <>
                   <button

@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import {
+  Award,
   BadgeCheck,
   Check,
   Copy,
@@ -15,6 +16,9 @@ import { Avatar } from './Avatar'
 import { TextEffectRenderer } from './ascension/TextEffectRenderer'
 import { getLevelProgress, getHunterRank } from '../lib/ascension/types'
 import { getAscensionState } from '../lib/ascension/ascensionStore'
+import { useAuth } from '../context/AuthContext'
+import { fetchPublicBadges, type PublicProfileBadges, type ZenkaiBadge } from '../lib/badges'
+import { BadgeInfoModal, MyCollectionModal, ProfileBadgesRow } from './BadgesAndAchievements'
 import type { PublicUserData } from '../lib/profile'
 
 const spring = { type: 'spring', stiffness: 260, damping: 22 } as const
@@ -29,7 +33,23 @@ export function PublicProfileCard({
   watchlist?: any[]
 }) {
   const [copied, setCopied] = useState(false)
+  const { session, user } = useAuth()
+  const [publicBadges, setPublicBadges] = useState<PublicProfileBadges>({ official_badges: [], equipped_badges: [] })
+  const [selectedBadge, setSelectedBadge] = useState<ZenkaiBadge | null>(null)
+  const [showCollection, setShowCollection] = useState(false)
   const { profile, username, watchlistCount = 0, historyCount = 0, readingCount = 0 } = data
+
+  useEffect(() => {
+    const uid = data.id || (isSelf ? user?.id : '')
+    if (!uid) return
+    let alive = true
+    void fetchPublicBadges(uid).then((res) => {
+      if (alive) setPublicBadges(res)
+    })
+    return () => {
+      alive = false
+    }
+  }, [data.id, isSelf, user?.id])
 
   const localAscension = isSelf ? getAscensionState() : null
   const userLevel = localAscension?.level ?? data.level ?? 1
@@ -126,6 +146,7 @@ export function PublicProfileCard({
                   fallbackClass="text-foreground"
                 />
                 {data.isVerified && <BadgeCheck className="size-5 shrink-0 text-sky-400" />}
+                <ProfileBadgesRow publicBadges={publicBadges} onBadgeClick={setSelectedBadge} />
               </h1>
 
               {/* Handle */}
@@ -227,13 +248,23 @@ export function PublicProfileCard({
             {/* Action Buttons down below the completed, watching and planning row */}
             <div className="flex items-center gap-2 mt-1">
               {isSelf ? (
-                <Link
-                  to="/profile"
-                  className="inline-flex h-8 items-center gap-1.5 rounded-full bg-foreground px-4 text-xs font-bold text-background shadow-md shadow-black/30 transition hover:opacity-90 active:scale-95"
-                >
-                  <Palette className="size-3.5" />
-                  <span>Edit Profile</span>
-                </Link>
+                <>
+                  <Link
+                    to="/profile"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-full bg-foreground px-4 text-xs font-bold text-background shadow-md shadow-black/30 transition hover:opacity-90 active:scale-95"
+                  >
+                    <Palette className="size-3.5" />
+                    <span>Edit Profile</span>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setShowCollection(true)}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3.5 text-xs font-semibold text-white/90 transition hover:bg-white/10 active:scale-95"
+                  >
+                    <Award className="size-3.5 text-rose-400" />
+                    <span>My Badges</span>
+                  </button>
+                </>
               ) : (
                 <Link
                   to={`/messages/${username}`}
@@ -257,6 +288,15 @@ export function PublicProfileCard({
           </div>
         </div>
       </div>
+      {selectedBadge && <BadgeInfoModal badge={selectedBadge} onClose={() => setSelectedBadge(null)} />}
+      {showCollection && isSelf && (data.id || user?.id) && session?.access_token && (
+        <MyCollectionModal
+          userId={data.id || user!.id}
+          token={session.access_token}
+          onClose={() => setShowCollection(false)}
+          onPublicBadgesChanged={setPublicBadges}
+        />
+      )}
     </motion.div>
   )
 }
