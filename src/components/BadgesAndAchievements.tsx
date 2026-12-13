@@ -124,6 +124,26 @@ export function RarityLabel({ rarity }: { rarity: string }) {
   return <span className={`text-xs font-bold ${color}`}>{rarity}</span>
 }
 
+function rarityPriority(rarity: string): number {
+  switch (rarity.toLowerCase()) {
+    case 'transcendent':
+    case 'max':
+      return 6
+    case 'mythic':
+      return 5
+    case 'legendary':
+      return 4
+    case 'epic':
+      return 3
+    case 'rare':
+      return 2
+    case 'uncommon':
+      return 1
+    default:
+      return 0
+  }
+}
+
 export function AnimatedBadgeIcon({
   iconKey,
   colorHex,
@@ -141,37 +161,23 @@ export function AnimatedBadgeIcon({
   const isMythicOrLeg = tier === 'mythic' || tier === 'legendary'
   const isMid = tier === 'epic' || tier === 'rare'
   const color = colorHex || '#FFFFFF'
-  const glowRadius = isTranscendent ? 8 : isMythicOrLeg ? 6 : isMid ? 4 : 2
+  const glowRadius = isTranscendent ? 8 : isMythicOrLeg ? 5 : isMid ? 3 : 2
 
   return (
     <motion.span
-      className="relative inline-flex items-center justify-center overflow-hidden rounded-full"
+      className="inline-flex items-center justify-center"
       animate={
         isTranscendent
-          ? { y: [-2.5, 2.5, -2.5], scale: [0.94, 1.13, 0.94], rotate: [-5, 5, -5] }
+          ? { scale: [0.96, 1.09, 0.96], filter: [`drop-shadow(0 0 ${glowRadius}px ${color}88)`, `drop-shadow(0 0 ${glowRadius + 4}px ${color}cc) brightness(1.25)`, `drop-shadow(0 0 ${glowRadius}px ${color}88)`] }
           : isMythicOrLeg
-            ? { scale: [0.95, 1.09, 0.95], rotate: [-3, 3, -3] }
+            ? { scale: [0.97, 1.06, 0.97], filter: [`drop-shadow(0 0 ${glowRadius}px ${color}66)`, `drop-shadow(0 0 ${glowRadius + 2}px ${color}aa) brightness(1.15)`, `drop-shadow(0 0 ${glowRadius}px ${color}66)`] }
             : isMid
-              ? { scale: [0.96, 1.06, 0.96] }
-              : { scale: [0.97, 1.04, 0.97] }
+              ? { scale: [0.98, 1.04, 0.98], filter: [`drop-shadow(0 0 ${glowRadius}px ${color}55)`, `drop-shadow(0 0 ${glowRadius + 1}px ${color}88)`, `drop-shadow(0 0 ${glowRadius}px ${color}55)`] }
+              : { scale: [0.98, 1.02, 0.98] }
       }
-      transition={{ duration: isTranscendent ? 2.1 : 2.8, repeat: Infinity, ease: 'easeInOut' }}
-      style={{ filter: `drop-shadow(0 0 ${glowRadius}px ${color}88)` }}
+      transition={{ duration: isTranscendent ? 1.8 : 2.6, repeat: Infinity, ease: 'easeInOut' }}
     >
       <Icon style={{ width: size, height: size, color }} />
-      <motion.span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background: `linear-gradient(120deg, transparent 25%, rgba(255,255,255,${isTranscendent ? 0.55 : isMythicOrLeg ? 0.35 : 0.2}) 50%, transparent 75%)`,
-        }}
-        animate={{ x: ['-120%', '140%'] }}
-        transition={{
-          duration: isTranscendent ? 1.9 : isMythicOrLeg ? 2.6 : 3.4,
-          repeat: Infinity,
-          ease: 'linear',
-        }}
-      />
     </motion.span>
   )
 }
@@ -183,10 +189,11 @@ export function ProfileBadgesRow({
   publicBadges: PublicProfileBadges
   onBadgeClick: (badge: ZenkaiBadge) => void
 }) {
-  const all = [
-    ...(publicBadges.official_badges || []),
-    ...(publicBadges.equipped_badges || []).slice(0, MAX_EQUIPPED_BADGES),
-  ]
+  const officials = [...(publicBadges.official_badges || [])].sort((a, b) => rarityPriority(b.rarity) - rarityPriority(a.rarity))
+  const equipped = [...(publicBadges.equipped_badges || [])]
+    .slice(0, MAX_EQUIPPED_BADGES)
+    .sort((a, b) => rarityPriority(b.rarity) - rarityPriority(a.rarity))
+  const all = [...officials, ...equipped]
   if (all.length === 0) return null
 
   return (
@@ -291,7 +298,14 @@ export function MyCollectionModal({
     setLoading(true)
     const res = await fetchCollectionAndAchievements(token, userId)
     if (res) {
-      setBadges(res.badges)
+      setBadges(
+        [...res.badges].sort(
+          (a, b) =>
+            rarityPriority(b.rarity) - rarityPriority(a.rarity) ||
+            Number(Boolean(b.is_equipped)) - Number(Boolean(a.is_equipped)) ||
+            a.name.localeCompare(b.name),
+        ),
+      )
       setAchievements(res.achievements)
       onPublicBadgesChanged(res.public_badges)
     }
