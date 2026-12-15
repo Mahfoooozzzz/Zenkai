@@ -23,11 +23,20 @@ export interface WebAiSettings {
   aiName: string
   gender: 'male' | 'female' | 'neutral'
   personalityPreset: string
+  purpose: string
+  replyStyle: string
   charm: number
   attraction: number
   affection: number
+  humor: number
+  sarcasm: number
+  independence: number
+  emotionalIntelligence: number
+  initiative: number
+  roleplayIntensity: number
   roleplayActions: boolean
   customPrompt: string
+  memories?: string[]
   avatarUrl?: string | null
   bannerUrl?: string | null
 }
@@ -36,11 +45,20 @@ export const DEFAULT_AI_SETTINGS: WebAiSettings = {
   aiName: 'Haru',
   gender: 'male',
   personalityPreset: 'calm_companion',
+  purpose: 'Anime & chill companion',
+  replyStyle: 'casual_natural',
   charm: 70,
   attraction: 40,
   affection: 65,
+  humor: 65,
+  sarcasm: 35,
+  independence: 70,
+  emotionalIntelligence: 75,
+  initiative: 60,
+  roleplayIntensity: 30,
   roleplayActions: true,
   customPrompt: '',
+  memories: [],
   avatarUrl: null,
   bannerUrl: null,
 }
@@ -334,11 +352,20 @@ export default function ZenkaAiPage() {
           aiName: row.ai_name || 'Haru',
           gender: row.gender || 'male',
           personalityPreset: row.personality_preset || 'calm_companion',
+          purpose: row.purpose || 'Anime & chill companion',
+          replyStyle: row.reply_style || 'casual_natural',
           charm: Number(row.charm ?? 70),
           attraction: Number(row.attraction ?? 40),
           affection: Number(row.affection ?? 65),
+          humor: Number(row.humor ?? 65),
+          sarcasm: Number(row.sarcasm ?? 35),
+          independence: Number(row.independence ?? 70),
+          emotionalIntelligence: Number(row.emotional_intelligence ?? 75),
+          initiative: Number(row.initiative ?? 60),
+          roleplayIntensity: Number(row.roleplay_intensity ?? 30),
           roleplayActions: row.roleplay_actions !== false,
           customPrompt: row.custom_prompt || '',
+          memories: Array.isArray(row.memories) ? row.memories : [],
           avatarUrl: row.avatar_url ?? null,
           bannerUrl: row.banner_url ?? null,
         }

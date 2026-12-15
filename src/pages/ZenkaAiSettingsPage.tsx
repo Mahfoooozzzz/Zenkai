@@ -46,11 +46,20 @@ export default function ZenkaAiSettingsPage() {
           aiName: r.ai_name || 'Haru',
           gender: r.gender || 'male',
           personalityPreset: r.personality_preset || 'calm_companion',
+          purpose: r.purpose || 'Anime & chill companion',
+          replyStyle: r.reply_style || 'casual_natural',
           charm: Number(r.charm ?? 70),
           attraction: Number(r.attraction ?? 40),
           affection: Number(r.affection ?? 65),
+          humor: Number(r.humor ?? 65),
+          sarcasm: Number(r.sarcasm ?? 35),
+          independence: Number(r.independence ?? 70),
+          emotionalIntelligence: Number(r.emotional_intelligence ?? 75),
+          initiative: Number(r.initiative ?? 60),
+          roleplayIntensity: Number(r.roleplay_intensity ?? 30),
           roleplayActions: r.roleplay_actions !== false,
           customPrompt: r.custom_prompt || '',
+          memories: Array.isArray(r.memories) ? r.memories : [],
           avatarUrl: r.avatar_url ?? null,
           bannerUrl: r.banner_url ?? null,
         })
@@ -104,11 +113,20 @@ export default function ZenkaAiSettingsPage() {
           ai_name: settings.aiName.trim() || 'Haru',
           gender: settings.gender,
           personality_preset: settings.personalityPreset,
+          purpose: settings.purpose.trim() || 'Anime & chill companion',
+          reply_style: settings.replyStyle,
           charm: settings.charm,
           attraction: settings.attraction,
           affection: settings.affection,
-          roleplay_actions: settings.roleplayActions,
+          humor: settings.humor,
+          sarcasm: settings.sarcasm,
+          independence: settings.independence,
+          emotional_intelligence: settings.emotionalIntelligence,
+          initiative: settings.initiative,
+          roleplay_intensity: settings.roleplayIntensity,
+          roleplay_actions: settings.roleplayIntensity >= 25,
           custom_prompt: settings.customPrompt.trim(),
+          memories: settings.memories || [],
           avatar_url: settings.avatarUrl || null,
           banner_url: settings.bannerUrl || null,
           updated_at: new Date().toISOString(),
@@ -146,6 +164,67 @@ export default function ZenkaAiSettingsPage() {
         >
           {saving ? '...' : 'Save'}
         </button>
+      </div>
+
+      {/* Quick Companion Templates */}
+      <div className="space-y-2">
+        <label className="text-xs font-bold text-foreground">Companion Character</label>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setSettings({ ...DEFAULT_AI_SETTINGS, avatarUrl: settings.avatarUrl, bannerUrl: settings.bannerUrl })}
+            className={cn(
+              'rounded-full border px-3.5 py-1.5 text-xs font-semibold transition',
+              settings.aiName === 'Haru' ? 'border-foreground bg-foreground text-background' : 'border-border bg-card text-foreground',
+            )}
+          >
+            Haru (Calm Buddy)
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              setSettings({
+                ...settings,
+                aiName: 'Mira',
+                gender: 'female',
+                personalityPreset: 'playful_tease',
+                purpose: 'Anime, tech, games & midnight talks',
+                replyStyle: 'witty_banter',
+                charm: 75,
+                attraction: 35,
+                affection: 70,
+                humor: 80,
+                sarcasm: 65,
+                independence: 85,
+                emotionalIntelligence: 85,
+                initiative: 75,
+                roleplayIntensity: 45,
+                customPrompt:
+                  'A witty, emotionally intelligent anime-loving companion. Playfully teases the user, remembers meaningful conversations, has her own opinions instead of blindly agreeing, and knows when to be serious.',
+              })
+            }
+            className={cn(
+              'rounded-full border px-3.5 py-1.5 text-xs font-semibold transition',
+              settings.aiName === 'Mira' ? 'border-foreground bg-foreground text-background' : 'border-border bg-card text-foreground',
+            )}
+          >
+            Mira (Witty & Independent)
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              setSettings({
+                ...settings,
+                aiName: '',
+                purpose: '',
+                customPrompt: '',
+              })
+            }
+            className="rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-semibold text-foreground hover:border-foreground/40"
+          >
+            + Custom Friend
+          </button>
+        </div>
       </div>
 
       {/* Live Banner + Avatar Preview */}
@@ -264,9 +343,73 @@ export default function ZenkaAiSettingsPage() {
         </div>
       </div>
 
+      {/* What do you want them for */}
+      <div className="space-y-2">
+        <label className="text-xs font-bold text-foreground">What do you want them for?</label>
+        <div className="flex flex-wrap gap-1.5">
+          {[
+            'Anime & chill companion',
+            'Midnight talks & deep convos',
+            'Witty banter & roasts',
+            'Gaming, tech & anime buddy',
+            'Comfort & emotional support',
+          ].map((opt) => (
+            <button
+              key={opt}
+              type="button"
+              onClick={() => setSettings({ ...settings, purpose: opt })}
+              className={cn(
+                'rounded-full border px-3 py-1 text-[11px] font-medium transition',
+                settings.purpose === opt ? 'border-foreground bg-foreground text-background' : 'border-border bg-card text-muted',
+              )}
+            >
+              {opt}
+            </button>
+          ))}
+        </div>
+        <input
+          value={settings.purpose}
+          onChange={(e) => setSettings({ ...settings, purpose: e.target.value.slice(0, 120) })}
+          placeholder="Or write your own (e.g. Study & anime buddy)"
+          className="w-full rounded-xl border border-border bg-card px-3.5 py-2.5 text-sm text-foreground focus:border-foreground/50 focus:outline-none"
+        />
+      </div>
+
+      {/* How should they reply */}
+      <div className="space-y-2">
+        <label className="text-xs font-bold text-foreground">How should they reply?</label>
+        <div className="flex flex-wrap gap-2">
+          {[
+            ['casual_natural', 'Casual & Natural'],
+            ['witty_banter', 'Witty & Teasing'],
+            ['warm_caring', 'Warm & Supportive'],
+            ['immersive_rp', 'Immersive Roleplay'],
+            ['direct_real', 'Direct & Real'],
+          ].map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setSettings({ ...settings, replyStyle: key })}
+              className={cn(
+                'rounded-full border px-3.5 py-1.5 text-xs font-semibold transition',
+                settings.replyStyle === key ? 'border-foreground bg-foreground text-background' : 'border-border bg-card text-foreground',
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* Sliders */}
       {(
         [
+          ['Humor', 'humor'],
+          ['Sarcasm', 'sarcasm'],
+          ['Independence (Has own opinions)', 'independence'],
+          ['Emotional Intelligence', 'emotionalIntelligence'],
+          ['Initiative', 'initiative'],
+          ['Roleplay Intensity', 'roleplayIntensity'],
           ['Charm', 'charm'],
           ['Attraction', 'attraction'],
           ['Affection', 'affection'],
@@ -290,7 +433,7 @@ export default function ZenkaAiSettingsPage() {
 
       {/* Custom Prompt */}
       <div className="space-y-1.5">
-        <label className="text-xs font-bold text-foreground">Custom Backstory / Notes</label>
+        <label className="text-xs font-bold text-foreground">Custom Backstory / Behavior</label>
         <textarea
           rows={3}
           value={settings.customPrompt}
@@ -299,6 +442,32 @@ export default function ZenkaAiSettingsPage() {
           className="w-full rounded-xl border border-border bg-card px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted focus:border-foreground/50 focus:outline-none"
         />
       </div>
+
+      {/* Persistent Memories */}
+      {(settings.memories?.length ?? 0) > 0 && (
+        <div className="space-y-2">
+          <label className="text-xs font-bold text-foreground">Remembered About You</label>
+          <div className="space-y-1.5">
+            {settings.memories!.map((mem, idx) => (
+              <div key={idx} className="flex items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2 text-xs text-foreground">
+                <span className="min-w-0 flex-1">{mem}</span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSettings({
+                      ...settings,
+                      memories: (settings.memories || []).filter((_, i) => i !== idx),
+                    })
+                  }
+                  className="shrink-0 text-[11px] text-muted hover:text-foreground"
+                >
+                  Remove
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </main>
   )
 }
