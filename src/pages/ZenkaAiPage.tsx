@@ -5,6 +5,7 @@ import { toast } from '../lib/toast'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
 import { useProfile } from '../lib/profile'
+import { useList } from '../lib/library'
 import { cn } from '../lib/utils'
 
 const WORKER_BASE = (
@@ -78,9 +79,109 @@ function formatChaiText(text: string) {
   )
 }
 
+async function fetchClientAnimeContext(
+  prompt: string,
+  watchlist: any[],
+  onStatus: (s: string) => void,
+): Promise<{ cards: AiAnimeCard[]; summary: unknown }> {
+  const isGreeting = /^(hi+|hie+|hey+|hello+|yo+|sup+|hola|ok+|okay+|hm+|\?+|bruh+)$/i.test(prompt.trim())
+  if (isGreeting || /\b(streak|coin|coins|zc|xp|level|balance|wallet)\b/i.test(prompt)) {
+    return { cards: [], summary: null }
+  }
+
+  const isRec = /\b(suggest\w*|rec+om+end\w*|what should i watch|bored|random|pick|anything to watch)\b/i.test(prompt)
+  const watchedIds = new Set<number>(watchlist.map((w) => Number(w?.id)).filter((n) => Number.isFinite(n) && n > 0))
+
+  const mapAniListMedia = (m: any): AiAnimeCard => ({
+    id: Number(m.id),
+    title: m.title?.english || m.title?.romaji || m.title?.native || 'Unknown',
+    cover: m.coverImage?.large ?? null,
+    episodes: m.episodes ?? null,
+    latestEpisode: m.nextAiringEpisode?.episode ? Number(m.nextAiringEpisode.episode) - 1 : null,
+    score: m.averageScore ? Number((m.averageScore / 10).toFixed(1)) : null,
+    format: m.format ?? null,
+    status: m.status ?? null,
+    year: m.seasonYear ?? null,
+    genres: Array.isArray(m.genres) ? m.genres.slice(0, 3) : [],
+    source: 'anilist',
+  })
+
+  if (isRec) {
+    const genreMatch = prompt.match(
+      /\b(Action|Adventure|Comedy|Drama|Fantasy|Horror|Mystery|Psychological|Romance|Sci-Fi|Slice of Life|Sports|Supernatural|Thriller)\b/i,
+    )
+    let topGenre: string | null = genreMatch ? genreMatch[1] : null
+    if (!topGenre && watchlist.length > 0) {
+      const counts = new Map<string, number>()
+      for (const item of watchlist) {
+        for (const g of item?.genres || []) counts.set(g, (counts.get(g) || 0) + 1)
+      }
+      topGenre = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null
+    }
+    onStatus(topGenre ? `Searching ${topGenre} on AniList...` : 'Searching AniList...')
+    try {
+      const gql = topGenre
+        ? `query ($genre: String) { Page(page: 1, perPage: 10) { media(type: ANIME, genre_in: [$genre], sort: SCORE_DESC, isAdult: false) { id title { english romaji native } coverImage { large } episodes averageScore format status seasonYear genres nextAiringEpisode { episode airingAt } } } }`
+        : `query { Page(page: 1, perPage: 10) { media(type: ANIME, sort: POPULARITY_DESC, isAdult: false) { id title { english romaji native } coverImage { large } episodes averageScore format status seasonYear genres nextAiringEpisode { episode airingAt } } } }`
+      const res = await fetch('https://graphql.anilist.co', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ query: gql, variables: topGenre ? { genre: topGenre } : {} }),
+      })
+      if (res.ok) {
+        const json = await res.json()
+        const picks = (json?.data?.Page?.media || []).filter((m: any) => !watchedIds.has(Number(m.id))).slice(0, 3)
+        const cards = picks.map(mapAniListMedia)
+        if (cards.length > 0) {
+          return { cards, summary: { mode: 'recommendations', topGenre, items: cards } }
+        }
+      }
+    } catch {}
+    return { cards: [], summary: null }
+  }
+
+  const cleanShow = prompt
+    .replace(
+      /\b(whats|what's|what is|whtas|tell me|the|latest|last|newest|current|ep|eps|episode|episodes|of|on|for|about|when|does|is|airing|release|date|info|details|please|dude|bro|man|yo|show)\b/gi,
+      ' ',
+    )
+    .replace(/[?!.]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (cleanShow.length < 2 || cleanShow.split(' ').length > 6) return { cards: [], summary: null }
+
+  onStatus('Searching AniList...')
+  try {
+    const gql = `query ($search: String) { Page(page: 1, perPage: 4) { media(search: $search, type: ANIME, sort: POPULARITY_DESC) { id idMal title { english romaji native } coverImage { large } episodes averageScore format status seasonYear genres nextAiringEpisode { episode airingAt } } } }`
+    const res = await fetch('https://graphql.anilist.co', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ query: gql, variables: { search: cleanShow } }),
+    })
+    if (res.ok) {
+      const json = await res.json()
+      const raw = json?.data?.Page?.media || []
+      const cards: AiAnimeCard[] = raw.slice(0, 2).map(mapAniListMedia)
+      const items = raw.slice(0, 2).map((m: any) => ({
+        title: m.title?.english || m.title?.romaji || m.title?.native,
+        episodes: m.episodes ?? null,
+        latestAiredEpisode: m.nextAiringEpisode?.episode ? Number(m.nextAiringEpisode.episode) - 1 : null,
+        nextAiringEpisode: m.nextAiringEpisode
+          ? { episode: m.nextAiringEpisode.episode, airingAtIso: new Date(m.nextAiringEpisode.airingAt * 1000).toISOString() }
+          : null,
+        status: m.status,
+        score: m.averageScore ? Number((m.averageScore / 10).toFixed(1)) : null,
+      }))
+      if (cards.length > 0) return { cards, summary: { mode: 'lookup', query: cleanShow, items } }
+    }
+  } catch {}
+  return { cards: [], summary: null }
+}
+
 export default function ZenkaAiPage() {
   const { user, loading: authLoading } = useAuth()
   const me = useProfile()
+  const myList = useList()
   const bottomRef = useRef<HTMLDivElement>(null)
 
   const [settings, setSettings] = useState<WebAiSettings>(() => {
@@ -164,6 +265,7 @@ export default function ZenkaAiPage() {
     const timer = window.setTimeout(() => ac.abort(), 45_000)
 
     try {
+      const clientCtx = await fetchClientAnimeContext(clean, myList, setThinkingStatus)
       const res = await fetch(`${WORKER_BASE}/api/ai/chat`, {
         method: 'POST',
         signal: ac.signal,
@@ -178,6 +280,8 @@ export default function ZenkaAiPage() {
           localContext: {
             displayName: me.name,
             bio: me.bio,
+            clientAnimeCards: clientCtx.cards,
+            clientAnimeData: clientCtx.summary,
           },
           stream: true,
         }),
@@ -221,11 +325,12 @@ export default function ZenkaAiPage() {
         if (!res.ok) throw new Error(data.error || `AI error (${res.status})`)
       }
       if (!data) throw new Error('No response from Zenka AI')
+      const serverCards = Array.isArray(data.animeCards) ? data.animeCards : []
       const aiMsg: ChatMsg = {
         id: `${Date.now()}_a`,
         role: 'assistant',
         content: String(data.reply || ''),
-        animeCards: Array.isArray(data.animeCards) ? data.animeCards : [],
+        animeCards: serverCards.length > 0 ? serverCards : clientCtx.cards,
       }
       setMessages((prev) => [...prev, aiMsg])
     } catch (e: any) {
