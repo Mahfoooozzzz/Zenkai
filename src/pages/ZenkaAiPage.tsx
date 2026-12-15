@@ -77,11 +77,18 @@ interface AiAnimeCard {
   source: string
 }
 
+interface AiImageResult {
+  url: string
+  caption?: string | null
+  source?: string | null
+}
+
 interface ChatMsg {
   id: string
   role: 'user' | 'assistant'
   content: string
   animeCards?: AiAnimeCard[]
+  images?: AiImageResult[]
 }
 
 function formatChaiText(text: string) {
@@ -482,6 +489,7 @@ export default function ZenkaAiPage() {
         role: 'assistant',
         content: String(data.reply || ''),
         animeCards: Array.isArray(data.animeCards) ? data.animeCards : [],
+        images: Array.isArray(data.images) ? data.images : [],
       }
       bgAi.messages = [...bgAi.messages, aiMsg].slice(-40)
       writeCachedMessages(bgAi.messages)
@@ -626,6 +634,38 @@ export default function ZenkaAiPage() {
                   <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-foreground">
                     {formatChaiText(m.content)}
                   </p>
+                  {m.images && m.images.length > 0 && (
+                    <div className="flex gap-2.5 overflow-x-auto pb-1">
+                      {m.images.map((img, idx) => (
+                        <a
+                          key={`${img.url}_${idx}`}
+                          href={img.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="group relative w-48 shrink-0 overflow-hidden rounded-xl border border-border bg-card transition hover:border-foreground/40"
+                        >
+                          <img
+                            src={img.url}
+                            alt={img.caption || 'Anime image'}
+                            loading="lazy"
+                            className="h-28 w-full object-cover transition duration-300 group-hover:scale-[1.03]"
+                          />
+                          {(img.caption || img.source) && (
+                            <div className="border-t border-border/60 bg-card px-2.5 py-1.5">
+                              {img.caption && (
+                                <p className="truncate text-[11px] font-medium text-foreground">
+                                  {img.caption}
+                                </p>
+                              )}
+                              {img.source && (
+                                <p className="truncate text-[10px] text-muted">{img.source}</p>
+                              )}
+                            </div>
+                          )}
+                        </a>
+                      ))}
+                    </div>
+                  )}
                   {m.animeCards && m.animeCards.length > 0 && (
                     <div className="flex gap-3 overflow-x-auto pb-1">
                       {m.animeCards.map((c) => {
