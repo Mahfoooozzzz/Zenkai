@@ -144,46 +144,87 @@ async function fetchClientAnimeContext(
   }
 
   const looksLikeShowLookup =
-    /\b(ep|eps|episode|episodes|latest|last|newest|airing|schedule|release|released|anime|manga|show|series|movie|info|details|about)\b/i.test(
+    /\b(ep|eps|episode|episodes|latest|last|newest|airing|schedule|release|released|anime|manga|show|series|movie|info|details|about|anilist|mal|jikan|web|search|check|exist|exists|reached)\b/i.test(
       prompt,
     )
   if (!looksLikeShowLookup) return { cards: [], summary: null }
   const cleanShow = prompt
     .replace(
-      /\b(whats|what's|what is|whtas|tell me|the|latest|last|newest|current|ep|eps|episode|episodes|of|on|for|about|when|does|is|airing|release|date|info|details|please|dude|bro|man|yo|show)\b/gi,
+      /\b(whats|what's|what is|whtas|tell me|the|latest|last|newest|current|ep|eps|episode|episodes|of|on|for|about|when|does|is|airing|release|date|info|details|please|dude|bro|man|yo|show|get|some|web|search|check|anilist|or|mal|jikan|it|exists|exist|better|to)\b/gi,
       ' ',
     )
     .replace(/[?!.]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
-  if (cleanShow.length < 2 || cleanShow.split(' ').length > 6) return { cards: [], summary: null }
+  if (cleanShow.length >= 2 && cleanShow.split(' ').length <= 6) {
+    onStatus('Searching AniList...')
+    try {
+      const gql = `query ($search: String) { Page(page: 1, perPage: 4) { media(search: $search, type: ANIME, sort: POPULARITY_DESC) { id idMal title { english romaji native } coverImage { large } episodes averageScore format status seasonYear genres nextAiringEpisode { episode airingAt } } } }`
+      const res = await fetch('https://graphql.anilist.co', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ query: gql, variables: { search: cleanShow } }),
+      })
+      if (res.ok) {
+        const json = await res.json()
+        const raw = json?.data?.Page?.media || []
+        const cards: AiAnimeCard[] = raw.slice(0, 2).map(mapAniListMedia)
+        const items = raw.slice(0, 2).map((m: any) => ({
+          title: m.title?.english || m.title?.romaji || m.title?.native,
+          episodes: m.episodes ?? null,
+          latestAiredEpisode: m.nextAiringEpisode?.episode ? Number(m.nextAiringEpisode.episode) - 1 : null,
+          nextAiringEpisode: m.nextAiringEpisode
+            ? { episode: m.nextAiringEpisode.episode, airingAtIso: new Date(m.nextAiringEpisode.airingAt * 1000).toISOString() }
+            : null,
+          status: m.status,
+          score: m.averageScore ? Number((m.averageScore / 10).toFixed(1)) : null,
+        }))
+        if (cards.length > 0) return { cards, summary: { mode: 'lookup', query: cleanShow, items } }
+      }
+    } catch {}
+  }
 
-  onStatus('Searching AniList...')
-  try {
-    const gql = `query ($search: String) { Page(page: 1, perPage: 4) { media(search: $search, type: ANIME, sort: POPULARITY_DESC) { id idMal title { english romaji native } coverImage { large } episodes averageScore format status seasonYear genres nextAiringEpisode { episode airingAt } } } }`
-    const res = await fetch('https://graphql.anilist.co', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ query: gql, variables: { search: cleanShow } }),
-    })
-    if (res.ok) {
-      const json = await res.json()
-      const raw = json?.data?.Page?.media || []
-      const cards: AiAnimeCard[] = raw.slice(0, 2).map(mapAniListMedia)
-      const items = raw.slice(0, 2).map((m: any) => ({
-        title: m.title?.english || m.title?.romaji || m.title?.native,
-        episodes: m.episodes ?? null,
-        latestAiredEpisode: m.nextAiringEpisode?.episode ? Number(m.nextAiringEpisode.episode) - 1 : null,
-        nextAiringEpisode: m.nextAiringEpisode
-          ? { episode: m.nextAiringEpisode.episode, airingAtIso: new Date(m.nextAiringEpisode.airingAt * 1000).toISOString() }
-          : null,
-        status: m.status,
-        score: m.averageScore ? Number((m.averageScore / 10).toFixed(1)) : null,
-      }))
-      if (cards.length > 0) return { cards, summary: { mode: 'lookup', query: cleanShow, items } }
-    }
-  } catch {}
+  // Direct Wikipedia JSON web search fallback when AniList didn't match or user asked for web info
+  if (/\b(web|search|check|info)\b/i.test(prompt)) {
+    onStatus('Searching the web...')
+    try {
+      const wRes = await fetch(
+        `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(cleanShow || prompt)}&format=json&origin=*&srlimit=3`,
+      )
+      if (wRes.ok) {
+        const wJson = await wRes.json()
+        const hits = (wJson?.query?.search || []).map((s: any) => ({
+          title: s.title,
+          snippet: String(s.snippet || '').replace(/<[^>]+>/g, ''),
+          url: `https://en.wikipedia.org/wiki/${encodeURIComponent(String(s.title || '').replace(/ /g, '_'))}`,
+        }))
+        if (hits.length > 0) return { cards: [], summary: { mode: 'web', query: cleanShow || prompt, hits } }
+      }
+    } catch {}
+  }
   return { cards: [], summary: null }
+}
+
+function buildClientFallbackReply(summary: any, cards: AiAnimeCard[]): string | null {
+  if (!summary) return null
+  if (summary.mode === 'recommendations' && cards.length > 0) {
+    const genreNote = summary.topGenre ? ` based on **${summary.topGenre}**` : ''
+    const list = cards
+      .map((c, i) => `${i + 1}. **${c.title}** (${[c.format, c.episodes ? `${c.episodes} ep` : null, c.score ? `★ ${c.score}` : null].filter(Boolean).join(' · ')})`)
+      .join('\n')
+    return `Here are top picks${genreNote}:\n\n${list}`
+  }
+  if (summary.mode === 'lookup' && Array.isArray(summary.items) && summary.items[0]) {
+    const t = summary.items[0]
+    const ep = t.latestAiredEpisode != null ? `Latest aired: **Episode ${t.latestAiredEpisode}**` : t.episodes ? `Total: **${t.episodes} episodes**` : 'Ongoing'
+    const next = t.nextAiringEpisode ? ` · Next: Ep ${t.nextAiringEpisode.episode} (${String(t.nextAiringEpisode.airingAtIso).slice(0, 10)})` : ''
+    return `**${t.title}** (${[t.status, t.score ? `★ ${t.score}` : null].filter(Boolean).join(' · ')})\n${ep}${next}`
+  }
+  if (summary.mode === 'web' && Array.isArray(summary.hits) && summary.hits[0]) {
+    const h = summary.hits[0]
+    return `**${h.title}**\n${h.snippet}\n${h.url}`
+  }
+  return null
 }
 
 type BgAiSnapshot = {
@@ -310,6 +351,7 @@ export default function ZenkaAiPage() {
     const ac = new AbortController()
     const timer = window.setTimeout(() => ac.abort(), 45_000)
 
+    let fallbackCtx: { cards: AiAnimeCard[]; summary: unknown } = { cards: [], summary: null }
     try {
       const watchingTitles = myList
         .filter((w: any) => String(w?.status || '').toLowerCase() === 'watching' || String(w?.status || '').toLowerCase() === 'current')
@@ -325,6 +367,7 @@ export default function ZenkaAiPage() {
         bgAi.status = s
         notifyBgAi()
       })
+      fallbackCtx = clientCtx
       const res = await fetch(`${WORKER_BASE}/api/ai/chat`, {
         method: 'POST',
         signal: ac.signal,
@@ -398,8 +441,20 @@ export default function ZenkaAiPage() {
       bgAi.messages = [...bgAi.messages, aiMsg].slice(-40)
       writeCachedMessages(bgAi.messages)
     } catch (e: any) {
-      const msg = e?.name === 'AbortError' ? 'Zenka AI timed out. Please try again.' : e?.message || 'Zenka AI unavailable'
-      toast(msg, 'error')
+      const directReply = buildClientFallbackReply(fallbackCtx.summary, fallbackCtx.cards)
+      if (directReply) {
+        const aiMsg: ChatMsg = {
+          id: `${Date.now()}_a`,
+          role: 'assistant',
+          content: directReply,
+          animeCards: fallbackCtx.cards,
+        }
+        bgAi.messages = [...bgAi.messages, aiMsg].slice(-40)
+        writeCachedMessages(bgAi.messages)
+      } else {
+        const msg = e?.name === 'AbortError' ? 'Zenka AI timed out. Please try again.' : e?.message || 'Zenka AI unavailable'
+        toast(msg, 'error')
+      }
     } finally {
       window.clearTimeout(timer)
       bgAi.sending = false
