@@ -288,20 +288,6 @@ export default function ZenkaAiSettingsPage() {
         </div>
       ))}
 
-      {/* Roleplay toggle */}
-      <label className="flex cursor-pointer items-center justify-between rounded-2xl border border-border bg-card px-4 py-3">
-        <div>
-          <p className="text-sm font-bold text-foreground">Chai-Style *Actions* & Roleplay</p>
-          <p className="text-xs text-muted">Blend expressive *actions* with dialogue like Chai bots</p>
-        </div>
-        <input
-          type="checkbox"
-          checked={settings.roleplayActions}
-          onChange={(e) => setSettings({ ...settings, roleplayActions: e.target.checked })}
-          className="size-4 accent-foreground"
-        />
-      </label>
-
       {/* Custom Prompt */}
       <div className="space-y-1.5">
         <label className="text-xs font-bold text-foreground">Custom Backstory / Notes</label>
