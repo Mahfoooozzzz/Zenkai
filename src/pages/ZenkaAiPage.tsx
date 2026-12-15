@@ -103,6 +103,8 @@ export default function ZenkaAiPage() {
 
   const [input, setInput] = useState('')
   const [sending, setSending] = useState(false)
+  const [thinkingStatus, setThinkingStatus] = useState('Thinking...')
+  const [streamingReply, setStreamingReply] = useState('')
 
   useEffect(() => {
     if (!user) return
@@ -155,10 +157,16 @@ export default function ZenkaAiPage() {
     setMessages((prev) => [...prev, userMsg])
     setInput('')
     setSending(true)
+    setThinkingStatus('Reading your vibe & chat...')
+    setStreamingReply('')
+
+    const ac = new AbortController()
+    const timer = window.setTimeout(() => ac.abort(), 45_000)
 
     try {
       const res = await fetch(`${WORKER_BASE}/api/ai/chat`, {
         method: 'POST',
+        signal: ac.signal,
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
@@ -171,10 +179,48 @@ export default function ZenkaAiPage() {
             displayName: me.name,
             bio: me.bio,
           },
+          stream: true,
         }),
       })
-      const data = (await res.json().catch(() => ({}))) as any
-      if (!res.ok) throw new Error(data.error || `AI error (${res.status})`)
+      const ct = (res.headers.get('content-type') || '').toLowerCase()
+      let data: any = null
+      if (ct.includes('text/event-stream') && res.body) {
+        const reader = res.body.getReader()
+        const decoder = new TextDecoder()
+        let buf = ''
+        while (true) {
+          const { value, done } = await reader.read()
+          if (done) break
+          buf += decoder.decode(value, { stream: true })
+          const lines = buf.split('\n')
+          buf = lines.pop() ?? ''
+          for (const line of lines) {
+            const trimmed = line.trim()
+            if (!trimmed.startsWith('data:')) continue
+            const rawJson = trimmed.slice(5).trim()
+            if (!rawJson) continue
+            try {
+              const ev = JSON.parse(rawJson) as any
+              if (ev.type === 'status' && typeof ev.label === 'string') {
+                setThinkingStatus(ev.label)
+              } else if (ev.type === 'delta' && typeof ev.chunk === 'string') {
+                setThinkingStatus('Typing...')
+                setStreamingReply((prev) => prev + ev.chunk)
+              } else if (ev.type === 'done') {
+                data = ev.result
+              } else if (ev.type === 'error') {
+                throw new Error(ev.error || 'AI request failed')
+              }
+            } catch (parseErr: any) {
+              if (parseErr?.message && !String(parseErr.message).includes('JSON')) throw parseErr
+            }
+          }
+        }
+      } else {
+        data = (await res.json().catch(() => ({}))) as any
+        if (!res.ok) throw new Error(data.error || `AI error (${res.status})`)
+      }
+      if (!data) throw new Error('No response from Zenka AI')
       const aiMsg: ChatMsg = {
         id: `${Date.now()}_a`,
         role: 'assistant',
@@ -183,9 +229,13 @@ export default function ZenkaAiPage() {
       }
       setMessages((prev) => [...prev, aiMsg])
     } catch (e: any) {
-      toast(e?.message || 'Zenka AI unavailable', 'error')
+      const msg = e?.name === 'AbortError' ? 'Zenka AI timed out. Please try again.' : e?.message || 'Zenka AI unavailable'
+      toast(msg, 'error')
     } finally {
+      window.clearTimeout(timer)
       setSending(false)
+      setThinkingStatus('Thinking...')
+      setStreamingReply('')
     }
   }
 
@@ -213,7 +263,7 @@ export default function ZenkaAiPage() {
             <div>
               <h1 className="text-base font-semibold text-foreground">{aiName}</h1>
               <p className="font-mono text-[10px] uppercase tracking-wider text-muted">
-                {sending ? 'THINKING' : 'READY'}
+                {sending ? thinkingStatus : 'READY'}
               </p>
             </div>
           </div>
@@ -363,9 +413,18 @@ export default function ZenkaAiPage() {
               ),
             )}
             {sending && (
-              <div className="flex items-center gap-2 text-xs text-muted">
-                <Sparkles className="size-3.5 animate-spin" />
-                <span>{aiName} is typing...</span>
+              <div className="space-y-2">
+                {streamingReply ? (
+                  <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-foreground">
+                    {formatChaiText(streamingReply)}
+                    <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse bg-foreground/70 align-middle" />
+                  </p>
+                ) : (
+                  <div className="flex items-center gap-2 text-xs text-muted">
+                    <Sparkles className="size-3.5 animate-spin" />
+                    <span>{thinkingStatus}</span>
+                  </div>
+                )}
               </div>
             )}
             <div ref={bottomRef} />
