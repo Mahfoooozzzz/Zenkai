@@ -761,7 +761,7 @@ export default function ZenkaAiPage() {
               <div className="space-y-2">
                 {streamingReply ? (
                   <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-foreground">
-                    {formatChaiText(streamingReply)}
+                    {formatChaiText(streamingReply.replace(/\[\[IMG:?\d*\]?\]?/g, ''))}
                     <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse bg-foreground/70 align-middle" />
                   </p>
                 ) : (
