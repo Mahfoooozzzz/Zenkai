@@ -631,41 +631,70 @@ export default function ZenkaAiPage() {
                 </div>
               ) : (
                 <div key={m.id} className="space-y-3">
-                  <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-foreground">
-                    {formatChaiText(m.content)}
-                  </p>
-                  {m.images && m.images.length > 0 && (
-                    <div className="flex gap-2.5 overflow-x-auto pb-1">
-                      {m.images.map((img, idx) => (
-                        <a
-                          key={`${img.url}_${idx}`}
-                          href={img.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="group relative w-48 shrink-0 overflow-hidden rounded-xl border border-border bg-card transition hover:border-foreground/40"
-                        >
-                          <img
-                            src={img.url}
-                            alt={img.caption || 'Anime image'}
-                            loading="lazy"
-                            className="h-28 w-full object-cover transition duration-300 group-hover:scale-[1.03]"
-                          />
-                          {(img.caption || img.source) && (
-                            <div className="border-t border-border/60 bg-card px-2.5 py-1.5">
-                              {img.caption && (
-                                <p className="truncate text-[11px] font-medium text-foreground">
-                                  {img.caption}
-                                </p>
-                              )}
-                              {img.source && (
-                                <p className="truncate text-[10px] text-muted">{img.source}</p>
-                              )}
-                            </div>
-                          )}
-                        </a>
-                      ))}
-                    </div>
-                  )}
+                  {(() => {
+                    const imgs = m.images || []
+                    const usedImgIdx = new Set<number>()
+                    const blocks = m.content.split(/\n{2,}/)
+                    const renderInlineImg = (img: AiImageResult, key: string) => (
+                      <a
+                        key={key}
+                        href={img.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="group block max-w-sm overflow-hidden rounded-xl border border-border bg-card transition hover:border-foreground/40"
+                      >
+                        <img
+                          src={img.url}
+                          alt={img.caption || 'Anime image'}
+                          loading="lazy"
+                          className="h-44 w-full object-cover transition duration-300 group-hover:scale-[1.02]"
+                        />
+                        {(img.caption || img.source) && (
+                          <div className="flex items-center justify-between gap-2 border-t border-border/60 bg-card px-3 py-1.5">
+                            {img.caption && (
+                              <p className="truncate text-[11px] font-medium text-foreground">{img.caption}</p>
+                            )}
+                            {img.source && (
+                              <span className="shrink-0 rounded bg-card-2 px-1.5 py-0.5 text-[10px] text-muted">
+                                {img.source}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </a>
+                    )
+                    const hasMarkers = /\[\[IMG:\d+\]\]/.test(m.content)
+                    if (hasMarkers) {
+                      const parts = m.content.split(/(\[\[IMG:\d+\]\])/g)
+                      return parts.map((part, idx) => {
+                        const match = part.match(/^\[\[IMG:(\d+)\]\]$/)
+                        if (match) {
+                          const i = Number(match[1])
+                          if (imgs[i] && !usedImgIdx.has(i)) {
+                            usedImgIdx.add(i)
+                            return renderInlineImg(imgs[i], `img_${idx}_${i}`)
+                          }
+                          return null
+                        }
+                        const txt = part.trim()
+                        if (!txt) return null
+                        return (
+                          <p key={`txt_${idx}`} className="whitespace-pre-wrap text-[15px] leading-relaxed text-foreground">
+                            {formatChaiText(txt)}
+                          </p>
+                        )
+                      })
+                    }
+                    // Interleave retrieved images between paragraphs instead of dumping in one end gallery
+                    return blocks.map((para, pIdx) => (
+                      <div key={`p_${pIdx}`} className="space-y-3">
+                        <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-foreground">
+                          {formatChaiText(para)}
+                        </p>
+                        {imgs[pIdx] && renderInlineImg(imgs[pIdx], `auto_img_${pIdx}`)}
+                      </div>
+                    ))
+                  })()}
                   {m.animeCards && m.animeCards.length > 0 && (
                     <div className="flex gap-3 overflow-x-auto pb-1">
                       {m.animeCards.map((c) => {
