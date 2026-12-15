@@ -67,9 +67,14 @@ interface ChatMsg {
 }
 
 function formatChaiText(text: string) {
-  const parts = text.split(/(\*[^*]+\*)/g)
+  const cleaned = text.replace(/\|\|([^|]+)\|\|/g, '$1')
+  const parts = cleaned.split(/(\*\*[^*]+\*\*|\*[^*\n]+\*)/g)
   return parts.map((part, idx) =>
-    part.startsWith('*') && part.endsWith('*') && part.length > 2 ? (
+    part.startsWith('**') && part.endsWith('**') && part.length > 4 ? (
+      <strong key={idx} className="font-semibold text-foreground">
+        {part.slice(2, -2)}
+      </strong>
+    ) : part.startsWith('*') && part.endsWith('*') && part.length > 2 ? (
       <em key={idx} className="text-muted italic">
         {part.slice(1, -1)}
       </em>
@@ -82,6 +87,7 @@ function formatChaiText(text: string) {
 async function fetchClientAnimeContext(
   prompt: string,
   watchlist: any[],
+  priorMessages: ChatMsg[],
   onStatus: (s: string) => void,
 ): Promise<{ cards: AiAnimeCard[]; summary: unknown }> {
   const isGreeting = /^(hi+|hie+|hey+|hello+|yo+|sup+|hola|ok+|okay+|hm+|\?+|bruh+)$/i.test(prompt.trim())
@@ -92,8 +98,13 @@ async function fetchClientAnimeContext(
     return { cards: [], summary: null }
   }
 
-  const isRec = /\b(suggest\w*|rec+om+end\w*|what should i watch|bored|random|pick|anything to watch)\b/i.test(prompt)
-  const watchedIds = new Set<number>(watchlist.map((w) => Number(w?.id)).filter((n) => Number.isFinite(n) && n > 0))
+  const isRec = /\b(suggest\w*|rec+om+end\w*|what should i watch|bored|random|pick|anything to watch|anything else|what else|more picks|another|else)\b/i.test(
+    prompt,
+  )
+  const priorCardIds = priorMessages.flatMap((m) => (m.animeCards || []).map((c) => Number(c.id)))
+  const watchedIds = new Set<number>(
+    [...watchlist.map((w) => Number(w?.id)), ...priorCardIds].filter((n) => Number.isFinite(n) && n > 0),
+  )
 
   const mapAniListMedia = (m: any): AiAnimeCard => ({
     id: Number(m.id),
@@ -379,7 +390,7 @@ export default function ZenkaAiPage() {
         .map((w: any) => w?.title)
         .filter(Boolean)
         .slice(0, 8)
-      const clientCtx = await fetchClientAnimeContext(clean, myList, (s) => {
+      const clientCtx = await fetchClientAnimeContext(clean, myList, prior, (s) => {
         bgAi.status = s
         notifyBgAi()
       })
