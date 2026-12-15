@@ -181,6 +181,37 @@ async function fetchClientAnimeContext(
   return { cards: [], summary: null }
 }
 
+type BgAiSnapshot = {
+  sending: boolean
+  status: string
+  streamingReply: string
+  messages: ChatMsg[]
+}
+
+function readCachedMessages(): ChatMsg[] {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY)
+    return raw ? JSON.parse(raw) : []
+  } catch {
+    return []
+  }
+}
+
+function writeCachedMessages(msgs: ChatMsg[]) {
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify(msgs.slice(-40)))
+  } catch {}
+}
+
+const bgAi: BgAiSnapshot = {
+  sending: false,
+  status: 'Thinking...',
+  streamingReply: '',
+  messages: readCachedMessages(),
+}
+const bgListeners = new Set<() => void>()
+const notifyBgAi = () => bgListeners.forEach((fn) => fn())
+
 export default function ZenkaAiPage() {
   const { user, loading: authLoading } = useAuth()
   const me = useProfile()
@@ -196,19 +227,25 @@ export default function ZenkaAiPage() {
     }
   })
 
-  const [messages, setMessages] = useState<ChatMsg[]>(() => {
-    try {
-      const raw = localStorage.getItem(CACHE_KEY)
-      return raw ? JSON.parse(raw) : []
-    } catch {
-      return []
-    }
-  })
-
+  const [messages, setMessages] = useState<ChatMsg[]>(() => bgAi.messages)
   const [input, setInput] = useState('')
-  const [sending, setSending] = useState(false)
-  const [thinkingStatus, setThinkingStatus] = useState('Thinking...')
-  const [streamingReply, setStreamingReply] = useState('')
+  const [sending, setSending] = useState(() => bgAi.sending)
+  const [thinkingStatus, setThinkingStatus] = useState(() => bgAi.status)
+  const [streamingReply, setStreamingReply] = useState(() => bgAi.streamingReply)
+
+  useEffect(() => {
+    const sync = () => {
+      setMessages([...bgAi.messages])
+      setSending(bgAi.sending)
+      setThinkingStatus(bgAi.status)
+      setStreamingReply(bgAi.streamingReply)
+    }
+    bgListeners.add(sync)
+    sync()
+    return () => {
+      bgListeners.delete(sync)
+    }
+  }, [])
 
   useEffect(() => {
     if (!user) return
@@ -238,13 +275,12 @@ export default function ZenkaAiPage() {
   }, [user?.id])
 
   useEffect(() => {
-    try { localStorage.setItem(CACHE_KEY, JSON.stringify(messages.slice(-40))) } catch {}
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [messages])
+  }, [messages.length, streamingReply])
 
   const sendPrompt = async (text: string) => {
     const clean = text.trim()
-    if (!clean || sending) return
+    if (!clean || bgAi.sending) return
     if (!user) {
       toast('Sign in to chat with Zenka AI', 'error')
       return
@@ -257,12 +293,14 @@ export default function ZenkaAiPage() {
     }
 
     const userMsg: ChatMsg = { id: `${Date.now()}_u`, role: 'user', content: clean }
-    const prior = messages
-    setMessages((prev) => [...prev, userMsg])
+    const prior = bgAi.messages
+    bgAi.messages = [...prior, userMsg].slice(-40)
+    writeCachedMessages(bgAi.messages)
+    bgAi.sending = true
+    bgAi.status = prior.length > 0 ? 'Thinking...' : 'Reading your vibe & chat...'
+    bgAi.streamingReply = ''
     setInput('')
-    setSending(true)
-    setThinkingStatus(prior.length > 0 ? 'Thinking...' : 'Reading your vibe & chat...')
-    setStreamingReply('')
+    notifyBgAi()
 
     const ac = new AbortController()
     const timer = window.setTimeout(() => ac.abort(), 45_000)
@@ -278,7 +316,10 @@ export default function ZenkaAiPage() {
         .map((w: any) => w?.title)
         .filter(Boolean)
         .slice(0, 8)
-      const clientCtx = await fetchClientAnimeContext(clean, myList, setThinkingStatus)
+      const clientCtx = await fetchClientAnimeContext(clean, myList, (s) => {
+        bgAi.status = s
+        notifyBgAi()
+      })
       const res = await fetch(`${WORKER_BASE}/api/ai/chat`, {
         method: 'POST',
         signal: ac.signal,
@@ -321,10 +362,12 @@ export default function ZenkaAiPage() {
             try {
               const ev = JSON.parse(rawJson) as any
               if (ev.type === 'status' && typeof ev.label === 'string') {
-                setThinkingStatus(ev.label)
+                bgAi.status = ev.label
+                notifyBgAi()
               } else if (ev.type === 'delta' && typeof ev.chunk === 'string') {
-                setThinkingStatus('Typing...')
-                setStreamingReply((prev) => prev + ev.chunk)
+                bgAi.status = 'Typing...'
+                bgAi.streamingReply += ev.chunk
+                notifyBgAi()
               } else if (ev.type === 'done') {
                 data = ev.result
               } else if (ev.type === 'error') {
@@ -347,15 +390,17 @@ export default function ZenkaAiPage() {
         content: String(data.reply || ''),
         animeCards: serverCards.length > 0 ? serverCards : clientCtx.cards,
       }
-      setMessages((prev) => [...prev, aiMsg])
+      bgAi.messages = [...bgAi.messages, aiMsg].slice(-40)
+      writeCachedMessages(bgAi.messages)
     } catch (e: any) {
       const msg = e?.name === 'AbortError' ? 'Zenka AI timed out. Please try again.' : e?.message || 'Zenka AI unavailable'
       toast(msg, 'error')
     } finally {
       window.clearTimeout(timer)
-      setSending(false)
-      setThinkingStatus('Thinking...')
-      setStreamingReply('')
+      bgAi.sending = false
+      bgAi.status = 'Thinking...'
+      bgAi.streamingReply = ''
+      notifyBgAi()
     }
   }
 
@@ -393,8 +438,10 @@ export default function ZenkaAiPage() {
               <button
                 type="button"
                 onClick={() => {
-                  setMessages([])
+                  bgAi.messages = []
+                  bgAi.streamingReply = ''
                   try { localStorage.removeItem(CACHE_KEY) } catch {}
+                  notifyBgAi()
                 }}
                 className="grid size-9 place-items-center rounded-full text-muted hover:bg-card-2 hover:text-foreground"
                 title="Clear chat"
