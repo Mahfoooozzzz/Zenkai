@@ -378,7 +378,6 @@ export default function ZenkaAiPage() {
     const ac = new AbortController()
     const timer = window.setTimeout(() => ac.abort(), 45_000)
 
-    let fallbackCtx: { cards: AiAnimeCard[]; summary: unknown } = { cards: [], summary: null }
     try {
       const watchingTitles = myList
         .filter((w: any) => String(w?.status || '').toLowerCase() === 'watching' || String(w?.status || '').toLowerCase() === 'current')
@@ -390,11 +389,6 @@ export default function ZenkaAiPage() {
         .map((w: any) => w?.title)
         .filter(Boolean)
         .slice(0, 8)
-      const clientCtx = await fetchClientAnimeContext(clean, myList, prior, (s) => {
-        bgAi.status = s
-        notifyBgAi()
-      })
-      fallbackCtx = clientCtx
       const res = await fetch(`${WORKER_BASE}/api/ai/chat`, {
         method: 'POST',
         signal: ac.signal,
@@ -411,8 +405,6 @@ export default function ZenkaAiPage() {
             bio: me.bio,
             watchingTitles,
             completedTitles,
-            clientAnimeCards: clientCtx.cards,
-            clientAnimeData: clientCtx.summary,
           },
           stream: true,
         }),
@@ -458,16 +450,19 @@ export default function ZenkaAiPage() {
         if (!res.ok) throw new Error(data.error || `AI error (${res.status})`)
       }
       if (!data) throw new Error('No response from Zenka AI')
-      const serverCards = Array.isArray(data.animeCards) ? data.animeCards : []
       const aiMsg: ChatMsg = {
         id: `${Date.now()}_a`,
         role: 'assistant',
         content: String(data.reply || ''),
-        animeCards: serverCards.length > 0 ? serverCards : clientCtx.cards,
+        animeCards: Array.isArray(data.animeCards) ? data.animeCards : [],
       }
       bgAi.messages = [...bgAi.messages, aiMsg].slice(-40)
       writeCachedMessages(bgAi.messages)
     } catch (e: any) {
+      const fallbackCtx = await fetchClientAnimeContext(clean, myList, prior, (s) => {
+        bgAi.status = s
+        notifyBgAi()
+      }).catch(() => ({ cards: [], summary: null }))
       const directReply = buildClientFallbackReply(fallbackCtx.summary, fallbackCtx.cards)
       if (directReply) {
         const aiMsg: ChatMsg = {
