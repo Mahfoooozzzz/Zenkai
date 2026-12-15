@@ -85,7 +85,10 @@ async function fetchClientAnimeContext(
   onStatus: (s: string) => void,
 ): Promise<{ cards: AiAnimeCard[]; summary: unknown }> {
   const isGreeting = /^(hi+|hie+|hey+|hello+|yo+|sup+|hola|ok+|okay+|hm+|\?+|bruh+)$/i.test(prompt.trim())
-  if (isGreeting || /\b(streak|coin|coins|zc|xp|level|balance|wallet)\b/i.test(prompt)) {
+  const isFollowUp = /^(why|how come|really|which|explain|tell me more|what do you mean|are you sure|good for me|why do you)\b/i.test(
+    prompt.trim(),
+  )
+  if (isGreeting || isFollowUp || /\b(streak|coin|coins|zc|xp|level|balance|wallet)\b/i.test(prompt)) {
     return { cards: [], summary: null }
   }
 
@@ -258,13 +261,23 @@ export default function ZenkaAiPage() {
     setMessages((prev) => [...prev, userMsg])
     setInput('')
     setSending(true)
-    setThinkingStatus('Reading your vibe & chat...')
+    setThinkingStatus(prior.length > 0 ? 'Thinking...' : 'Reading your vibe & chat...')
     setStreamingReply('')
 
     const ac = new AbortController()
     const timer = window.setTimeout(() => ac.abort(), 45_000)
 
     try {
+      const watchingTitles = myList
+        .filter((w: any) => String(w?.status || '').toLowerCase() === 'watching' || String(w?.status || '').toLowerCase() === 'current')
+        .map((w: any) => w?.title)
+        .filter(Boolean)
+        .slice(0, 8)
+      const completedTitles = myList
+        .filter((w: any) => String(w?.status || '').toLowerCase() === 'completed' || String(w?.status || '').toLowerCase() === 'finished')
+        .map((w: any) => w?.title)
+        .filter(Boolean)
+        .slice(0, 8)
       const clientCtx = await fetchClientAnimeContext(clean, myList, setThinkingStatus)
       const res = await fetch(`${WORKER_BASE}/api/ai/chat`, {
         method: 'POST',
@@ -280,6 +293,8 @@ export default function ZenkaAiPage() {
           localContext: {
             displayName: me.name,
             bio: me.bio,
+            watchingTitles,
+            completedTitles,
             clientAnimeCards: clientCtx.cards,
             clientAnimeData: clientCtx.summary,
           },
