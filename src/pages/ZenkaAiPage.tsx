@@ -644,9 +644,10 @@ export default function ZenkaAiPage() {
                         className="group block max-w-sm overflow-hidden rounded-xl border border-border bg-card transition hover:border-foreground/40"
                       >
                         <img
-                          src={img.url}
+                          src={img.url.replace(/^http:\/\//i, 'https://')}
                           alt={img.caption || 'Anime image'}
                           loading="lazy"
+                          referrerPolicy="no-referrer"
                           className="h-44 w-full object-cover transition duration-300 group-hover:scale-[1.02]"
                         />
                         {(img.caption || img.source) && (
