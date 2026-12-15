@@ -129,6 +129,7 @@ function isAllowedDomain(urlStr) {
       host.endsWith(".zenkai.cfd") ||
       host === "zenkaii.pages.dev" ||
       host.endsWith(".pages.dev") ||
+      host === "zenkai-chat-worker.alammahfooz9276.workers.dev" ||
       host === "localhost" ||
       host === "127.0.0.1"
     );
@@ -143,9 +144,11 @@ function isApkAuthorized(request, env) {
   const clientHeader = request.headers.get("X-Zenkai-Client") || "";
   const ua = request.headers.get("User-Agent") || "";
 
-  // Strictly require both the barrier secret token and the Zenkai-Android signature
+  // Strictly require both the barrier secret token and the Zenkai-Android or Zenkai-Chat-Worker signature
   const hasValidBarrier = reqBarrier && (reqBarrier === barrierToken || reqBarrier === DEFAULT_BARRIER_TOKEN);
-  const hasValidClient = clientHeader.startsWith("Zenkai-Android") && (/Zenkai/i.test(ua) || /Aniverse/i.test(ua));
+  const hasValidClient =
+    (clientHeader.startsWith("Zenkai-Android") && (/Zenkai/i.test(ua) || /Aniverse/i.test(ua))) ||
+    clientHeader === "Zenkai-Chat-Worker";
 
   return Boolean(hasValidBarrier && hasValidClient);
 }
