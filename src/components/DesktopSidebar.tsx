@@ -159,34 +159,20 @@ export const DesktopSidebar = memo(function DesktopSidebar({ collapsed, onToggle
             </Link>
           </div>
         ) : (
-          <div className="flex h-11 items-center justify-between px-2">
-            <Link to="/home" className="group flex min-w-0 items-center gap-2.5">
+          <div className="flex h-11 items-center justify-between gap-2 px-1.5">
+            <Link to="/home" className="group flex min-w-0 items-center gap-2">
               <img src="/logo.png" alt="Zenkai" className="size-7 shrink-0 object-contain drop-shadow transition-transform duration-200 group-hover:scale-105" />
               <div className="flex min-w-0 flex-col leading-tight">
-                <span className="truncate font-display text-[15px] font-bold tracking-tight text-foreground">Zenkai</span>
-                <span className="font-mono text-[11px] font-medium tracking-tight text-muted">zenkai.cfd</span>
+                <span className="truncate font-display text-[14px] font-bold tracking-tight text-foreground">Zenkai</span>
+                <span className="truncate font-mono text-[10.5px] font-medium tracking-tight text-muted">zenkai.cfd</span>
               </div>
             </Link>
             <div className="flex shrink-0 items-center gap-0.5">
-              <Link
-                to="/list"
-                title="Watchlist"
-                className={cn(
-                  iconBtn,
-                  'size-8 rounded-lg relative',
-                  (pathname === '/list' || pathname === '/watchlist') && 'text-foreground bg-foreground/[0.08]'
-                )}
-              >
-                <Bookmark className="size-4" />
-                {list.length > 0 && (
-                  <span className="absolute top-1 right-1 size-1.5 rounded-full bg-emerald-500" />
-                )}
-              </Link>
-              <button type="button" onClick={() => openSearch()} title="Search (Ctrl + K)" className={cn(iconBtn, 'size-8 rounded-lg')}>
+              <button type="button" onClick={() => openSearch()} title="Search (Ctrl + K)" className={cn(iconBtn, 'size-7 rounded-lg')}>
                 <Search className="size-4" />
               </button>
-              <NotificationsBell className={cn(iconBtn, 'size-8 rounded-lg')} />
-              <button type="button" onClick={onToggle} title="Collapse sidebar" className={cn(iconBtn, 'size-8 rounded-lg')}>
+              <NotificationsBell className={cn(iconBtn, 'size-7 rounded-lg')} />
+              <button type="button" onClick={onToggle} title="Collapse sidebar" className={cn(iconBtn, 'size-7 rounded-lg')}>
                 <PanelLeft className="size-4" />
               </button>
             </div>
