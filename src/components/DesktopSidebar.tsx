@@ -16,7 +16,10 @@ import {
   Users,
   MessageSquare,
   ChevronsUp,
+  Coins,
   Heart,
+  Sparkles,
+  Wand2,
   type LucideIcon,
 } from 'lucide-react'
 import { cn } from '../lib/utils'
@@ -47,6 +50,9 @@ const MAIN: Item[] = [
 ]
 
 const MORE: Item[] = [
+  { label: 'Zenka AI', to: '/ai', icon: Sparkles, match: (p) => p.startsWith('/ai') },
+  { label: 'Zenkai Wallet', to: '/wallet', icon: Coins, match: (p) => p.startsWith('/wallet') },
+  { label: 'Thread Frames', to: '/threads', icon: Wand2, match: (p) => p.startsWith('/threads') },
   { label: 'Ascension', to: '/ascension', icon: ChevronsUp, match: (p) => p.startsWith('/ascension') || p === '/missions' || p === '/quests' },
   { label: 'WatchParty', to: '/watchparty', icon: Tv, match: (p) => p.startsWith('/watchparty') || p.startsWith('/watchtogether') },
   { label: 'Zenkai Hub', to: '/hub', icon: Users, match: (p) => p.startsWith('/hub') || p.startsWith('/community') },

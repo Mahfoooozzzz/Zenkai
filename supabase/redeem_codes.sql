@@ -166,3 +166,15 @@ INSERT INTO public.redeem_codes (code, reward_type, coin_amount, max_uses, is_ac
 VALUES ('ZENKAIWINTER1000', 'coins', 1000, 11, true, 'Winter Update 1000 ZC Drop (11 Users)')
 ON CONFLICT (code) DO NOTHING;
 
+-- Additional epic drops (20 users x 500 ZC, 30 users x 250 ZC):
+INSERT INTO public.redeem_codes (code, reward_type, coin_amount, max_uses, is_active, description)
+VALUES
+    ('ZENKAISHADOW500', 'coins', 500, 20, true, 'Shadow Realm 500 ZC Drop (20 Users)'),
+    ('ZENKAIFROST250', 'coins', 250, 30, true, 'Frost Surge 250 ZC Drop (30 Users)')
+ON CONFLICT (code) DO NOTHING;
+
+-- Single-user 5000 ZC drop:
+INSERT INTO public.redeem_codes (code, reward_type, coin_amount, max_uses, is_active, description)
+VALUES ('ZENKAIAPEX5000', 'coins', 5000, 1, true, 'Apex 5000 ZC Drop (1 User Only)')
+ON CONFLICT (code) DO NOTHING;
+

@@ -2,6 +2,7 @@ import { memo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { BadgeCheck, Bookmark, Eye, Film, Flag, Heart, MessageCircle, MoreHorizontal, Pencil, Pin, Share2, Trash2, UserMinus, UserPlus } from 'lucide-react'
 import { Avatar } from '../Avatar'
+import { ThreadFrameBox } from './ThreadFrameBox'
 import { CommentsSection } from '../CommentsSection'
 import { EmojiImg } from '../EmojiImg'
 import { Button } from '../ui/button'
@@ -128,6 +129,7 @@ export const PostCard = memo(function PostCard(p: PostCardProps) {
   }
 
   return (
+    <ThreadFrameBox decorationId={post.decoration_id} className={post.decoration_id ? 'mx-3 my-2 sm:mx-4' : undefined}>
     <article
       id={`post-${post.id}`}
       ref={(el) => p.observe(el, post.id)}
@@ -136,7 +138,11 @@ export const PostCard = memo(function PostCard(p: PostCardProps) {
         setBurst(true)
         window.setTimeout(() => setBurst(false), 600)
       }}
-      className={cn('relative flex gap-3 border-b border-border/60 px-4 py-4 sm:px-5', p.focused && 'bg-accent/[0.05]')}
+      className={cn(
+        'relative flex gap-3 px-4 py-4 sm:px-5',
+        !post.decoration_id && 'border-b border-border/60',
+        p.focused && 'bg-accent/[0.05]',
+      )}
     >
       {burst && (
         <span className="pointer-events-none absolute inset-0 z-10 grid place-items-center">
@@ -340,5 +346,6 @@ export const PostCard = memo(function PostCard(p: PostCardProps) {
         </DialogContent>
       </Dialog>
     </article>
+    </ThreadFrameBox>
   )
 })

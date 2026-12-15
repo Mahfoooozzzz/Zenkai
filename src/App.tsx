@@ -72,6 +72,10 @@ const CallPage = lazy(() => import('./pages/CallPage'))
 const ExtensionGuidePage = lazy(() => import('./pages/ExtensionGuidePage'))
 const SupportPage = lazy(() => import('./pages/SupportPage'))
 const AscensionPage = lazy(() => import('./pages/AscensionPage'))
+const WalletPage = lazy(() => import('./pages/WalletPage'))
+const ThreadDecorationsPage = lazy(() => import('./pages/ThreadDecorationsPage'))
+const ZenkaAiPage = lazy(() => import('./pages/ZenkaAiPage'))
+const ZenkaAiSettingsPage = lazy(() => import('./pages/ZenkaAiSettingsPage'))
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
 
 export default function App() {
@@ -219,6 +223,10 @@ export default function App() {
               <Route path="/call" element={<CallPage />} />
               <Route path="/hub" element={<HubPage />} />
               <Route path="/hub-beta" element={<HubBetaPage />} />
+              <Route path="/wallet" element={<WalletPage />} />
+              <Route path="/threads" element={<ThreadDecorationsPage />} />
+              <Route path="/ai" element={<ZenkaAiPage />} />
+              <Route path="/ai/settings" element={<ZenkaAiSettingsPage />} />
               <Route path="/community" element={<Navigate to="/hub?tab=community" replace />} />
               <Route path="/watchparty" element={<WatchPartyPage />} />
               <Route path="/watchtogether" element={<WatchPartyPage />} />

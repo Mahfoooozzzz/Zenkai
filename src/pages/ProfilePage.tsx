@@ -202,6 +202,31 @@ export default function ProfilePage() {
           {/* 1. Unified Profile Hero Header */}
           <ProfileHero me={me} onEdit={startEdit} />
 
+          {/* Quick links: Wallet, Thread Decorations, Zenka AI */}
+          <div className="grid grid-cols-3 gap-2.5">
+            <Link
+              to="/wallet"
+              className="rounded-2xl border border-border bg-card px-3.5 py-3 text-center transition hover:border-foreground/40"
+            >
+              <p className="text-xs font-bold text-foreground">Zenkai Wallet</p>
+              <p className="mt-0.5 text-[11px] text-muted">Coins &amp; Redeem</p>
+            </Link>
+            <Link
+              to="/threads"
+              className="rounded-2xl border border-border bg-card px-3.5 py-3 text-center transition hover:border-foreground/40"
+            >
+              <p className="text-xs font-bold text-foreground">Thread Frames</p>
+              <p className="mt-0.5 text-[11px] text-muted">Marketplace</p>
+            </Link>
+            <Link
+              to="/ai"
+              className="rounded-2xl border border-border bg-card px-3.5 py-3 text-center transition hover:border-foreground/40"
+            >
+              <p className="text-xs font-bold text-foreground">Zenka AI</p>
+              <p className="mt-0.5 text-[11px] text-muted">Companion</p>
+            </Link>
+          </div>
+
           {!loading && !user && (
             <button
               type="button"

@@ -29,6 +29,7 @@ export interface HubPost {
   comments_count: number
   views: number
   is_pinned?: number | boolean | null
+  decoration_id?: string | null
   ts: number
 }
 
