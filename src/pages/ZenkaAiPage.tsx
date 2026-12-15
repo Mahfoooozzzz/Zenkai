@@ -143,6 +143,11 @@ async function fetchClientAnimeContext(
     return { cards: [], summary: null }
   }
 
+  const looksLikeShowLookup =
+    /\b(ep|eps|episode|episodes|latest|last|newest|airing|schedule|release|released|anime|manga|show|series|movie|info|details|about)\b/i.test(
+      prompt,
+    )
+  if (!looksLikeShowLookup) return { cards: [], summary: null }
   const cleanShow = prompt
     .replace(
       /\b(whats|what's|what is|whtas|tell me|the|latest|last|newest|current|ep|eps|episode|episodes|of|on|for|about|when|does|is|airing|release|date|info|details|please|dude|bro|man|yo|show)\b/gi,
