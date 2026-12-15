@@ -49,8 +49,12 @@ interface AiAnimeCard {
   title: string
   cover?: string | null
   episodes?: number | null
+  latestEpisode?: number | null
   score?: number | null
   format?: string | null
+  status?: string | null
+  year?: number | null
+  genres?: string[]
   source: string
 }
 
@@ -297,26 +301,62 @@ export default function ZenkaAiPage() {
                     {formatChaiText(m.content)}
                   </p>
                   {m.animeCards && m.animeCards.length > 0 && (
-                    <div className="flex gap-2.5 overflow-x-auto pb-1">
-                      {m.animeCards.map((c) => (
-                        <Link
-                          key={`${c.source}_${c.id}`}
-                          to={c.source === 'anilist' ? `/anime/${c.id}` : '#'}
-                          className="flex w-56 shrink-0 items-center gap-2.5 rounded-xl border border-border bg-card p-2.5 transition hover:border-foreground/40"
-                        >
-                          {c.cover && (
-                            <img src={c.cover} alt={c.title} className="h-16 w-11 shrink-0 rounded-lg object-cover" />
-                          )}
-                          <div className="min-w-0 flex-1">
-                            <p className="line-clamp-2 text-xs font-semibold text-foreground">{c.title}</p>
-                            <p className="mt-0.5 truncate text-[11px] text-muted">
-                              {[c.format, c.episodes ? `${c.episodes} ep` : null, c.score ? `★ ${c.score}` : null]
-                                .filter(Boolean)
-                                .join(' · ')}
-                            </p>
-                          </div>
-                        </Link>
-                      ))}
+                    <div className="flex gap-3 overflow-x-auto pb-1">
+                      {m.animeCards.map((c) => {
+                        const epLabel = c.episodes
+                          ? `${c.episodes} ep`
+                          : c.latestEpisode
+                            ? `Ep ${c.latestEpisode} latest`
+                            : null
+                        const meta = [c.format, c.year, epLabel, c.score ? `★ ${c.score}` : null]
+                          .filter(Boolean)
+                          .join(' · ')
+                        const href =
+                          c.source === 'anilist' && c.id > 0
+                            ? `/anime/${c.id}`
+                            : `/browse?q=${encodeURIComponent(c.title)}`
+                        return (
+                          <Link
+                            key={`${c.source}_${c.id}`}
+                            to={href}
+                            className="group flex w-72 shrink-0 items-center gap-3 rounded-xl border border-border bg-card p-3 transition hover:border-foreground/40 hover:bg-card-2"
+                          >
+                            {c.cover && (
+                              <img
+                                src={c.cover}
+                                alt={c.title}
+                                className="h-20 w-14 shrink-0 rounded-lg border border-border/60 object-cover"
+                              />
+                            )}
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <div className="flex items-start justify-between gap-1.5">
+                                <p className="line-clamp-2 text-xs font-semibold leading-snug text-foreground">
+                                  {c.title}
+                                </p>
+                                <ArrowRight className="mt-0.5 size-3.5 shrink-0 text-muted transition group-hover:translate-x-0.5 group-hover:text-foreground" />
+                              </div>
+                              {meta && (
+                                <p className="truncate text-[11px] text-muted">{meta}</p>
+                              )}
+                              <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                                {c.status && (
+                                  <span className="rounded bg-card-2 px-1.5 py-0.5 text-[10px] font-medium text-muted">
+                                    {c.status.replace(/_/g, ' ')}
+                                  </span>
+                                )}
+                                {(c.genres || []).slice(0, 2).map((g) => (
+                                  <span
+                                    key={g}
+                                    className="rounded border border-border/80 px-1.5 py-0.5 text-[10px] text-muted"
+                                  >
+                                    {g}
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+                          </Link>
+                        )
+                      })}
                     </div>
                   )}
                 </div>
