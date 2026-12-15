@@ -193,11 +193,27 @@ async function fetchClientAnimeContext(
       )
       if (wRes.ok) {
         const wJson = await wRes.json()
-        const hits = (wJson?.query?.search || []).map((s: any) => ({
-          title: s.title,
-          snippet: String(s.snippet || '').replace(/<[^>]+>/g, ''),
-          url: `https://en.wikipedia.org/wiki/${encodeURIComponent(String(s.title || '').replace(/ /g, '_'))}`,
-        }))
+        const hits = await Promise.all(
+          (wJson?.query?.search || []).slice(0, 2).map(async (s: any) => {
+            let extract = String(s.snippet || '').replace(/<[^>]+>/g, '')
+            try {
+              const exRes = await fetch(
+                `https://en.wikipedia.org/w/api.php?action=query&prop=extracts&exintro=1&explaintext=1&exchars=1200&titles=${encodeURIComponent(s.title)}&format=json&origin=*`,
+              )
+              if (exRes.ok) {
+                const exJson = await exRes.json()
+                const pages = exJson?.query?.pages || {}
+                const firstPage = Object.values(pages)[0] as any
+                if (firstPage?.extract) extract = String(firstPage.extract).trim()
+              }
+            } catch {}
+            return {
+              title: s.title,
+              snippet: extract,
+              url: `https://en.wikipedia.org/wiki/${encodeURIComponent(String(s.title || '').replace(/ /g, '_'))}`,
+            }
+          }),
+        )
         if (hits.length > 0) return { cards: [], summary: { mode: 'web', query: cleanShow || prompt, hits } }
       }
     } catch {}
