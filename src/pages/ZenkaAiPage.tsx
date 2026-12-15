@@ -188,7 +188,7 @@ async function fetchClientAnimeContext(
   if (cleanShow.length >= 2 && cleanShow.split(' ').length <= 6) {
     onStatus('Searching AniList...')
     try {
-      const gql = `query ($search: String) { Page(page: 1, perPage: 4) { media(search: $search, type: ANIME, sort: POPULARITY_DESC) { id idMal title { english romaji native } coverImage { large } episodes averageScore format status seasonYear genres nextAiringEpisode { episode airingAt } } } }`
+      const gql = `query ($search: String) { Page(page: 1, perPage: 4) { media(search: $search, type: ANIME, sort: POPULARITY_DESC, isAdult: false) { id idMal title { english romaji native } coverImage { large } episodes averageScore format status seasonYear genres nextAiringEpisode { episode airingAt } } } }`
       const res = await fetch('https://graphql.anilist.co', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
