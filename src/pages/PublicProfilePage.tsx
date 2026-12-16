@@ -67,7 +67,33 @@ export default function PublicProfilePage() {
     let alive = true
     setLoading(true)
 
-    fetchPublicProfile(username)
+    const isZenkaBot = username.toLowerCase() === 'zenka' || username.toLowerCase() === 'zenka-ai'
+    const profileLoader = isZenkaBot
+      ? fetch('https://zenkai-chat-worker.alammahfooz9276.workers.dev/api/ai/profile')
+          .then((r) => (r.ok ? r.json() : null))
+          .then((j: any) => {
+            const p = j?.profile
+            if (!p) return null
+            return {
+              id: 'zenka-ai',
+              username: p.username || 'zenka',
+              profile: {
+                name: p.display_name || 'Zenka AI',
+                bio: `${p.bio || ''}${Array.isArray(p.badges) && p.badges.length ? `\n\nBadges: ${p.badges.join(' · ')}` : ''}`,
+                avatar: p.avatar_url || null,
+                banner: p.banner_url || null,
+                frame: p.frame || null,
+                nameColor: p.name_color || null,
+                verified: true,
+              },
+              level: { level: p.level || 99, exp: 99999, streak: 99 },
+              watchlist: [],
+            } as unknown as PublicUserData
+          })
+          .catch(() => null)
+      : fetchPublicProfile(username)
+
+    profileLoader
       .then((data) => {
         if (!alive) return
         setUserData(data)

@@ -643,6 +643,18 @@ export default function ZenkaAiPage() {
                         rel="noreferrer"
                         className="group block max-w-sm overflow-hidden rounded-xl border border-border bg-card transition hover:border-foreground/40"
                       >
+                        {(img.caption || img.source) && (
+                          <div className="flex items-center justify-between gap-2 border-b border-border/60 bg-card-2/60 px-3 py-1.5">
+                            {img.caption && (
+                              <p className="truncate text-[11.5px] font-semibold text-foreground">{img.caption}</p>
+                            )}
+                            {img.source && (
+                              <span className="shrink-0 rounded bg-card px-1.5 py-0.5 text-[10px] text-muted">
+                                {img.source}
+                              </span>
+                            )}
+                          </div>
+                        )}
                         <img
                           src={img.url.replace(/^http:\/\//i, 'https://')}
                           alt={img.caption || 'Anime image'}
@@ -650,18 +662,6 @@ export default function ZenkaAiPage() {
                           referrerPolicy="no-referrer"
                           className="h-44 w-full object-cover transition duration-300 group-hover:scale-[1.02]"
                         />
-                        {(img.caption || img.source) && (
-                          <div className="flex items-center justify-between gap-2 border-t border-border/60 bg-card px-3 py-1.5">
-                            {img.caption && (
-                              <p className="truncate text-[11px] font-medium text-foreground">{img.caption}</p>
-                            )}
-                            {img.source && (
-                              <span className="shrink-0 rounded bg-card-2 px-1.5 py-0.5 text-[10px] text-muted">
-                                {img.source}
-                              </span>
-                            )}
-                          </div>
-                        )}
                       </a>
                     )
                     const hasMarkers = /\[\[IMG:\d+\]\]/.test(m.content)

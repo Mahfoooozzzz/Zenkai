@@ -81,19 +81,49 @@ export function CommentRichText({ text, compact = false }: { text: string; compa
 }
 
 function CommentBody({ text }: { text: string }) {
+  const cardRe = /\[ZENKA_CARD\|([^|]*)\|([^|]*)\|([^|]*)\|([^\]]*)\]/g
+  const cards: Array<{ title: string; subtitle: string; image: string; link: string }> = []
+  const cleanedText = text
+    .replace(cardRe, (_m, title, subtitle, image, link) => {
+      if (image) cards.push({ title, subtitle, image, link })
+      return ''
+    })
+    .trim()
   return (
-    <div className="mt-1 space-y-1.5">
-      {parseContent(text).map((s, i) =>
-        s.t === 'text' ? (
-          <CommentRichText key={i} text={s.v} />
-        ) : s.t === 'media' ? (
-          <MediaBlock key={i} m={s} />
-        ) : (
-          <a key={i} href={s.url} target="_blank" rel="noopener noreferrer" className="block break-all text-xs underline opacity-90">
-            {s.url}
-          </a>
-        ),
-      )}
+    <div className="mt-1 space-y-2">
+      {cleanedText &&
+        parseContent(cleanedText).map((s, i) =>
+          s.t === 'text' ? (
+            <CommentRichText key={i} text={s.v} />
+          ) : s.t === 'media' ? (
+            <MediaBlock key={i} m={s} />
+          ) : (
+            <a key={i} href={s.url} target="_blank" rel="noopener noreferrer" className="block break-all text-xs underline opacity-90">
+              {s.url}
+            </a>
+          ),
+        )}
+      {cards.map((c, idx) => (
+        <a
+          key={idx}
+          href={c.link || c.image}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="group block max-w-xs overflow-hidden rounded-xl border border-border/80 bg-card transition hover:border-foreground/40"
+        >
+          <div className="border-b border-border/60 bg-card-2/60 px-3 py-1.5">
+            <p className="truncate text-xs font-semibold text-foreground">{c.title}</p>
+            {c.subtitle && <p className="truncate text-[10.5px] text-muted">{c.subtitle}</p>}
+          </div>
+          <img
+            src={c.image.replace(/^http:\/\//i, 'https://')}
+            alt={c.title}
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            className="h-36 w-full object-cover transition duration-300 group-hover:scale-[1.02]"
+          />
+        </a>
+      ))}
     </div>
   )
 }
@@ -159,6 +189,7 @@ export function CommentsSection({ targetId, targetType = 'anime', targetTitle, t
   const [replyTo, setReplyTo] = useState<CommentItem | null>(null)
   const [expanded, setExpanded] = useState<Record<number, boolean>>({})
   const [submitting, setSubmitting] = useState(false)
+  const [zenkaTyping, setZenkaTyping] = useState(false)
 
   const load = useCallback(
     async (force = false) => {
@@ -216,10 +247,32 @@ export function CommentsSection({ targetId, targetType = 'anime', targetTitle, t
       return
     }
     setText('')
+    const isZenkaTrigger = /(^|\s)@zenka\b/i.test(body) || replyTo?.uid === 'zenka-ai'
+    const parentTarget = replyTo ? (replyTo.parent_id ?? replyTo.id) : created.id
     if (replyTo) setExpanded((p) => ({ ...p, [replyTo.parent_id ?? replyTo.id]: true }))
     setReplyTo(null)
     void awardCommentXp(created.id, body)
     await load(true)
+    if (isZenkaTrigger) {
+      setZenkaTyping(true)
+      const startedAt = created.ts || Date.now()
+      let tries = 0
+      const poll = window.setInterval(async () => {
+        tries += 1
+        const latest = await fetchComments(targetId, sort, true)
+        setItems(latest.comments)
+        setLikedIds(latest.likedIds)
+        setReactions(latest.reactions)
+        const gotAiReply = latest.comments.some(
+          (c) => c.uid === 'zenka-ai' && c.ts >= startedAt - 1000 && (c.parent_id === parentTarget || c.id > created.id),
+        )
+        if (gotAiReply || tries >= 10) {
+          window.clearInterval(poll)
+          setZenkaTyping(false)
+          if (gotAiReply) setExpanded((p) => ({ ...p, [parentTarget]: true }))
+        }
+      }, 1800)
+    }
   }
 
   async function onLike(c: CommentItem) {
@@ -459,6 +512,12 @@ export function CommentsSection({ targetId, targetType = 'anime', targetTitle, t
           <p className="py-8 text-center text-sm text-muted">No comments yet. Start the discussion!</p>
         ) : (
           roots.map((c) => renderComment(c, false))
+        )}
+        {zenkaTyping && (
+          <div className="flex items-center gap-2 py-2.5 text-xs text-muted">
+            <span className="inline-block size-2 animate-pulse rounded-full bg-accent" />
+            <span>Zenka AI is typing…</span>
+          </div>
         )}
       </div>
 

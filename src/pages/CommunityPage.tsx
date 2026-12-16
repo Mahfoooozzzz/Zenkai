@@ -263,13 +263,45 @@ function RichText({ text }: { text: string }) {
 
 /** Text, spoilers, links, GIFs, images and videos in one message. */
 function MessageBody({ text, onMedia }: { text: string; onMedia?: () => void }) {
+  const cardRe = /\[ZENKA_CARD\|([^|]*)\|([^|]*)\|([^|]*)\|([^\]]*)\]/g
+  const cards: Array<{ title: string; subtitle: string; image: string; link: string }> = []
+  const cleanedText = text
+    .replace(cardRe, (_m, title, subtitle, image, link) => {
+      if (image) cards.push({ title, subtitle, image, link })
+      return ''
+    })
+    .trim()
   return (
-    <div className="space-y-1.5">
-      {parseContent(text).map((s, i) =>
-        s.t === 'text' ? <RichText key={i} text={s.v} /> : s.t === 'media' ? <MediaBlock key={i} m={s} onLoad={onMedia} /> : (
-          <a key={i} href={s.url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="block break-all underline underline-offset-2 opacity-90">{s.url}</a>
-        ),
-      )}
+    <div className="space-y-2">
+      {cleanedText &&
+        parseContent(cleanedText).map((s, i) =>
+          s.t === 'text' ? <RichText key={i} text={s.v} /> : s.t === 'media' ? <MediaBlock key={i} m={s} onLoad={onMedia} /> : (
+            <a key={i} href={s.url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="block break-all underline underline-offset-2 opacity-90">{s.url}</a>
+          ),
+        )}
+      {cards.map((c, idx) => (
+        <a
+          key={idx}
+          href={c.link || c.image}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={(e) => e.stopPropagation()}
+          className="group block max-w-xs overflow-hidden rounded-xl border border-border/80 bg-card transition hover:border-foreground/40"
+        >
+          <div className="border-b border-border/60 bg-card-2/60 px-3 py-1.5">
+            <p className="truncate text-xs font-semibold text-foreground">{c.title}</p>
+            {c.subtitle && <p className="truncate text-[10.5px] text-muted">{c.subtitle}</p>}
+          </div>
+          <img
+            src={c.image.replace(/^http:\/\//i, 'https://')}
+            alt={c.title}
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            onLoad={onMedia}
+            className="h-36 w-full object-cover transition duration-300 group-hover:scale-[1.02]"
+          />
+        </a>
+      ))}
     </div>
   )
 }
