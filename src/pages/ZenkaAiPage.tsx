@@ -303,7 +303,7 @@ function writeCachedMessages(msgs: ChatMsg[]) {
 
 const bgAi: BgAiSnapshot = {
   sending: false,
-  status: 'Thinking...',
+  status: 'Typing...',
   streamingReply: '',
   messages: readCachedMessages(),
 }
@@ -404,7 +404,7 @@ export default function ZenkaAiPage() {
     bgAi.messages = [...prior, userMsg].slice(-40)
     writeCachedMessages(bgAi.messages)
     bgAi.sending = true
-    bgAi.status = prior.length > 0 ? 'Thinking...' : 'Reading your vibe & chat...'
+    bgAi.status = 'Typing...'
     bgAi.streamingReply = ''
     setInput('')
     notifyBgAi()
@@ -515,7 +515,7 @@ export default function ZenkaAiPage() {
     } finally {
       window.clearTimeout(timer)
       bgAi.sending = false
-      bgAi.status = 'Thinking...'
+      bgAi.status = 'Typing...'
       bgAi.streamingReply = ''
       notifyBgAi()
     }
@@ -545,7 +545,7 @@ export default function ZenkaAiPage() {
             <div>
               <h1 className="text-base font-semibold text-foreground">{aiName}</h1>
               <p className="font-mono text-[10px] uppercase tracking-wider text-muted">
-                {sending ? thinkingStatus : 'READY'}
+                {sending ? 'TYPING...' : 'READY'}
               </p>
             </div>
           </div>
@@ -767,8 +767,12 @@ export default function ZenkaAiPage() {
                   </p>
                 ) : (
                   <div className="flex items-center gap-2 text-xs text-muted">
-                    <Sparkles className="size-3.5 animate-spin" />
-                    <span>{thinkingStatus}</span>
+                    <span className="inline-flex items-center gap-1" aria-label="Typing">
+                      <span className="size-1.5 animate-bounce rounded-full bg-muted [animation-delay:0ms]" />
+                      <span className="size-1.5 animate-bounce rounded-full bg-muted [animation-delay:150ms]" />
+                      <span className="size-1.5 animate-bounce rounded-full bg-muted [animation-delay:300ms]" />
+                    </span>
+                    {thinkingStatus && thinkingStatus !== 'Typing...' && <span>{thinkingStatus}</span>}
                   </div>
                 )}
               </div>
