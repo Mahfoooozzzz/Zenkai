@@ -794,7 +794,8 @@ export default function ZenkaAiPage() {
           <input
             type="text"
             value={input}
-            onChange={(e) => setInput(e.target.value.slice(0, 1000))}
+            maxLength={500}
+            onChange={(e) => setInput(e.target.value.slice(0, 500))}
             placeholder={`Message ${aiName}...`}
             className="min-w-0 flex-1 bg-transparent py-2 text-sm text-foreground placeholder:text-muted focus:outline-none"
           />
