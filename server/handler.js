@@ -314,8 +314,21 @@ async function proxy(request, url, proxyBase = "/proxy", env = null) {
     (t.searchParams.get("url") || "").includes(".m3u8");
 
   if (up.ok && isPlaylist) {
-    const text = await up.text();
+    let text = await up.text();
     if (/^\s*</.test(text)) return new Response(text, { status: up.status, headers: out });
+    const pk = url.searchParams.get("pk") || "";
+    if (pk && !text.trimStart().startsWith("#EXTM3U")) {
+      try {
+        const keyBin = atob(pk);
+        const encBin = atob(text.trim());
+        const decBytes = new Uint8Array(encBin.length);
+        for (let i = 0; i < encBin.length; i++) {
+          decBytes[i] = encBin.charCodeAt(i) ^ keyBin.charCodeAt(i % keyBin.length);
+        }
+        const decoded = new TextDecoder().decode(decBytes);
+        if (decoded.trimStart().startsWith("#EXTM3U")) text = decoded;
+      } catch {}
+    }
     const direct = url.searchParams.get("seg") === "1"; // segments straight from the CDN, only playlists/keys use the Worker
     const audio = (url.searchParams.get("audio") || "").toLowerCase();
     const base = t.hostname.includes("enc-dec.app") && t.searchParams.get("url")
@@ -326,6 +339,9 @@ async function proxy(request, url, proxyBase = "/proxy", env = null) {
         const abs = new URL(u, base);
         if (!abs.search && base.search && !u.includes("?")) abs.search = base.search;
         if (direct && keep && !/rundowncdn|flixcloud|vividcdn|fallencdn/.test(abs.hostname)) return abs.href;
+        if (!keep && pk) {
+          return `/api/flixcloud/m3u8?url=${encodeURIComponent(abs.href)}&pk=${encodeURIComponent(pk)}${audio ? `&audio=${encodeURIComponent(audio)}` : ""}`;
+        }
         return `${proxyBase}?url=${encodeURIComponent(abs.href)}&referer=${encodeURIComponent(referer)}${direct ? "&seg=1" : ""}${audio ? `&audio=${encodeURIComponent(audio)}` : ""}`;
       } catch {
         return u;
@@ -614,6 +630,80 @@ export async function handle(request, env) {
   }
 
   if (path === "/proxy" || path === "/api/proxy") return proxy(request, url, proxyBase, env);
+  if (path === "/api/flixcloud/m3u8") {
+    const targetUrl = q("url");
+    if (!targetUrl) return json({ error: "missing url" }, 400);
+    const pk = q("pk");
+    const audio = q("audio").toLowerCase();
+    const referer = "https://flixcloud.cc/";
+    const fetchUrl = proxyBase && proxyBase !== "/proxy"
+      ? `${proxyBase}?url=${encodeURIComponent(targetUrl)}&referer=${encodeURIComponent(referer)}`
+      : targetUrl;
+    const up = await fetch(fetchUrl, {
+      headers: { "User-Agent": UA, Referer: referer, Origin: "https://flixcloud.cc" },
+      signal: AbortSignal.timeout(12000),
+    }).catch(() => null);
+    if (!up || !up.ok) return json({ error: `FlixCloud manifest ${up?.status || 502}` }, 502);
+    let text = await up.text();
+    if (pk && !text.trimStart().startsWith("#EXTM3U")) {
+      try {
+        const keyBin = atob(pk);
+        const encBin = atob(text.trim());
+        const decBytes = new Uint8Array(encBin.length);
+        for (let i = 0; i < encBin.length; i++) {
+          decBytes[i] = encBin.charCodeAt(i) ^ keyBin.charCodeAt(i % keyBin.length);
+        }
+        const decoded = new TextDecoder().decode(decBytes);
+        if (decoded.trimStart().startsWith("#EXTM3U")) text = decoded;
+      } catch {}
+    }
+    const base = new URL(targetUrl);
+    const wrapFlix = (u, keep) => {
+      try {
+        const abs = new URL(u, base);
+        if (!abs.search && base.search && !u.includes("?")) abs.search = base.search;
+        if (!keep && pk) {
+          return `/api/flixcloud/m3u8?url=${encodeURIComponent(abs.href)}&pk=${encodeURIComponent(pk)}${audio ? `&audio=${encodeURIComponent(audio)}` : ""}`;
+        }
+        return `${proxyBase}?url=${encodeURIComponent(abs.href)}&referer=${encodeURIComponent(referer)}${audio ? `&audio=${encodeURIComponent(audio)}` : ""}`;
+      } catch {
+        return u;
+      }
+    };
+    let variant = false;
+    let lines = text.split(/\r?\n/);
+    if (audio === "dub" || audio === "sub") {
+      const audioLines = lines.filter((l) => l.trim().startsWith("#EXT-X-MEDIA") && l.includes("TYPE=AUDIO"));
+      const hasEng = audioLines.some((l) => /language=["']?eng/i.test(l) || /name=["']?english/i.test(l) || /name=["']?dub/i.test(l));
+      const hasJpn = audioLines.some((l) => /language=["']?(jpn|ja)/i.test(l) || /name=["']?(native|japanese)/i.test(l));
+      if (audio === "dub" && hasEng) {
+        lines = lines
+          .filter((l) => !(l.trim().startsWith("#EXT-X-MEDIA") && l.includes("TYPE=AUDIO") && (/language=["']?(jpn|ja)/i.test(l) || /name=["']?(native|japanese)/i.test(l))))
+          .map((l) => (l.trim().startsWith("#EXT-X-MEDIA") && l.includes("TYPE=AUDIO") ? l.replace(/DEFAULT=NO/i, "DEFAULT=YES") : l));
+      } else if (audio === "sub" && hasJpn) {
+        lines = lines
+          .filter((l) => !(l.trim().startsWith("#EXT-X-MEDIA") && l.includes("TYPE=AUDIO") && (/language=["']?eng/i.test(l) || /name=["']?english/i.test(l) || /name=["']?dub/i.test(l))))
+          .map((l) => (l.trim().startsWith("#EXT-X-MEDIA") && l.includes("TYPE=AUDIO") ? l.replace(/DEFAULT=NO/i, "DEFAULT=YES") : l));
+      }
+    }
+    const body = lines
+      .map((l) => {
+        const s = l.trim();
+        if (!s) return l;
+        if (s.startsWith("#")) {
+          variant = s.startsWith("#EXT-X-STREAM-INF");
+          return s.replace(/URI=["']([^"']+)["']/g, (_, u) => `URI="${wrapFlix(u, s.startsWith("#EXT-X-MAP"))}"`);
+        }
+        const plist = variant || /\.m3u8?(\?|$)/i.test(s);
+        variant = false;
+        return wrapFlix(s, !plist);
+      })
+      .join("\n");
+    const outH = new Headers(CORS);
+    outH.set("Content-Type", "application/vnd.apple.mpegurl");
+    outH.set("Cache-Control", "no-store");
+    return new Response(body, { status: 200, headers: outH });
+  }
 
   if (path === "/api" || path === "/api/" || path === "/api/docs") {
     const accept = request.headers.get("accept") || "";
@@ -730,7 +820,9 @@ export async function handle(request, env) {
           success: true,
           server: "FlixCloud",
           audio: r.audio,
-          streamUrl: `${proxyBase}?url=${encodeURIComponent(r.streamUrl)}&referer=${encodeURIComponent(r.referer || "https://flixcloud.cc/")}&audio=${encodeURIComponent(audio)}`,
+          streamUrl: r.pk
+            ? `/api/flixcloud/m3u8?url=${encodeURIComponent(r.streamUrl)}&pk=${encodeURIComponent(r.pk)}&audio=${encodeURIComponent(audio)}`
+            : `${proxyBase}?url=${encodeURIComponent(r.streamUrl)}&referer=${encodeURIComponent(r.referer || "https://flixcloud.cc/")}&audio=${encodeURIComponent(audio)}`,
           rawStreamUrl: r.streamUrl,
           referer: r.referer || "https://flixcloud.cc/",
           subtitles: (r.subtitles || []).map((s) => ({

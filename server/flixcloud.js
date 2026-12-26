@@ -1,10 +1,9 @@
 // Converted from Zenkai Android ReAnimeResolver.kt & cloudflare-worker FlixCloud extractor.
 // Resolves FlixCloud (Re:Anime) direct HLS streams mapped natively by AniList ID and episode.
 
-import { resolveMegaPlay } from "./direct-stream.js";
-
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
-const BASE = "https://reanime.cz";
+const BASE = "https://reanime.to";
+const BASE_FALLBACK = "https://reanime.cz";
 const FLIX = "https://flixcloud.cc";
 const ENC_DEC = "https://enc-dec.app";
 
@@ -327,7 +326,8 @@ async function decryptFlixcloudLocal(data) {
   if (!token) throw new Error(`tokenField ${fields.tokenField} missing`);
 
   const tokenResponse = await fetch(`${FLIX}/api/m3u8/${token}`, {
-    headers: { "User-Agent": UA, Referer: `${BASE}/` }
+    headers: { "User-Agent": UA, Referer: `${FLIX}/`, Origin: FLIX },
+    signal: AbortSignal.timeout(10000)
   });
   if (!tokenResponse.ok) throw new Error(`Token API ${tokenResponse.status}`);
   const tokenData = await tokenResponse.json();
@@ -342,7 +342,35 @@ async function decryptFlixcloudLocal(data) {
   const wasmPayload = b64toU8(data.w_payload ?? "");
   if (!wasmPayload.length) throw new Error("w_payload missing");
 
-  const wasmOut = runDecrypt(wasmPayload, fragment, keyFragment, tokenBytes, seedNumber);
+  let wasmOut;
+  let pkB64 = "";
+  try {
+    const inst = (await WebAssembly.instantiate(wasmPayload, {})).instance;
+    const mExp = inst.exports;
+    if (typeof mExp._s === "function" && typeof mExp._r === "function" && mExp.memory) {
+      if (mExp.memory.buffer.byteLength === 0) mExp.memory.grow(1);
+      const mem = new Uint8Array(mExp.memory.buffer);
+      const S = fragment.length;
+      const h = 1000, L = h + S, C = L + S, T = C + S;
+      mem.set(fragment, h);
+      mem.set(keyFragment, L);
+      mem.set(tokenBytes, C);
+      mExp._s(seedNumber);
+      mExp._r(h, L, C, T, S);
+      wasmOut = mem.slice(T, T + S);
+      if (typeof mExp._c === "function") {
+        const pkOff = mExp._c();
+        const pkBytes = new Uint8Array(mExp.memory.buffer).slice(pkOff, pkOff + 32);
+        let bin = "";
+        for (let i = 0; i < pkBytes.length; i++) bin += String.fromCharCode(pkBytes[i]);
+        pkB64 = btoa(bin);
+      }
+    } else {
+      wasmOut = runDecrypt(wasmPayload, fragment, keyFragment, tokenBytes, seedNumber);
+    }
+  } catch {
+    wasmOut = runDecrypt(wasmPayload, fragment, keyFragment, tokenBytes, seedNumber);
+  }
   const material = await globalThis.crypto.subtle.importKey("raw", wasmOut, { name: "PBKDF2" }, false, ["deriveBits"]);
   const derived = new Uint8Array(
     await globalThis.crypto.subtle.deriveBits(
@@ -357,7 +385,7 @@ async function decryptFlixcloudLocal(data) {
   const plain = await globalThis.crypto.subtle.decrypt({ name: "AES-CBC", iv }, aesKey, videoBytes);
   const url = decoder.decode(plain).trim().replace(/\0+$/, "");
   if (!url.startsWith("http")) throw new Error(`Unexpected decrypted URL: ${url.substring(0, 60)}`);
-  return { streamUrl: url, wPayload: data.w_payload || "" };
+  return { streamUrl: url, wPayload: data.w_payload || "", pk: pkB64 };
 }
 
 /**
@@ -371,7 +399,8 @@ async function decryptFlixcloudEncDec(dataObj) {
   const tokenReq = await fetch(`${ENC_DEC}/api/dec-flixcloud?type=token`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "User-Agent": UA },
-    body: JSON.stringify({ data: clone })
+    body: JSON.stringify({ data: clone }),
+    signal: AbortSignal.timeout(8000)
   });
   if (!tokenReq.ok) throw new Error(`Token dec status ${tokenReq.status}`);
   const tokenJson = await tokenReq.json();
@@ -381,7 +410,8 @@ async function decryptFlixcloudEncDec(dataObj) {
 
   // 2. Fetch Token M3u8 Response from Flixcloud
   const m3u8Req = await fetch(`${FLIX}/api/m3u8/${token}`, {
-    headers: { "User-Agent": UA, Referer: `${FLIX}/` }
+    headers: { "User-Agent": UA, Referer: `${FLIX}/`, Origin: FLIX },
+    signal: AbortSignal.timeout(8000)
   });
   if (!m3u8Req.ok) throw new Error(`Flix m3u8 status ${m3u8Req.status}`);
   const streamData = await m3u8Req.json();
@@ -390,7 +420,8 @@ async function decryptFlixcloudEncDec(dataObj) {
   const streamDecReq = await fetch(`${ENC_DEC}/api/dec-flixcloud?type=stream`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "User-Agent": UA },
-    body: JSON.stringify({ data: { context, stream_response: streamData } })
+    body: JSON.stringify({ data: { context, stream_response: streamData } }),
+    signal: AbortSignal.timeout(8000)
   });
   if (!streamDecReq.ok) throw new Error(`Stream dec status ${streamDecReq.status}`);
   const streamDecJson = await streamDecReq.json();
@@ -409,11 +440,20 @@ async function resolveSingleServer(serverObj, targetAudio) {
   const dataLink = serverObj.dataLink;
   if (!dataLink) return null;
 
-  const embedRes = await fetch(dataLink, {
-    headers: { "User-Agent": UA, Referer: `${BASE}/` }
-  });
-  if (!embedRes.ok) return null;
-  const html = await embedRes.text();
+  let html = "";
+  for (const ref of [`${FLIX}/`, `${BASE}/`]) {
+    try {
+      const embedRes = await fetch(dataLink, {
+        headers: { "User-Agent": UA, Referer: ref },
+        signal: AbortSignal.timeout(10000)
+      });
+      if (embedRes.ok) {
+        html = await embedRes.text();
+        if (html) break;
+      }
+    } catch {}
+  }
+  if (!html) return null;
 
   let dataObj = null;
   try {
@@ -444,23 +484,25 @@ async function resolveSingleServer(serverObj, targetAudio) {
     end: Number(dataObj.outro_chapter.end) || 0
   } : null;
 
-  // Decrypt stream URL: try enc-dec.app first (matches Kotlin ReAnimeResolver), fallback to local WebCrypto
+  // Decrypt stream URL: try instant local WebAssembly + WebCrypto first, fallback to enc-dec.app
   let dec = null;
   try {
-    dec = await decryptFlixcloudEncDec(dataObj);
-  } catch (encErr) {
+    dec = await decryptFlixcloudLocal(dataObj);
+  } catch (locErr) {
     try {
-      dec = await decryptFlixcloudLocal(dataObj);
-    } catch (locErr) {
-      console.warn("FlixCloud decryption failed:", encErr.message, locErr.message);
+      dec = await decryptFlixcloudEncDec(dataObj);
+    } catch (encErr) {
+      console.warn("FlixCloud decryption failed:", locErr.message, encErr.message);
       return null;
     }
   }
 
   if (!dec?.streamUrl || !dec.streamUrl.startsWith("http")) return null;
 
-  // Build manifest URL through enc-dec parse-flixcloud (which decodes HLS m3u8 playlist into standard #EXTM3U)
-  const manifestUrl = `${ENC_DEC}/api/parse-flixcloud?url=${encodeURIComponent(dec.streamUrl)}&w_payload=${encodeURIComponent(dec.wPayload)}`;
+  // Prefer direct streamUrl + local pk decoding (eliminates enc-dec.app parse-flixcloud dependency/timeouts)
+  const manifestUrl = dec.pk
+    ? dec.streamUrl
+    : `${ENC_DEC}/api/parse-flixcloud?url=${encodeURIComponent(dec.streamUrl)}&w_payload=${encodeURIComponent(dec.wPayload)}`;
 
   const isServer2 = serverObj.serverName?.includes("2") || dataLink.includes("v=2");
   const sName = "FlixCloud";
@@ -469,6 +511,7 @@ async function resolveSingleServer(serverObj, targetAudio) {
     server: sName,
     serverId: isServer2 ? `flixcloud-2` : `flixcloud`,
     streamUrl: manifestUrl,
+    pk: dec.pk || "",
     audio: targetAudio,
     subtitles,
     intro,
@@ -488,10 +531,17 @@ export async function resolveFlixCloud({ anilistId, episode = 1, audio = "sub", 
   // Tier 1: Client-Side Re:Anime Flix API
   if (anilistId) {
     try {
-      const flixRes = await fetch(`${BASE}/api/flix/${anilistId}/${episode}`, {
-        headers: { "User-Agent": UA, Accept: "application/json" }
-      });
-      if (flixRes.ok) {
+      let flixRes = await fetch(`${BASE}/api/flix/${anilistId}/${episode}`, {
+        headers: { "User-Agent": UA, Accept: "application/json" },
+        signal: AbortSignal.timeout(8000)
+      }).catch(() => null);
+      if (!flixRes?.ok) {
+        flixRes = await fetch(`${BASE_FALLBACK}/api/flix/${anilistId}/${episode}`, {
+          headers: { "User-Agent": UA, Accept: "application/json" },
+          signal: AbortSignal.timeout(8000)
+        }).catch(() => null);
+      }
+      if (flixRes?.ok) {
         const flixJson = await flixRes.json();
         if (flixJson?.success && Array.isArray(flixJson.servers) && flixJson.servers.length > 0) {
           const matchingServers = [];
