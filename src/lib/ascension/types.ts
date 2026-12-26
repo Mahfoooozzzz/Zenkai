@@ -1055,3 +1055,29 @@ export function isTitleUnlocked(title: string, level: number): boolean {
   if (!item) return true
   return level >= item.minLevel
 }
+
+// Level 52-100 effects, ids match the app
+TEXT_EFFECTS.push(...([
+  ['katana', 52, "Phantom Katana", '#ff1744'],
+  ['shockwave', 55, "Haki Shockwave", '#ff6d00'],
+  ['card_flip', 57, "Soul Card Flip", '#ff80ab'],
+  ['scanner', 60, "Hologram Forge", '#00b0ff'],
+  ['tide', 62, "Abyssal Tide", '#1a237e'],
+  ['meteor_drop', 65, "Meteor Arrival", '#ff5252'],
+  ['spin_wave', 67, "Shuriken Spin", '#69f0ae'],
+  ['dash', 70, "Flash Step", '#00e5ff'],
+  ['reflection', 72, "Moon Mirror", '#7986cb'],
+  ['circuit', 75, "Chakra Circuit", '#7c4dff'],
+  ['reroll', 77, "Reincarnation Roll", '#ffd740'],
+  ['spotlight', 80, "Shadow Hunter", '#9c27b0'],
+  ['shards', 82, "Shattered Reforge", '#536dfe'],
+  ['constellation', 85, "Star Map", '#82b1ff'],
+  ['singularity', 87, "Event Horizon", '#651fff'],
+  ['seraph', 90, "Seraph Wings", '#ffd54f'],
+  ['dragon', 92, "Azure Dragon", '#00bfa5'],
+  ['rune_circle', 95, "Grimoire Circle", '#e040fb'],
+  ['crown', 97, "Sovereign Crown", '#ffab00'],
+  ['domain', 100, "Domain Expansion", '#d50000'],
+] as const).map(([n, minLevel, name, glowColor]) => ({
+  id: `te_${n}`, name, minLevel, glowColor, description: `Level ${minLevel} effect`, className: '',
+})))
