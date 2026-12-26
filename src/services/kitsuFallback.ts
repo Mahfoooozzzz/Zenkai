@@ -8,14 +8,15 @@ import { aniIdCache, resolveAniList } from '../lib/aniIds'
  * so most titles need no ID-translation hop; the rest go through AniBridge via their MAL id. Max page size is 20.
  */
 const K = 'https://kitsu.io/api/edge/anime'
+const K_TRENDING = 'https://kitsu.io/api/edge/trending/anime'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-async function kitsu(params: Record<string, string>): Promise<AniMedia[]> {
+async function kitsu(params: Record<string, string>, endpoint = K): Promise<AniMedia[]> {
   const q = new URLSearchParams({ ...params, include: 'mappings,genres', 'fields[mappings]': 'externalSite,externalId', 'fields[genres]': 'name' })
   const ctl = new AbortController()
   const t = window.setTimeout(() => ctl.abort(), 10000)
   try {
-    const r = await fetch(`${K}?${q}`, { signal: ctl.signal })
+    const r = await fetch(`${endpoint}?${q}`, { signal: ctl.signal })
     if (!r.ok) throw new Error(String(r.status))
     const j = await r.json()
     const inc = new Map<string, any>((j.included || []).map((i: any) => [`${i.type}:${i.id}`, i.attributes]))
@@ -73,15 +74,28 @@ const page = (n: number, extra: Record<string, string>) => ({ 'page[limit]': Str
 
 export async function homeFromKitsu() {
   const { season, year } = getSeason()
-  const [now, top, pop, soon] = await Promise.all([
-    kitsu(page(20, { 'filter[season]': season.toLowerCase(), 'filter[seasonYear]': String(year), sort: 'popularityRank' })),
+  const [trend, cur, seasonRaw, top, pop, soon] = await Promise.all([
+    kitsu({ limit: '20' }, K_TRENDING).catch(() => [] as AniMedia[]),
+    kitsu(page(20, { 'filter[status]': 'current', sort: 'popularityRank' })).catch(() => [] as AniMedia[]),
+    kitsu(page(20, { 'filter[season]': season.toLowerCase(), 'filter[seasonYear]': String(year), 'filter[status]': 'current', sort: 'popularityRank' })).catch(() => [] as AniMedia[]),
     kitsu(page(20, { sort: 'ratingRank' })),
     kitsu(page(20, { sort: 'popularityRank' })),
     kitsu(page(20, { 'filter[status]': 'upcoming', sort: 'popularityRank' })),
   ])
-  if (!now.length && !top.length && !pop.length) throw new Error('No fallback data')
+  const released = (list: AniMedia[]) => list.filter((m) => m.status !== 'NOT_YET_RELEASED')
+  const trendingPool = released([...cur.slice(0, 6), ...trend]).filter(
+    (m, i, arr) => arr.findIndex((x) => x.id === m.id) === i,
+  )
+  const now = seasonRaw.length >= 6 ? seasonRaw : cur
+  if (!trendingPool.length && !now.length && !top.length && !pop.length) throw new Error('No fallback data')
   const card = (l: AniMedia[]): AniCardMedia[] => l.slice(0, 18)
-  return { trending: now.slice(0, 12), season: card(now), popular: card(pop), top: card(top), upcoming: card(soon) }
+  return {
+    trending: (trendingPool.length ? trendingPool : released(pop)).slice(0, 12),
+    season: card(now),
+    popular: card(pop),
+    top: card(top),
+    upcoming: card(soon),
+  }
 }
 
 export const searchFromKitsu = (search: string) =>
