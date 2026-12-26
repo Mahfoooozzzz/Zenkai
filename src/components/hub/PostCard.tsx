@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { BadgeCheck, Bookmark, Eye, Film, Flag, Heart, MessageCircle, MoreHorizontal, Pencil, Pin, Share2, Trash2, UserMinus, UserPlus } from 'lucide-react'
 import { Avatar } from '../Avatar'
 import { UserName } from '../UserName'
+import { useNameStyles } from '../../lib/nameStyles'
 import { ThreadFrameBox } from './ThreadFrameBox'
 import { CommentsSection } from '../CommentsSection'
 import { EmojiImg } from '../EmojiImg'
@@ -112,8 +113,14 @@ export interface PostCardProps {
 
 export const PostCard = memo(function PostCard(p: PostCardProps) {
   const { post } = p
-  const author = post.dname || post.uname || 'Otaku'
-  const profile = `/u/${encodeURIComponent(post.uname || post.uid)}`
+  const live = useNameStyles([post.uid])[post.uid]
+  const author = live?.displayName || live?.username || post.dname || post.uname || 'Otaku'
+  const uname = live?.username || post.uname
+  const avatar = live?.avatarUrl || post.avatar
+  const frame = live?.frame || post.frame
+  const verified = live?.isVerified ?? Boolean(post.verified)
+  const lvl = live?.level ?? post.lvl ?? 1
+  const profile = `/u/${encodeURIComponent(uname || post.uid)}`
   const media = parseMediaList(post.media_json)
   const liked = p.myVote === 1
   const [burst, setBurst] = useState(false)
@@ -151,7 +158,7 @@ export const PostCard = memo(function PostCard(p: PostCardProps) {
         </span>
       )}
       <Link to={profile} className="shrink-0 self-start">
-        <Avatar src={post.avatar} name={author} frame={post.frame} size={40} />
+        <Avatar src={avatar} name={author} frame={frame} size={40} />
       </Link>
 
       <div className="min-w-0 flex-1">
@@ -159,8 +166,8 @@ export const PostCard = memo(function PostCard(p: PostCardProps) {
           <div className="min-w-0 text-[13px] leading-tight">
             <div className="flex min-w-0 flex-wrap items-center gap-x-1.5">
               <Link to={profile} className="text-[15px] font-bold text-foreground hover:underline"><UserName id={post.uid} name={author} /></Link>
-              {Boolean(post.verified) && <BadgeCheck className="size-4 shrink-0 text-sky-400" aria-label="Verified" />}
-              <span className="text-muted">Lv {post.lvl || 1}</span>
+              {verified && <BadgeCheck className="size-4 shrink-0 text-sky-400" aria-label="Verified" />}
+              <span className="text-muted">Lv {lvl}</span>
               {!p.mine && (
                 <>
                   <span className="text-muted/50">·</span>
@@ -171,7 +178,7 @@ export const PostCard = memo(function PostCard(p: PostCardProps) {
               )}
             </div>
             <div className="mt-0.5 text-muted">
-              {post.uname ? `@${post.uname} · ` : ''}
+              {uname ? `@${uname} · ` : ''}
               {ago(post.ts)}
             </div>
           </div>

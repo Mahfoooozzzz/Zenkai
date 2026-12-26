@@ -1,9 +1,20 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
+import { calculateLevelFromXp } from './ascension/types'
 
-export interface NameStyle { effect: string; font: string; color: string | null }
+export interface NameStyle {
+  effect: string
+  font: string
+  color: string | null
+  level?: number | null
+  displayName?: string | null
+  username?: string | null
+  avatarUrl?: string | null
+  frame?: string | null
+  isVerified?: boolean | null
+}
 
-const TTL = 5 * 60_000
+const TTL = 60_000
 const cache = new Map<string, { at: number; s: NameStyle | null }>()
 const listeners = new Set<() => void>()
 let fontColumn = true
@@ -11,7 +22,7 @@ const isUuid = (id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(id)
 
 async function fetchStyles(ids: string[]): Promise<Record<string, NameStyle>> {
   const out: Record<string, NameStyle> = {}
-  const base = 'id, name_color, equipped_text_effect'
+  const base = 'id, username, display_name, avatar_url, frame, equipped_frame, level, total_xp, is_verified, name_color, equipped_text_effect'
   const q = (cols: string) => supabase.from('profiles').select(cols as any).in('id', ids) as unknown as PromiseLike<{ data: any[] | null; error: unknown }>
   let res = await q(fontColumn ? `${base}, equipped_font_style` : base)
   if (res.error && fontColumn && /equipped_font_style|42703/.test(JSON.stringify(res.error))) {
@@ -20,7 +31,20 @@ async function fetchStyles(ids: string[]): Promise<Record<string, NameStyle>> {
   }
   if (res.error) throw res.error
   for (const r of res.data || []) {
-    out[r.id] = { effect: r.equipped_text_effect || 'none', font: r.equipped_font_style || 'default', color: r.name_color && r.name_color !== 'default' ? r.name_color : null }
+    const liveLevel = typeof r.total_xp === 'number' && r.total_xp > 0
+      ? calculateLevelFromXp(r.total_xp)
+      : (typeof r.level === 'number' && r.level > 0 ? r.level : 1)
+    out[r.id] = {
+      effect: r.equipped_text_effect || 'none',
+      font: r.equipped_font_style || 'default',
+      color: r.name_color && r.name_color !== 'default' ? r.name_color : null,
+      level: liveLevel,
+      displayName: r.display_name || null,
+      username: r.username || null,
+      avatarUrl: r.avatar_url || null,
+      frame: r.equipped_frame || r.frame || null,
+      isVerified: Boolean(r.is_verified),
+    }
   }
   return out
 }

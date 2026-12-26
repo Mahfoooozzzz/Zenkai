@@ -7,6 +7,7 @@ import { awardCommentXp } from '../lib/ascension/ascensionStore'
 import { loadMemes, searchMemes, type MemeEmote } from '../lib/emojis'
 import { Avatar } from './Avatar'
 import { UserName } from './UserName'
+import { useNameStyles } from '../lib/nameStyles'
 import { MediaBlock, parseContent } from './ChatMedia'
 import { EmojiImg } from './EmojiImg'
 import { EmojiPicker } from './EmojiPicker'
@@ -313,27 +314,33 @@ export function CommentsSection({ targetId, targetType = 'anime', targetTitle, t
     if (res === null) await load(true)
   }
 
+  const liveProfiles = useNameStyles(items.map((c) => c.uid))
+
   const renderComment = (c: CommentItem, isReply = false) => {
-    const author = c.dname || c.uname || 'Otaku'
+    const live = liveProfiles[c.uid]
+    const author = live?.displayName || live?.username || c.dname || c.uname || 'Otaku'
+    const avatar = live?.avatarUrl || c.avatar
+    const verified = live?.isVerified ?? Boolean(c.verified)
+    const lvl = live?.level ?? c.lvl ?? 1
     const isLiked = likedIds.has(c.id)
     const rxList = reactions[String(c.id)] ?? []
     const replies = isReply ? [] : repliesByParent.get(c.id) ?? []
     const isExp = !!expanded[c.id]
 
-    const profileHandle = c.uname || c.uid
+    const profileHandle = live?.username || c.uname || c.uid
     return (
       <div key={c.id} className={cn('py-2.5', isReply && 'pl-9')}>
         <div className="flex items-start gap-2.5">
           <Link to={`/u/${encodeURIComponent(profileHandle)}`} onClick={() => setOpen(false)} className="shrink-0">
-            <Avatar src={c.avatar} name={author} size={isReply ? 26 : 32} />
+            <Avatar src={avatar} name={author} size={isReply ? 26 : 32} />
           </Link>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 text-xs">
               <Link to={`/u/${encodeURIComponent(profileHandle)}`} onClick={() => setOpen(false)} className="font-bold text-foreground hover:underline">
                 <UserName id={c.uid} name={author} />
               </Link>
-              {Boolean(c.verified) && <BadgeCheck className="size-3.5 shrink-0 text-sky-400" />}
-              <span className="text-[11px] font-medium text-muted">Lv {c.lvl || 1}</span>
+              {verified && <BadgeCheck className="size-3.5 shrink-0 text-sky-400" />}
+              <span className="text-[11px] font-medium text-muted">Lv {lvl}</span>
               <span className="text-[11px] text-muted">{ago(c.ts)}</span>
             </div>
             {editingId === c.id ? (
