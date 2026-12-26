@@ -2,6 +2,7 @@ import { memo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { BadgeCheck, Bookmark, Eye, Film, Flag, Heart, MessageCircle, MoreHorizontal, Pencil, Pin, Share2, Trash2, UserMinus, UserPlus } from 'lucide-react'
 import { Avatar } from '../Avatar'
+import { UserName } from '../UserName'
 import { ThreadFrameBox } from './ThreadFrameBox'
 import { CommentsSection } from '../CommentsSection'
 import { EmojiImg } from '../EmojiImg'
@@ -157,7 +158,7 @@ export const PostCard = memo(function PostCard(p: PostCardProps) {
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0 text-[13px] leading-tight">
             <div className="flex min-w-0 flex-wrap items-center gap-x-1.5">
-              <Link to={profile} className="truncate text-[15px] font-bold text-foreground hover:underline">{author}</Link>
+              <Link to={profile} className="text-[15px] font-bold text-foreground hover:underline"><UserName id={post.uid} name={author} /></Link>
               {Boolean(post.verified) && <BadgeCheck className="size-4 shrink-0 text-sky-400" aria-label="Verified" />}
               <span className="text-muted">Lv {post.lvl || 1}</span>
               {!p.mine && (

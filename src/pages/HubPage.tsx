@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext'
 import { awardHubPostXp } from '../lib/ascension/ascensionStore'
 import { useProfile } from '../lib/profile'
 import { Avatar } from '../components/Avatar'
+import { UserName } from '../components/UserName'
 import { Leaderboard } from '../components/Leaderboard'
 import { Composer } from '../components/hub/Composer'
 import { MomentsFeed } from '../components/hub/MomentsFeed'
@@ -390,7 +391,7 @@ export default function HubPage() {
                       <Avatar src={u.avatar_url ?? null} frame={u.frame ?? null} name={name} size={36} />
                       <span className="min-w-0 flex-1 text-[13px] leading-tight">
                         <span className="flex items-center gap-1 font-bold">
-                          <span className="truncate">{name}</span>
+                          <UserName id={u.id} name={name} />
                           {Boolean(u.is_verified) && <BadgeCheck className="size-3.5 shrink-0 text-sky-400" />}
                         </span>
                         <span className="text-muted">@{u.username} · Lv {u.level || 1}</span>
