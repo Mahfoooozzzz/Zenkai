@@ -1,5 +1,5 @@
 /** Support / ads: every ad opens only after a tap on "Watch ad". The popup is capped by a long gap and by real browsing activity. */
-export const AD_URL = 'https://uplcm.com/4/12242319'
+export const AD_URL = 'https://uplcm.com/4/12576445'
 
 const LAST = 'zk:ad:last'
 const GAP = 15 * 60_000 // min time between popups (also after any ad the user opened)

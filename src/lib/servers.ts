@@ -48,7 +48,8 @@ const tv = (c: EmbedCtx, movie: (id: number) => string, show: (id: number, s: nu
 export const SERVERS: ServerDef[] = [
   { id: 'megaplay', name: 'MegaPlay', note: 'Direct HLS · Sub / Dub', access: 'both', kind: 'direct', audio: true },
   { id: 'vidstream', name: 'Vidstream', note: 'Direct HLS · Sub / Dub', access: 'both', kind: 'direct', audio: true },
-  { id: 'flixcloud', name: 'FlixCloud', note: 'Direct HLS · Sub / Dub', access: 'direct', kind: 'direct', audio: true, multi: true },
+  { id: 'flixcloud', name: 'FlixCloud 1', note: 'HD-1 · Direct HLS · Sub / Dub', access: 'direct', kind: 'direct', audio: true, multi: true },
+  { id: 'flixcloud-2', name: 'FlixCloud 2', note: 'HD-2 · Direct HLS · Sub / Dub', access: 'direct', kind: 'direct', audio: true, multi: true },
   { id: 'acdn', name: 'ACDN', note: 'Direct HLS · Multi audio', access: 'extension', kind: 'direct', audio: false, multi: true },
   { id: 'animesalt-1', name: 'AnimeSalt 1', note: 'Multi audio', kind: 'animesalt', audio: false, salt: '1' },
   { id: 'animesalt-2', name: 'AnimeSalt 2', note: 'Multi audio', kind: 'animesalt', audio: false, salt: '2' },
@@ -69,6 +70,7 @@ export const SERVERS: ServerDef[] = [
 export const serverById = (id: string) => {
   const norm = (id || '').toLowerCase().trim()
   const canonical =
+    norm === 'flixcloud-2' || norm === 'flixcloud2' ? 'flixcloud-2' :
     norm.includes('flixcloud') || norm === 'hd-1' ? 'flixcloud' :
     norm.includes('vidstream') || norm === 'hd-3' ? 'vidstream' :
     norm.includes('megaplay') || norm === 'hd-2' ? 'megaplay' :

@@ -931,16 +931,17 @@ export async function handle(request, env) {
       }
     }
 
-    // FlixCloud: direct HLS from Re:Anime / FlixCloud (enc-dec / Web Crypto decrypted)
+    // FlixCloud 1 & 2: direct HLS from Re:Anime / FlixCloud (enc-dec / Web Crypto decrypted)
     if (server.startsWith("flixcloud")) {
+      const prefSrv = server === "flixcloud-2" || server === "flixcloud2" ? "2" : "1";
       try {
-        const r = await cached(`flixcloud:${anilistId}:${episode}:${audio}:1:${title}`, 10 * 60e3, () =>
-          resolveFlixCloud({ anilistId, episode, audio, title, preferredServer: "1" })
+        const r = await cached(`flixcloud:${anilistId}:${episode}:${audio}:${prefSrv}:${title}`, 10 * 60e3, () =>
+          resolveFlixCloud({ anilistId, episode, audio, title, preferredServer: prefSrv })
         );
-        if (!r?.streamUrl) return json({ error: `No ${audio.toUpperCase()} stream found on FlixCloud` }, 404);
+        if (!r?.streamUrl) return json({ error: `No ${audio.toUpperCase()} stream found on FlixCloud ${prefSrv}` }, 404);
         return json({
           success: true,
-          server: "FlixCloud",
+          server: prefSrv === "2" ? "FlixCloud 2" : "FlixCloud 1",
           audio: r.audio,
           streamUrl: r.pk
             ? `/api/flixcloud/m3u8?url=${encodeURIComponent(r.streamUrl)}&pk=${encodeURIComponent(r.pk)}&audio=${encodeURIComponent(audio)}`
