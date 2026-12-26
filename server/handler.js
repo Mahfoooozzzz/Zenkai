@@ -636,10 +636,9 @@ export async function handle(request, env) {
     const pk = q("pk");
     const audio = q("audio").toLowerCase();
     const referer = "https://flixcloud.cc/";
-    const fetchUrl = proxyBase && proxyBase !== "/proxy"
-      ? `${proxyBase}?url=${encodeURIComponent(targetUrl)}&referer=${encodeURIComponent(referer)}`
-      : targetUrl;
-    const up = await fetch(fetchUrl, {
+    // Fetch encrypted FlixCloud manifest directly (worker IP matches JWT client_ip and external proxy would corrupt base64 .m3u8);
+    // all keys (key.bin) and video segments still route through proxyBase.
+    const up = await fetch(targetUrl, {
       headers: { "User-Agent": UA, Referer: referer, Origin: "https://flixcloud.cc" },
       signal: AbortSignal.timeout(12000),
     }).catch(() => null);
