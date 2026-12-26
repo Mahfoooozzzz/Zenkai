@@ -26,7 +26,7 @@ function Row({ u, i, st, me, big }: { u: RankedUser; i: number; st?: NameStyle; 
       className={cn('relative flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-foreground/5', me && 'bg-foreground/5')}
     >
       {me && <span className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-accent" />}
-      <span className={cn('w-6 shrink-0 text-center font-display text-sm font-black tabular-nums', i < 3 ? 'text-foreground' : 'text-muted')}>{i + 1}</span>
+      <span className={cn('min-w-9 shrink-0 whitespace-nowrap text-center font-display text-sm font-black tabular-nums', i < 3 ? 'text-foreground' : 'text-muted')}>{i + 1}</span>
       <Avatar name={u.name} src={u.avatar} frame={u.frame} size={big ? 48 : 40} />
       <span className="min-w-0 flex-1">
         <span className="block py-0.5 text-sm font-semibold">

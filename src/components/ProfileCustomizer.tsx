@@ -1378,7 +1378,9 @@ export function ProfileEditor({
                           }
                           return
                         }
-                        stageCosmetic('effect', isEquipped ? 'none' : eff.id)
+                        const nextEff = isEquipped ? 'none' : eff.id
+                        stageCosmetic('effect', nextEff)
+                        equipCosmetic('effect', nextEff, true)
                         toast(isEquipped ? 'Text effect removed' : `Equipped: ${eff.name}`)
                       }}
                       className={cn(
