@@ -278,6 +278,10 @@ export default function WatchPage() {
   }
 
 
+  const handleVideoRef = useCallback((v: HTMLVideoElement | null) => {
+    videoElRef.current = v
+  }, [])
+
   const connectToRoom = useCallback((roomId: string, isHost: boolean) => {
     if (room) {
       room.destroy()
@@ -494,6 +498,15 @@ export default function WatchPage() {
       if (room) room.destroy()
     }
   }, [room])
+
+  // Auto-create room when navigated from WatchPartyPage (?createRoom=1)
+  const autoCreatedRoom = useRef(false)
+  useEffect(() => {
+    if (sp.get('createRoom') === '1' && !urlRoom && !room && title && !autoCreatedRoom.current) {
+      autoCreatedRoom.current = true
+      void handleCreateRoom()
+    }
+  }, [sp, urlRoom, room, title])
 
   const handleCreateRoom = async () => {
     const newId = generateWatchRoomId()
@@ -999,7 +1012,7 @@ export default function WatchPage() {
                   fallbackImg={a.bannerImage ?? a.coverImage.extraLarge}
                   defaultRuntime={a.duration}
                   kinds={kinds}
-                  onVideoRef={(v) => { videoElRef.current = v }}
+                  onVideoRef={handleVideoRef}
                   onPlayerAction={handlePlayerAction}
                   externalControl={externalControl}
                   onWatchTogetherClick={() => setWatchModalOpen((o) => !o)}

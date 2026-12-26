@@ -97,6 +97,7 @@ export class WatchTogetherRoom {
   private mutedPeers: Set<string> = new Set()
   private remoteAudioElements: Map<string, HTMLAudioElement> = new Map()
   private peerVoiceStates: Map<string, boolean> = new Map()
+  private recentSyncKeys: Map<string, number> = new Map()
 
   // Listeners
   private onSyncCallback?: (payload: SyncPayload) => void
@@ -644,6 +645,17 @@ export class WatchTogetherRoom {
 
     if (isSync && syncPayload) {
       const payload = syncPayload
+      const dedupKey = `${payload.type}:${payload.senderId || ''}:${payload.timestamp || 0}:${Math.round(payload.currentTime || 0)}`
+      const now = Date.now()
+      const prev = this.recentSyncKeys.get(dedupKey)
+      if (prev && now - prev < 1500) return
+      this.recentSyncKeys.set(dedupKey, now)
+      if (this.recentSyncKeys.size > 60) {
+        const cutoff = now - 3000
+        for (const [k, t] of this.recentSyncKeys.entries()) {
+          if (t < cutoff) this.recentSyncKeys.delete(k)
+        }
+      }
       if (payload.type === 'CHANGE_SHOW' && payload.animeId) {
         this.animeId = payload.animeId
         if (payload.animeTitle) this.animeTitle = payload.animeTitle
@@ -702,8 +714,9 @@ export class WatchTogetherRoom {
       }
     }
 
-    // Always send over Supabase Broadcast as transparent fallback if no open DataChannels
-    if (!sentP2P || this.dataChannels.size < this.peers.size - 1) {
+    // Always broadcast SYNC over Supabase Realtime as well so cross-platform (Android/Web)
+    // and half-open NAT peers never miss play/pause/seek/heartbeat updates.
+    if (!sentP2P || data.kind === 'SYNC' || this.dataChannels.size < this.peers.size - 1) {
       const eventName =
         data.kind === 'CHAT'
           ? 'p2p:chat'

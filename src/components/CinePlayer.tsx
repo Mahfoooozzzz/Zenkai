@@ -865,7 +865,14 @@ export default function CinePlayer({
       if (Math.abs(v.currentTime - externalControl.time) > 1.2) {
         v.currentTime = externalControl.time
       }
-      void v.play().catch(() => {})
+      void v.play().catch(() => {
+        // Browser autoplay blocked unmuted guest playback; mute and start in sync
+        v.muted = true
+        setMuted(true)
+        void v.play().catch(() => {})
+        setNote({ k: 'load', msg: 'Synced muted · tap volume to unmute' })
+        window.setTimeout(() => setNote((n) => (n?.k === 'load' ? null : n)), 3200)
+      })
     } else if (externalControl.action === 'pause') {
       if (Math.abs(v.currentTime - externalControl.time) > 1.2) {
         v.currentTime = externalControl.time
