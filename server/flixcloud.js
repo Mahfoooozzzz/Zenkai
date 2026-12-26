@@ -566,6 +566,13 @@ export async function resolveFlixCloud({ anilistId, episode = 1, audio = "sub", 
           for (const srv of sortedServers) {
             const res = await resolveSingleServer(srv, targetAudio);
             if (res && res.streamUrl && !res.streamUrl.includes("slopnet")) {
+              const probeOk = await fetch(res.streamUrl, {
+                headers: { "User-Agent": UA, Referer: `${FLIX}/`, Origin: FLIX },
+                signal: AbortSignal.timeout(4000),
+              })
+                .then((r) => r.ok)
+                .catch(() => false);
+              if (!probeOk) continue;
               return res;
             }
           }

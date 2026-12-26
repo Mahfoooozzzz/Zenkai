@@ -123,6 +123,30 @@ export async function redeemPromoCode(code: string): Promise<{
   }
 }
 
+export async function fetchOwnedEffects(userId?: string | null): Promise<Set<string>> {
+  const uid = userId || (await supabase.auth.getUser()).data.user?.id
+  if (!uid) return new Set()
+  const { data } = await supabase.from('user_effects').select('effect_id').eq('user_id', uid)
+  const set = new Set<string>()
+  if (Array.isArray(data)) {
+    for (const row of data as Array<{ effect_id?: string }>) {
+      if (row.effect_id) set.add(row.effect_id)
+    }
+  }
+  return set
+}
+
+export async function buyCoinEffect(effectId: string): Promise<{ effect_id: string; price: number; balance: number }> {
+  const { data, error } = await supabase.rpc('buy_effect', { p_effect: effectId })
+  if (error) throw new Error(error.message || 'Purchase failed')
+  const root = (data ?? {}) as any
+  return {
+    effect_id: String(root.effect_id ?? effectId),
+    price: Number(root.price ?? 0),
+    balance: Number(root.balance ?? 0),
+  }
+}
+
 export async function fetchThreadDecorationsBundle(userId?: string | null): Promise<ThreadDecorationsBundle> {
   const { data: itemsData, error: itemsErr } = await supabase
     .from('cosmetic_items')

@@ -565,6 +565,7 @@ export interface TextEffectDef {
   description: string
   className: string
   glowColor: string
+  coinPrice?: number
 }
 
 export const TEXT_EFFECTS: TextEffectDef[] = [
@@ -800,12 +801,129 @@ export const TEXT_EFFECTS: TextEffectDef[] = [
     className: 'effect-supernova',
     glowColor: '#ffd700',
   },
+  {
+    id: 'te_coin_dragon_hoard',
+    name: "Dragon's Hoard",
+    minLevel: 1,
+    coinPrice: 1500,
+    description: 'Cascading golden coins & molten shine',
+    className: 'effect-te-coin',
+    glowColor: '#ff9800',
+  },
+  {
+    id: 'te_coin_candy_jelly',
+    name: 'Candy Jelly',
+    minLevel: 1,
+    coinPrice: 2000,
+    description: 'Glossy neon jelly bounce with bubbly shine',
+    className: 'effect-te-coin',
+    glowColor: '#ff4fa7',
+  },
+  {
+    id: 'te_coin_frost_throne',
+    name: 'Frost Throne',
+    minLevel: 1,
+    coinPrice: 2500,
+    description: 'Crystalline ice spires & drifting frost',
+    className: 'effect-te-coin',
+    glowColor: '#29b6f6',
+  },
+  {
+    id: 'te_coin_blood_moon',
+    name: 'Blood Moon Ronin',
+    minLevel: 1,
+    coinPrice: 3500,
+    description: 'Crimson eclipse & katana slash flash',
+    className: 'effect-te-coin',
+    glowColor: '#d50000',
+  },
+  {
+    id: 'te_coin_time_stop',
+    name: 'Time Stop',
+    minLevel: 1,
+    coinPrice: 4500,
+    description: 'Spinning clockwork gears that freeze time',
+    className: 'effect-te-coin',
+    glowColor: '#b08d57',
+  },
+  {
+    id: 'te_coin_comic_impact',
+    name: 'Manga Impact',
+    minLevel: 1,
+    coinPrice: 5000,
+    description: 'Halftone gold-orange burst & impact lines',
+    className: 'effect-te-coin',
+    glowColor: '#ff3d00',
+  },
+  {
+    id: 'te_coin_phoenix',
+    name: 'Phoenix Rebirth',
+    minLevel: 1,
+    coinPrice: 6000,
+    description: 'Blazing golden wings & rising embers',
+    className: 'effect-te-coin',
+    glowColor: '#ff3d00',
+  },
+  {
+    id: 'te_coin_ukiyo_wave',
+    name: 'Ukiyo Great Wave',
+    minLevel: 1,
+    coinPrice: 6500,
+    description: 'Woodblock ocean crests & seafoam',
+    className: 'effect-te-coin',
+    glowColor: '#1e88e5',
+  },
+  {
+    id: 'te_coin_black_flash',
+    name: 'Black Flash',
+    minLevel: 1,
+    coinPrice: 7500,
+    description: 'Crimson cursed lightning & dark strike',
+    className: 'effect-te-coin',
+    glowColor: '#ff1744',
+  },
+  {
+    id: 'te_coin_kintsugi',
+    name: 'Obsidian Kintsugi',
+    minLevel: 1,
+    coinPrice: 8000,
+    description: 'Dark lacquer veined with liquid gold',
+    className: 'effect-te-coin',
+    glowColor: '#ffb300',
+  },
+  {
+    id: 'te_coin_galaxy_core',
+    name: 'Galaxy Core',
+    minLevel: 1,
+    coinPrice: 9000,
+    description: 'Rotating spiral nebula & cosmic stars',
+    className: 'effect-te-coin',
+    glowColor: '#7c4dff',
+  },
+  {
+    id: 'te_coin_divine_judgement',
+    name: 'Divine Judgement',
+    minLevel: 1,
+    coinPrice: 12000,
+    description: 'Heavenly halo & radiant light pillar',
+    className: 'effect-te-coin',
+    glowColor: '#ffd54f',
+  },
 ]
 
-export function isEffectUnlocked(effectId: string, level: number): boolean {
+export function isEffectUnlocked(
+  effectId: string,
+  level: number,
+  ownedCoinEffects?: Set<string> | string[],
+): boolean {
   if (DEV_UNLOCK_ALL) return true
   const eff = TEXT_EFFECTS.find((e) => e.id === effectId)
   if (!eff) return true
+  if (eff.coinPrice && eff.coinPrice > 0) {
+    if (!ownedCoinEffects) return false
+    if (ownedCoinEffects instanceof Set) return ownedCoinEffects.has(eff.id)
+    return ownedCoinEffects.includes(eff.id)
+  }
   return level >= eff.minLevel
 }
 

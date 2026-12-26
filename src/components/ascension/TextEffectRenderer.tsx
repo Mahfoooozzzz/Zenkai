@@ -285,6 +285,69 @@ const ZenkaiLiquidMeltingShader: React.FC<{
   )
 }
 
+const COIN_EFFECT_STYLES: Record<string, { gradient: string; glow: string; stroke: string }> = {
+  te_coin_candy_jelly: {
+    gradient: 'linear-gradient(180deg, #ffc1e3 0%, #ff4fa7 55%, #c2185b 100%)',
+    glow: '0 0 14px rgba(255,79,167,0.65)',
+    stroke: '#ffe3f2',
+  },
+  te_coin_dragon_hoard: {
+    gradient: 'linear-gradient(180deg, #fff8c4 0%, #ffc83d 45%, #9a5b00 85%, #ffe082 100%)',
+    glow: '0 0 14px rgba(255,152,0,0.65)',
+    stroke: '#fff3c0',
+  },
+  te_coin_frost_throne: {
+    gradient: 'linear-gradient(180deg, #ffffff 0%, #9be7ff 50%, #1976d2 100%)',
+    glow: '0 0 14px rgba(41,182,246,0.65)',
+    stroke: '#e1f8ff',
+  },
+  te_coin_blood_moon: {
+    gradient: 'linear-gradient(180deg, #b71c1c 0%, #5a000d 55%, #190005 100%)',
+    glow: '0 0 14px rgba(213,0,0,0.75)',
+    stroke: '#ff5252',
+  },
+  te_coin_time_stop: {
+    gradient: 'linear-gradient(180deg, #f5f0e1 0%, #c9a45c 55%, #5d4723 100%)',
+    glow: '0 0 14px rgba(176,141,87,0.65)',
+    stroke: '#ffe7b0',
+  },
+  te_coin_comic_impact: {
+    gradient: 'linear-gradient(180deg, #ffff59 0%, #ffd600 50%, #ff6d00 100%)',
+    glow: '0 0 14px rgba(255,61,0,0.7)',
+    stroke: '#ffffff',
+  },
+  te_coin_phoenix: {
+    gradient: 'linear-gradient(180deg, #fff59d 0%, #ff8f00 55%, #d50000 100%)',
+    glow: '0 0 14px rgba(255,61,0,0.7)',
+    stroke: '#ffe0b2',
+  },
+  te_coin_ukiyo_wave: {
+    gradient: 'linear-gradient(180deg, #64b5f6 0%, #1565c0 55%, #0d1b52 100%)',
+    glow: '0 0 14px rgba(30,136,229,0.65)',
+    stroke: '#f5ebd3',
+  },
+  te_coin_black_flash: {
+    gradient: 'linear-gradient(180deg, #3b0009 0%, #0a0002 100%)',
+    glow: '0 0 14px rgba(255,23,68,0.85)',
+    stroke: '#ff1744',
+  },
+  te_coin_kintsugi: {
+    gradient: 'linear-gradient(180deg, #5a5a66 0%, #1e1e26 55%, #09090d 100%)',
+    glow: '0 0 14px rgba(255,179,0,0.65)',
+    stroke: '#d4af37',
+  },
+  te_coin_galaxy_core: {
+    gradient: 'linear-gradient(180deg, #6b38ff 0%, #2a0e5e 55%, #12063a 100%)',
+    glow: '0 0 16px rgba(124,77,255,0.75)',
+    stroke: '#c7b8ff',
+  },
+  te_coin_divine_judgement: {
+    gradient: 'linear-gradient(180deg, #ffffff 0%, #fff3c4 50%, #ffc107 100%)',
+    glow: '0 0 16px rgba(255,213,79,0.8)',
+    stroke: '#ffffff',
+  },
+}
+
 // ============================================================================
 // MAIN COMPONENT: TextEffectRenderer
 // ============================================================================
@@ -304,6 +367,27 @@ export const TextEffectRenderer: React.FC<TextEffectRendererProps> = ({
   const effectClass = effect?.className || ''
   const fontFamily = font?.fontFamily || "'Outfit', sans-serif"
   const letterSpacing = font?.letterSpacing || 'normal'
+
+  const coinArt = effectId ? COIN_EFFECT_STYLES[effectId] : undefined
+  if (coinArt) {
+    return (
+      <span
+        className={`relative inline-block ${className}`}
+        style={{
+          fontFamily,
+          letterSpacing,
+          backgroundImage: coinArt.gradient,
+          WebkitBackgroundClip: 'text',
+          backgroundClip: 'text',
+          color: 'transparent',
+          WebkitTextStroke: `0.6px ${coinArt.stroke}`,
+          filter: `drop-shadow(${coinArt.glow})`,
+        }}
+      >
+        {text}
+      </span>
+    )
+  }
 
   // If glitch effect is active, render via APK chromatic aberration state machine
   if (effectId === 'glitch') {

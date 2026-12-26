@@ -27,7 +27,9 @@ import {
   isTitleUnlocked,
   isNameColorUnlocked,
   HUNTER_TITLES,
+  type TextEffectDef,
 } from '../lib/ascension/types'
+import { buyCoinEffect, fetchOwnedEffects, fetchWalletSummary } from '../lib/wallet'
 import { HunterRankBadge } from '../components/ascension/HunterRankBadge'
 import { HunterRankInsignia } from '../components/ascension/HunterRankInsignia'
 import { TextEffectRenderer } from '../components/ascension/TextEffectRenderer'
@@ -48,6 +50,15 @@ export const AscensionPage: React.FC = () => {
   const [timeUntilReset, setTimeUntilReset] = useState<string>('')
   const [frameCategory, setFrameCategory] = useState<string>('')
   const [frameSearch, setFrameSearch] = useState<string>('')
+  const [ownedCoinEffects, setOwnedCoinEffects] = useState<Set<string>>(() => new Set())
+  const [coinBalance, setCoinBalance] = useState<number | null>(null)
+  const [pendingBuyEffect, setPendingBuyEffect] = useState<TextEffectDef | null>(null)
+  const [buyingEffect, setBuyingEffect] = useState(false)
+
+  useEffect(() => {
+    void fetchOwnedEffects().then(setOwnedCoinEffects).catch(() => {})
+    void fetchWalletSummary(1, 0).then((w) => setCoinBalance(w.balance)).catch(() => {})
+  }, [])
 
   // Subscribe to ascension store (and unlock anything already earned)
   useEffect(() => {
@@ -798,15 +809,20 @@ export const AscensionPage: React.FC = () => {
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {TEXT_EFFECTS.map((eff) => {
-                  const unlocked = isEffectUnlocked(eff.id, level)
+                  const unlocked = isEffectUnlocked(eff.id, level, ownedCoinEffects)
                   const isEquipped = state.equippedTextEffect === eff.id
+                  const isCoinShop = Boolean(eff.coinPrice && eff.coinPrice > 0)
 
                   return (
                     <div
                       key={eff.id}
                       onClick={() => {
                         if (!unlocked) {
-                          toast(`Requires Hunter Level ${eff.minLevel}!`, 'error')
+                          if (isCoinShop) {
+                            setPendingBuyEffect(eff)
+                          } else {
+                            toast(`Requires Hunter Level ${eff.minLevel}!`, 'error')
+                          }
                           return
                         }
                         equipCosmetic('effect', isEquipped ? 'none' : eff.id)
@@ -818,11 +834,13 @@ export const AscensionPage: React.FC = () => {
                           ? 'border-accent bg-card/60 ring-1 ring-accent shadow-sm'
                           : unlocked
                           ? 'border-border/60 bg-card/60 hover:border-accent/50'
+                          : isCoinShop
+                          ? 'border-border/60 bg-card-2/30 hover:border-foreground/40'
                           : 'border-border/30 bg-card-2/20 opacity-50 cursor-not-allowed'
                       )}
                     >
                       <div>
-                        {/* Header: Shader Name & Level Requirement */}
+                        {/* Header: Shader Name & Level / Coin Requirement */}
                         <div className="flex items-center justify-between gap-2 mb-1">
                           <div className="flex items-center gap-2 min-w-0">
                             <span
@@ -834,7 +852,13 @@ export const AscensionPage: React.FC = () => {
                             </h4>
                           </div>
                           <span className="rounded-full border border-border/80 bg-card px-2 py-0.5 text-[10px] font-mono text-muted shrink-0">
-                            {eff.minLevel > 1 ? `Lv ${eff.minLevel}` : 'Free'}
+                            {isCoinShop && !unlocked
+                              ? `${eff.coinPrice!.toLocaleString()} ZC`
+                              : isCoinShop
+                              ? 'Owned'
+                              : eff.minLevel > 1
+                              ? `Lv ${eff.minLevel}`
+                              : 'Free'}
                           </span>
                         </div>
 
@@ -854,15 +878,79 @@ export const AscensionPage: React.FC = () => {
                       </div>
 
                       <div className="mt-3 pt-2 border-t border-border/50 flex items-center justify-between text-xs font-mono">
-                        <span className="text-[10px] text-muted">Surface Shader</span>
-                        <span className={cn('font-bold', isEquipped ? 'text-accent' : unlocked ? 'text-accent' : 'text-amber-500')}>
-                          {isEquipped ? <><Check className="inline size-3.5" /> EQUIPPED</> : unlocked ? 'EQUIP' : <><Lock className="inline size-3 -translate-y-px" /> Lv {eff.minLevel}</>}
+                        <span className="text-[10px] text-muted">{isCoinShop ? 'Coin Shop' : 'Surface Shader'}</span>
+                        <span className={cn('font-bold', isEquipped ? 'text-accent' : unlocked ? 'text-accent' : isCoinShop ? 'text-foreground' : 'text-amber-500')}>
+                          {isEquipped ? (
+                            <><Check className="inline size-3.5" /> EQUIPPED</>
+                          ) : unlocked ? (
+                            'EQUIP'
+                          ) : isCoinShop ? (
+                            <><Lock className="inline size-3 -translate-y-px" /> {eff.coinPrice!.toLocaleString()} ZC</>
+                          ) : (
+                            <><Lock className="inline size-3 -translate-y-px" /> Lv {eff.minLevel}</>
+                          )}
                         </span>
                       </div>
                     </div>
                   )
                 })}
               </div>
+              {pendingBuyEffect && (
+                <div className="fixed inset-0 z-[120] grid place-items-center bg-black/75 p-4 backdrop-blur-sm">
+                  <div className="w-full max-w-sm rounded-2xl border border-border bg-[#101014] p-5 space-y-4 shadow-2xl">
+                    <div>
+                      <h4 className="text-base font-bold text-white">Unlock &ldquo;{pendingBuyEffect.name}&rdquo;?</h4>
+                      <p className="mt-1 text-xs text-zinc-400">
+                        This will deduct {pendingBuyEffect.coinPrice?.toLocaleString()} ZC from your wallet.
+                        {coinBalance !== null ? ` Current balance: ${coinBalance.toLocaleString()} ZC.` : ''}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-border/60 bg-[#08080A] py-3 px-4 text-center">
+                      <div className="text-lg font-black">
+                        <TextEffectRenderer
+                          text={displayName}
+                          effectId={pendingBuyEffect.id}
+                          fontId={state.equippedFontStyle}
+                          fallbackClass="text-white"
+                        />
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        disabled={buyingEffect}
+                        onClick={() => setPendingBuyEffect(null)}
+                        className="rounded-full border border-border px-4 py-2 text-xs font-semibold text-zinc-300 hover:bg-white/5 disabled:opacity-40"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        disabled={buyingEffect}
+                        onClick={async () => {
+                          if (!pendingBuyEffect || buyingEffect) return
+                          setBuyingEffect(true)
+                          try {
+                            const res = await buyCoinEffect(pendingBuyEffect.id)
+                            setOwnedCoinEffects((prev) => new Set([...prev, pendingBuyEffect.id]))
+                            setCoinBalance(res.balance)
+                            equipCosmetic('effect', pendingBuyEffect.id)
+                            toast(`Unlocked ${pendingBuyEffect.name}! Balance: ${res.balance.toLocaleString()} ZC`)
+                            setPendingBuyEffect(null)
+                          } catch (err: any) {
+                            toast(err?.message || 'Not enough Zenkai Coins', 'error')
+                          } finally {
+                            setBuyingEffect(false)
+                          }
+                        }}
+                        className="rounded-full bg-white px-4 py-2 text-xs font-bold text-black hover:opacity-90 disabled:opacity-40"
+                      >
+                        {buyingEffect ? 'Buying...' : `Buy (${pendingBuyEffect.coinPrice?.toLocaleString()} ZC)`}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
