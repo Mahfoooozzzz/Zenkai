@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Coins, Gift, Info, RefreshCw, Sparkles } from 'lucide-react'
+import { Coins, Gift, Info, Play, RefreshCw, Sparkles } from 'lucide-react'
 import { toast } from '../lib/toast'
+import { openAd } from '../lib/ads'
 import { useAuth } from '../context/AuthContext'
 import {
+  claimRewardedAd,
   fetchWalletSummary,
   redeemPromoCode,
   type WalletSummary,
@@ -25,6 +27,23 @@ export default function WalletPage() {
   const [redeeming, setRedeeming] = useState(false)
   const [redeemMsg, setRedeemMsg] = useState<{ text: string; isError: boolean } | null>(null)
 
+  const [watchingAd, setWatchingAd] = useState(false)
+  const [adWaitSecs, setAdWaitSecs] = useState(0)
+  const [cooldownSecs, setCooldownSecs] = useState(0)
+  const [adMsg, setAdMsg] = useState<{ text: string; isError: boolean } | null>(null)
+
+  useEffect(() => {
+    if (adWaitSecs <= 0) return
+    const id = window.setTimeout(() => setAdWaitSecs((s) => Math.max(0, s - 1)), 1000)
+    return () => window.clearTimeout(id)
+  }, [adWaitSecs])
+
+  useEffect(() => {
+    if (cooldownSecs <= 0) return
+    const id = window.setTimeout(() => setCooldownSecs((s) => Math.max(0, s - 1)), 1000)
+    return () => window.clearTimeout(id)
+  }, [cooldownSecs])
+
   const loadWallet = async (append = false) => {
     if (!user) {
       setLoading(false)
@@ -35,7 +54,7 @@ export default function WalletPage() {
     setError(null)
     try {
       const offset = append ? transactions.length : 0
-      const res = await fetchWalletSummary(25, offset)
+      const res = await fetchWalletSummary(25, offset, user.id)
       setSummary(res)
       if (append) {
         const seen = new Set(transactions.map((t) => t.id))
@@ -57,6 +76,41 @@ export default function WalletPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, authLoading])
 
+
+  const handleWatchAd = async () => {
+    if (watchingAd || cooldownSecs > 0) return
+    const cfg = summary?.config
+    if (cfg && cfg.today_ad_claims >= cfg.daily_ad_limit) {
+      setAdMsg({ text: `Daily limit reached (${cfg.daily_ad_limit}/${cfg.daily_ad_limit}). Come back tomorrow!`, isError: true })
+      return
+    }
+    setAdMsg(null)
+    openAd()
+    setWatchingAd(true)
+    setAdWaitSecs(6)
+    await new Promise((r) => setTimeout(r, 6000))
+    try {
+      const res = await claimRewardedAd('web_uplcm')
+      const amt = res.reward_amount || cfg?.rewarded_ad_amount || 20
+      const msg = res.credited
+        ? `+${amt} ZC credited!`
+        : res.pending_ssv
+          ? 'Ad completed — verifying reward...'
+          : res.duplicate
+            ? 'Reward already claimed.'
+            : 'Reward processed.'
+      setAdMsg({ text: msg, isError: false })
+      toast(msg)
+      setCooldownSecs(Math.max(5, cfg?.ad_cooldown_seconds ?? 30))
+      await loadWallet(false)
+    } catch (e: any) {
+      const msg = e?.message || 'Failed to claim ad reward'
+      setAdMsg({ text: msg, isError: true })
+    } finally {
+      setWatchingAd(false)
+      setAdWaitSecs(0)
+    }
+  }
 
   const handleRedeem = async () => {
     if (redeeming || !codeInput.trim()) return
@@ -101,7 +155,7 @@ export default function WalletPage() {
 
 
   return (
-    <main className="m3-page max-w-3xl space-y-6">
+    <main className="m3-page max-w-3xl space-y-6 pt-14 sm:pt-16">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-bold text-foreground">Zenkai Wallet</h1>
@@ -141,6 +195,46 @@ export default function WalletPage() {
           <Sparkles className="size-4" />
           Browse Thread Decorations Marketplace
         </Link>
+      </section>
+
+      {/* Watch Ad to Earn Coins */}
+      <section className="space-y-3 rounded-2xl border border-border bg-card p-5">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Play className="size-4 text-foreground" />
+            <h2 className="text-sm font-bold text-foreground">
+              Watch Ad & Earn +{summary?.config.rewarded_ad_amount ?? 20} ZC
+            </h2>
+          </div>
+          <span className="rounded-full border border-border bg-card-2 px-2.5 py-0.5 text-[11px] font-semibold text-muted">
+            {summary?.config.today_ad_claims ?? 0} / {summary?.config.daily_ad_limit ?? 10} today
+          </span>
+        </div>
+        <p className="text-xs text-muted">
+          Watch a sponsored ad in a new tab to earn {summary?.config.rewarded_ad_amount ?? 20} Zenkai Coins directly into your wallet.
+        </p>
+        <button
+          type="button"
+          disabled={
+            watchingAd ||
+            cooldownSecs > 0 ||
+            (summary?.config ? !summary.config.rewarded_ads_enabled || summary.config.today_ad_claims >= summary.config.daily_ad_limit : false)
+          }
+          onClick={() => void handleWatchAd()}
+          className="flex w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 py-2.5 text-xs font-bold text-background transition hover:opacity-90 disabled:opacity-40"
+        >
+          <Play className="size-3.5 fill-current" />
+          {watchingAd
+            ? `Verifying ad (${adWaitSecs}s)...`
+            : cooldownSecs > 0
+              ? `Next ad in ${cooldownSecs}s`
+              : `Watch Ad (+${summary?.config.rewarded_ad_amount ?? 20} ZC)`}
+        </button>
+        {adMsg && (
+          <p className={cn('text-xs font-medium', adMsg.isError ? 'text-rose-400' : 'text-emerald-400')}>
+            {adMsg.text}
+          </p>
+        )}
       </section>
 
       {/* Redeem Code */}

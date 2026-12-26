@@ -47,8 +47,11 @@ export interface ThreadDecorationsBundle {
   equippedThreadFrameId: string | null
 }
 
-export async function fetchWalletSummary(limit = 25, offset = 0): Promise<WalletSummary> {
+export async function fetchWalletSummary(limit = 25, offset = 0, userId?: string): Promise<WalletSummary> {
+  const uid = userId || (await supabase.auth.getUser()).data.user?.id
+  if (!uid) throw new Error('Sign in to view your Zenkai Wallet')
   const { data, error } = await supabase.rpc('get_wallet_summary', {
+    p_user_id: uid,
     p_limit: limit,
     p_offset: offset,
   })
@@ -68,6 +71,34 @@ export async function fetchWalletSummary(limit = 25, offset = 0): Promise<Wallet
   }
 }
 
+
+export interface AdRewardClaimResult {
+  credited: boolean
+  pending_ssv: boolean
+  duplicate: boolean
+  balance: number
+  reward_amount: number
+}
+
+export async function claimRewardedAd(
+  provider = 'web_uplcm',
+  rewardId?: string,
+): Promise<AdRewardClaimResult> {
+  const rid = rewardId || `web-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+  const { data, error } = await supabase.rpc('claim_rewarded_ad', {
+    p_provider: provider,
+    p_provider_reward_id: rid,
+  })
+  if (error) throw new Error(error.message || 'Failed to claim ad reward')
+  const root = (data ?? {}) as any
+  return {
+    credited: Boolean(root.credited),
+    pending_ssv: Boolean(root.pending_ssv),
+    duplicate: Boolean(root.duplicate),
+    balance: Number(root.balance ?? 0),
+    reward_amount: Number(root.reward_amount ?? 20),
+  }
+}
 
 export async function redeemPromoCode(code: string): Promise<{
   redeemed: boolean
