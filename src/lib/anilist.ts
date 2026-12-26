@@ -72,9 +72,9 @@ async function gql<T>(query: string, token: string, variables?: Record<string, u
     headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify({ query, variables }),
   }
-  const r = await fetch(apiUrl('/api/anilist'), init)
-    .then((res) => (res.status !== 404 && res.status !== 405 && res.status !== 502 ? res : fetch(ENDPOINT, init)))
-    .catch(() => fetch(ENDPOINT, init))
+  const r = await fetch(ENDPOINT, init)
+    .then((res) => (res.ok || (res.status !== 403 && res.status < 500) ? res : fetch(apiUrl('/api/anilist'), init)))
+    .catch(() => fetch(apiUrl('/api/anilist'), init))
     .catch(() => {
       throw new ALError('Could not reach AniList.', 'network')
     })
