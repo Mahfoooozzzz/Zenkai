@@ -1,13 +1,11 @@
-import { Suspense, useEffect, useState, useCallback } from 'react'
+import { Suspense, useEffect } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { lazyRetry as lazy } from './lib/lazyRetry'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { AniListDownBanner } from './components/AniListDownBanner'
 import { Footer } from './components/Footer'
-import { MobileDock } from './components/MobileDock'
-import { DesktopSidebar } from './components/DesktopSidebar'
-import { MobileHeader } from './components/MobileHeader'
-import { NavDrawer } from './components/NavDrawer'
+import { Intro } from './components/Intro'
+import { AppShell } from './components/AppShell'
 import { ScrollProgress } from './components/ScrollProgress'
 import { ScrollToTop } from './components/ScrollToTop'
 import { TopLoader } from './components/TopLoader'
@@ -82,28 +80,6 @@ export default function App() {
   const { pathname, search } = useLocation()
   const navigate = useNavigate()
 
-  // Sidebar collapse state (slim icon-only sidebar by default)
-  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem('zk_sidebar_collapsed') !== 'false'
-    } catch {
-      return true
-    }
-  })
-
-  const toggleSidebar = useCallback(() => {
-    setSidebarCollapsed((prev) => {
-      const next = !prev
-      try {
-        localStorage.setItem('zk_sidebar_collapsed', String(next))
-      } catch {}
-      return next
-    })
-  }, [])
-
-  // Mobile navigation drawer state
-  const [drawerOpen, setDrawerOpen] = useState(false)
-
   // Redirect OAuth callbacks landing at root back to /profile
   useEffect(() => {
     if (pathname === '/' && (window.location.hash.includes('access_token=') || window.location.search.includes('code='))) {
@@ -139,7 +115,6 @@ export default function App() {
   const isApi = pathname === '/api' || pathname.startsWith('/api') || pathname === '/docs'
   const isMessages = pathname.startsWith('/messages')
   const isCommunity = pathname.startsWith('/hub') && new URLSearchParams(search).get('tab') === 'community' // full-screen chat: no footer, no bottom dock
-  const inChat = /^\/messages\/[^/]+$/.test(pathname)
   const isCall = pathname === '/call'
   const isAuth = pathname.startsWith('/auth/') || pathname === '/login'
   const gate = pathname === '/' // opening picker: full-screen, no sidebar / header / dock
@@ -166,23 +141,13 @@ export default function App() {
 
   return (
     <div className="flex min-h-screen w-full max-w-full flex-col overflow-x-clip bg-background text-foreground">
+      {!isEmbed && !isAuth && !isCall && <Intro />}
       <TopLoader />
       {!bare && !isApi && <ScrollProgress />}
       <ScrollToTop />
       {!bare && !isApi && <AniListDownBanner />}
 
-      {/* Desktop Left Collapsible Sidebar */}
-      {showNav && (
-        <DesktopSidebar collapsed={sidebarCollapsed} onToggle={toggleSidebar} />
-      )}
-
-      {/* Mobile Top Header */}
-      {showNav && (
-        <MobileHeader onOpenDrawer={() => setDrawerOpen(true)} />
-      )}
-
-      {/* Mobile Navigation Drawer (off-canvas sidebar for mobile devices) */}
-      <NavDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
+      {(showNav || isMessages) && <AppShell top={!isMessages} bottom={!isMessages && !isCommunity} />}
 
       {/* Main Content Area with Left Padding for Desktop Sidebar & Top Padding for Mobile Header */}
       <div
@@ -190,7 +155,7 @@ export default function App() {
           'transition-[padding-left] duration-200 ease-out flex-1 flex flex-col w-full min-w-0 max-w-full overflow-x-clip [&>*]:w-full [&>*]:min-w-0',
           showNav
             ? cn(
-                sidebarCollapsed ? 'md:pl-[68px]' : 'md:pl-56',
+                cn('md:pl-20 lg:pl-56 md:pb-0', !isCommunity && 'pb-20'),
                 // pages that open with a full-bleed hero slide under the clear mobile header
                 pathname === '/home' || pathname === '/movies' ? 'pt-0' : 'pt-14 md:pt-0'
               )
@@ -274,7 +239,6 @@ export default function App() {
         {!bare && !isApi && !isMessages && !isCommunity && <Footer />}
       </div>
 
-      {!bare && !isApi && !inChat && !isCommunity && <MobileDock onOpenDrawer={() => setDrawerOpen(true)} />}
       {!bare && !isApi && section === 'movies' ? <MovieSearchModal /> : <SearchModal />}
       <Toaster />
       <SystemLevelUpModal />

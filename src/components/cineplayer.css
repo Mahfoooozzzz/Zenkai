@@ -766,3 +766,10 @@
 .zp svg, .zp-sw svg { stroke-width: 2.5; }
 .zp-b, .zp-t, .zp-tm { font-weight: 800; }
 .zp-row, .zp-pi, .zp-sec, .zp-ph { font-weight: 700; }
+
+/* Monochrome M3 skin. The player is always on black, so accent = white with dark content. */
+.zp,.zp-sw{--a:#fff;--a2:#d4d4d4}
+.zp-b.on{background:rgba(255,255,255,.22)}
+.zp-b em,.zp-hero,.zp-hero:hover,.zp-pi.on,.zp-frow.on,.zp-castic.big,.zp-castcard.on .zp-castic{color:#000}
+.zp-tg.on::after,.zp-tg.on>*{background:#000}
+.zp-sw{border-radius:0}

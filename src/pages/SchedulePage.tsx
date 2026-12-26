@@ -113,7 +113,7 @@ export default function SchedulePage() {
   const tz = new Intl.DateTimeFormat([], { timeZoneName: 'short' }).formatToParts(new Date()).find((p) => p.type === 'timeZoneName')?.value
 
   return (
-    <main className="mx-auto max-w-4xl overflow-x-clip px-4 pb-28 pt-6 sm:px-6 sm:pt-8 md:pb-16 md:pt-10">
+    <main className="m3-page max-w-4xl overflow-x-clip">
       <header>
         <p className="mb-2 eyebrow text-accent">Release calendar</p>
         <h1 className="font-display text-4xl font-black tracking-tight">

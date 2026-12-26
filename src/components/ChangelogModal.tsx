@@ -11,6 +11,7 @@ export function ChangelogModal() {
   useEffect(() => {
     if (!ready || hasSeenLatestRelease(r.version)) return
     const t = window.setTimeout(() => {
+      try { if (!localStorage.getItem('zk_noads_seen')) return } catch {} // the startup popup goes first
       try {
         sessionStorage.setItem('zk:notes-shown', '1') // ApiIntro waits for a later visit
       } catch {}

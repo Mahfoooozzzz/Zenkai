@@ -99,11 +99,14 @@ interface AniManga {
 }
 
 async function anilist<T>(query: string, variables: Record<string, unknown>): Promise<T> {
-  const res = await fetch('https://graphql.anilist.co', {
+  const init: RequestInit = {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({ query, variables }),
-  })
+  }
+  const res = await fetch('/api/anilist', init)
+    .then((r) => (r.status !== 404 && r.status !== 405 && r.status !== 502 ? r : fetch('https://graphql.anilist.co', init)))
+    .catch(() => fetch('https://graphql.anilist.co', init))
   const json = (await res.json().catch(() => null)) as { data?: T; errors?: { message: string }[] } | null
   if (!res.ok || !json?.data) throw new Error(json?.errors?.[0]?.message ?? `AniList request failed (${res.status})`)
   return json.data

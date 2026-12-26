@@ -23,6 +23,7 @@ export const DialogContent = forwardRef<ElementRef<typeof D.Content>, ComponentP
       <D.Content
         ref={ref}
         className={cn(
+          'm3-dialog',
           'fixed z-[91] flex max-h-[92dvh] w-full flex-col bg-background text-foreground outline-none',
           'inset-x-0 bottom-0 rounded-t-3xl border-t border-border data-[state=open]:animate-[zk-sheet_0.22s_cubic-bezier(0.22,1,0.36,1)]',
           'sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:data-[state=open]:animate-[zk-dialog_0.18s_ease-out]',

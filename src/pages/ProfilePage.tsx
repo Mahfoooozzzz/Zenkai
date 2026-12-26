@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Check, ChevronRight, ChevronsUp, Lock, LockOpen, MessagesSquare, Moon, Sun, UserCheck } from 'lucide-react'
+import { ArrowRight, Check, ChevronRight, ChevronsUp, Lock, LockOpen, MessagesSquare, Moon, Sun } from 'lucide-react'
 import { AccountPanel, AuthPanel } from '../components/CloudSyncCard'
 import { useAuth } from '../context/AuthContext'
 import { AniListCard } from '../components/AniListCard'
@@ -202,42 +202,42 @@ export default function ProfilePage() {
           {/* 1. Unified Profile Hero Header */}
           <ProfileHero me={me} onEdit={startEdit} />
 
+          {/* Guests see sign-in first; members see account lower down */}
+          {!user && (
+          <section id="account" className="scroll-mt-20 space-y-4" aria-label="Account and cloud sync">
+            {loading ? null : user ? (
+              <AccountPanel />
+            ) : (
+              <AuthPanel />
+            )}
+            <AniListCard me={me} />
+          </section>
+          )}
+
           {/* Quick links: Wallet, Thread Decorations, Zenka AI */}
           <div className="grid grid-cols-3 gap-2.5">
             <Link
               to="/wallet"
-              className="rounded-2xl border border-border bg-card px-3.5 py-3 text-center transition hover:border-foreground/40"
+              className="rounded-3xl bg-card px-3.5 py-4 text-center hover:bg-card-2"
             >
               <p className="text-xs font-bold text-foreground">Zenkai Wallet</p>
               <p className="mt-0.5 text-[11px] text-muted">Coins &amp; Redeem</p>
             </Link>
             <Link
               to="/threads"
-              className="rounded-2xl border border-border bg-card px-3.5 py-3 text-center transition hover:border-foreground/40"
+              className="rounded-3xl bg-card px-3.5 py-4 text-center hover:bg-card-2"
             >
               <p className="text-xs font-bold text-foreground">Thread Frames</p>
               <p className="mt-0.5 text-[11px] text-muted">Marketplace</p>
             </Link>
             <Link
               to="/ai"
-              className="rounded-2xl border border-border bg-card px-3.5 py-3 text-center transition hover:border-foreground/40"
+              className="rounded-3xl bg-card px-3.5 py-4 text-center hover:bg-card-2"
             >
               <p className="text-xs font-bold text-foreground">Zenka AI</p>
               <p className="mt-0.5 text-[11px] text-muted">Companion</p>
             </Link>
           </div>
-
-          {!loading && !user && (
-            <button
-              type="button"
-              onClick={() => document.getElementById('account')?.scrollIntoView({ behavior: 'smooth' })}
-              className="flex w-full items-center gap-3 rounded-2xl border border-border bg-card/60 px-4 py-3 text-left transition hover:border-foreground/40 active:scale-[0.99]"
-            >
-              <UserCheck className="size-5 shrink-0" />
-              <span className="min-w-0 flex-1 text-sm"><b>Sign in</b> <span className="text-muted">to back up your history, watchlist and XP across devices.</span></span>
-              <ChevronRight className="size-4 shrink-0 text-muted" />
-            </button>
-          )}
 
           {/* Zenkai Community Lounge Link */}
           <Link
@@ -485,15 +485,6 @@ export default function ProfilePage() {
             </Row>
           </section>
 
-          {/* 2. Cloud & Sync + AniList */}
-          <section id="account" className="scroll-mt-20 space-y-4" aria-label="Account and cloud sync">
-            {loading ? null : user ? (
-              <AccountPanel />
-            ) : (
-              <AuthPanel />
-            )}
-            <AniListCard me={me} />
-          </section>
 
           {/* 3. Ascension Daily & Weekly Quests */}
           <section id="ascension" className="scroll-mt-20 rounded-3xl border border-border/60 bg-card-2/40 p-5 sm:p-7 shadow-xl space-y-6" aria-label="Ascension Quests">
@@ -699,6 +690,16 @@ export default function ProfilePage() {
               </Link>
             </p>
           </section>
+          {user && (
+          <section id="account" className="scroll-mt-20 space-y-4" aria-label="Account and cloud sync">
+            {loading ? null : user ? (
+              <AccountPanel />
+            ) : (
+              <AuthPanel />
+            )}
+            <AniListCard me={me} />
+          </section>
+          )}
         </div>
       )}
     </main>

@@ -6,7 +6,6 @@ import { useBackToDetails } from '../lib/backToDetails'
 import { ChevronLeft, ChevronRight, Loader2, Lock, MessageSquare, TriangleAlert, Download, Users, Zap } from 'lucide-react'
 import { ErrorState } from '../components/ErrorState'
 import { ServerPopup } from '../components/ServerPopup'
-import { SupportCard } from '../components/SupportAds'
 import { EpisodeList } from '../components/EpisodeList'
 import { CommentsSection } from '../components/CommentsSection'
 import { InstallHelp } from '../components/InstallHelp'
@@ -374,7 +373,7 @@ export default function MovieWatchPage() {
   )
 
   return (
-    <main className="relative pb-10">
+    <main className="m3-watch relative pb-10">
       <div className="mx-auto max-w-7xl lg:px-6 lg:pt-6">
       {/* Player (+ party chat docked at ~24% beside it on desktop) */}
       <div className="lg:flex lg:items-stretch lg:gap-3">
@@ -679,7 +678,6 @@ export default function MovieWatchPage() {
       <section className="mt-4 px-3 sm:px-6 lg:px-0" aria-label="Servers">
         {providers.loading ? <Skeleton className="h-11 w-48 rounded-2xl" /> : serverOpts.length > 0 && <ServerPopup servers={serverOpts} value={providerId ?? ''} onPick={pick} />}
       </section>
-      <SupportCard className="mx-3 mt-5 sm:mx-6 lg:mx-0" />
 
       {/* Audio Channels / Dub switcher */}
       {(playerAudio.tracks.length > 0 || (isMovieBoxVariant && dubs.length > 0)) && (

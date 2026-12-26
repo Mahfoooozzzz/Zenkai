@@ -108,7 +108,7 @@ export const AscensionPage: React.FC = () => {
   ]
 
   return (
-    <main className="mx-auto w-full min-w-0 max-w-4xl space-y-6 px-4 pb-28 pt-6 sm:px-6 sm:pt-8 md:pt-10">
+    <main className="m3-page max-w-4xl space-y-6">
       {/* Top Header Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-4">
         <Link

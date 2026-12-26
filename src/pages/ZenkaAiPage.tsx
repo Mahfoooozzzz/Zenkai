@@ -162,11 +162,12 @@ async function fetchClientAnimeContext(
       const gql = topGenre
         ? `query ($genre: String) { Page(page: 1, perPage: 10) { media(type: ANIME, genre_in: [$genre], sort: SCORE_DESC, isAdult: false) { id title { english romaji native } coverImage { large } episodes averageScore format status seasonYear genres nextAiringEpisode { episode airingAt } } } }`
         : `query { Page(page: 1, perPage: 10) { media(type: ANIME, sort: POPULARITY_DESC, isAdult: false) { id title { english romaji native } coverImage { large } episodes averageScore format status seasonYear genres nextAiringEpisode { episode airingAt } } } }`
-      const res = await fetch('https://graphql.anilist.co', {
+      const init: RequestInit = {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({ query: gql, variables: topGenre ? { genre: topGenre } : {} }),
-      })
+      }
+      const res = await fetch('/api/anilist', init).catch(() => fetch('https://graphql.anilist.co', init))
       if (res.ok) {
         const json = await res.json()
         const picks = (json?.data?.Page?.media || []).filter((m: any) => !watchedIds.has(Number(m.id))).slice(0, 3)
@@ -196,11 +197,12 @@ async function fetchClientAnimeContext(
     onStatus('Searching AniList...')
     try {
       const gql = `query ($search: String) { Page(page: 1, perPage: 4) { media(search: $search, type: ANIME, sort: POPULARITY_DESC, isAdult: false) { id idMal title { english romaji native } coverImage { large } episodes averageScore format status seasonYear genres nextAiringEpisode { episode airingAt } } } }`
-      const res = await fetch('https://graphql.anilist.co', {
+      const init: RequestInit = {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({ query: gql, variables: { search: cleanShow } }),
-      })
+      }
+      const res = await fetch('/api/anilist', init).catch(() => fetch('https://graphql.anilist.co', init))
       if (res.ok) {
         const json = await res.json()
         const raw = json?.data?.Page?.media || []

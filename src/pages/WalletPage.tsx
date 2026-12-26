@@ -1,19 +1,16 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Coins, ExternalLink, Gift, Info, PlayCircle, RefreshCw, Sparkles } from 'lucide-react'
+import { Coins, Gift, Info, RefreshCw, Sparkles } from 'lucide-react'
 import { toast } from '../lib/toast'
 import { useAuth } from '../context/AuthContext'
 import {
-  claimMonetagAdReward,
   fetchWalletSummary,
-  MONETAG_DIRECT_URL,
   redeemPromoCode,
   type WalletSummary,
   type WalletTransaction,
 } from '../lib/wallet'
 import { cn } from '../lib/utils'
 
-const AD_WATCH_SECONDS = 15
 
 export default function WalletPage() {
   const { user, loading: authLoading } = useAuth()
@@ -24,11 +21,6 @@ export default function WalletPage() {
   const [hasMore, setHasMore] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  // Monetag direct ad state
-  const [adTimer, setAdTimer] = useState<number | null>(null)
-  const [claimingAd, setClaimingAd] = useState(false)
-
-  // Redeem code state
   const [codeInput, setCodeInput] = useState('')
   const [redeeming, setRedeeming] = useState(false)
   const [redeemMsg, setRedeemMsg] = useState<{ text: string; isError: boolean } | null>(null)
@@ -65,32 +57,6 @@ export default function WalletPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, authLoading])
 
-  useEffect(() => {
-    if (adTimer === null || adTimer <= 0) return
-    const t = window.setTimeout(() => setAdTimer((prev) => (prev !== null ? prev - 1 : null)), 1000)
-    return () => window.clearTimeout(t)
-  }, [adTimer])
-
-  const startMonetagAd = () => {
-    window.open(MONETAG_DIRECT_URL, '_blank', 'noopener,noreferrer')
-    setAdTimer(AD_WATCH_SECONDS)
-  }
-
-  const handleClaimAd = async () => {
-    if (claimingAd) return
-    setClaimingAd(true)
-    try {
-      const rewardId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}_${Math.random()}`
-      const res = await claimMonetagAdReward(rewardId)
-      setAdTimer(null)
-      toast(res.credited ? `+${res.reward_amount} ZC credited!` : 'Reward processed')
-      await loadWallet(false)
-    } catch (e: any) {
-      toast(e?.message || 'Failed to claim reward', 'error')
-    } finally {
-      setClaimingAd(false)
-    }
-  }
 
   const handleRedeem = async () => {
     if (redeeming || !codeInput.trim()) return
@@ -117,11 +83,11 @@ export default function WalletPage() {
 
   if (!authLoading && !user) {
     return (
-      <main className="mx-auto max-w-3xl px-4 pb-24 pt-10">
+      <main className="m3-page max-w-3xl">
         <div className="rounded-2xl border border-border bg-card p-6 text-center">
           <Coins className="mx-auto size-8 text-muted" />
           <h1 className="mt-3 text-lg font-bold text-foreground">Zenkai Wallet</h1>
-          <p className="mt-1 text-sm text-muted">Sign in to view your Zenkai Coins, watch Monetag ads, and redeem promo codes.</p>
+          <p className="mt-1 text-sm text-muted">Sign in to view your Zenkai Coins and and redeem promo codes.</p>
           <Link
             to="/login"
             className="mt-4 inline-flex items-center rounded-full bg-foreground px-5 py-2 text-xs font-bold text-background"
@@ -133,11 +99,9 @@ export default function WalletPage() {
     )
   }
 
-  const cfg = summary?.config
-  const limitReached = cfg ? cfg.today_ad_claims >= cfg.daily_ad_limit : false
 
   return (
-    <main className="mx-auto w-full max-w-3xl space-y-6 px-4 pb-28 pt-6 sm:px-6">
+    <main className="m3-page max-w-3xl space-y-6">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-bold text-foreground">Zenkai Wallet</h1>
@@ -179,57 +143,6 @@ export default function WalletPage() {
         </Link>
       </section>
 
-      {/* Earn via Monetag Direct */}
-      <section className="space-y-3 rounded-2xl border border-border bg-card p-5">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold text-foreground">Earn Zenkai Coins</h2>
-          {cfg && (
-            <span className="text-xs font-semibold text-muted">
-              {cfg.today_ad_claims}/{cfg.daily_ad_limit} today
-            </span>
-          )}
-        </div>
-        <div className="h-px bg-border" />
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <PlayCircle className="size-7 shrink-0 text-foreground" />
-            <div>
-              <p className="text-sm font-bold text-foreground">
-                Watch Monetag Ad (+{cfg?.rewarded_ad_amount ?? 20} ZC)
-              </p>
-              <p className="text-xs text-muted">
-                {adTimer === null
-                  ? 'Opens Monetag ad in a new tab · Verified server-side'
-                  : adTimer > 0
-                    ? `Keep the ad open for ${adTimer}s to unlock your reward...`
-                    : 'Reward ready — tap Claim to credit your wallet'}
-              </p>
-            </div>
-          </div>
-
-          {adTimer === 0 ? (
-            <button
-              type="button"
-              disabled={claimingAd}
-              onClick={() => void handleClaimAd()}
-              className="rounded-full bg-foreground px-4 py-2 text-xs font-bold text-background transition disabled:opacity-50"
-            >
-              {claimingAd ? 'Claiming...' : `Claim +${cfg?.rewarded_ad_amount ?? 20} ZC`}
-            </button>
-          ) : (
-            <button
-              type="button"
-              disabled={limitReached || (cfg?.rewarded_ads_enabled === false) || (adTimer !== null && adTimer > 0)}
-              onClick={startMonetagAd}
-              className="inline-flex items-center gap-1.5 rounded-full bg-foreground px-4 py-2 text-xs font-bold text-background transition disabled:opacity-40"
-            >
-              <span>{adTimer !== null && adTimer > 0 ? `${adTimer}s` : 'Watch Ad'}</span>
-              {adTimer === null && <ExternalLink className="size-3.5" />}
-            </button>
-          )}
-        </div>
-      </section>
-
       {/* Redeem Code */}
       <section className="space-y-3 rounded-2xl border border-border bg-card p-5">
         <div className="flex items-center gap-2">
@@ -269,7 +182,7 @@ export default function WalletPage() {
         <h2 className="text-sm font-bold text-foreground">Transaction History</h2>
         {transactions.length === 0 ? (
           <div className="rounded-2xl border border-border bg-card p-6 text-center text-xs text-muted">
-            No transactions yet. Watch a Monetag ad or redeem a code to earn Zenkai Coins.
+            No transactions yet. Redeem a code to earn Zenkai Coins.
           </div>
         ) : (
           <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">

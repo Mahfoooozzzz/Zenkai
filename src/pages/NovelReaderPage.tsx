@@ -281,7 +281,7 @@ function Reader({ source, slug, chapterSlug }: { source: NovelSource; slug: stri
       <aside
         data-nav-scope
         aria-hidden={panel === 'none'}
-        className={cn('fixed inset-y-0 right-0 z-[56] flex w-full max-w-sm flex-col border-l shadow-2xl transition-[transform,visibility] duration-300 ease-out', panel === 'none' ? 'pointer-events-none invisible translate-x-full' : 'visible translate-x-0')}
+        className={cn('m3-panel fixed inset-y-0 right-0 z-[56] flex w-full max-w-sm flex-col border-l shadow-2xl transition-[transform,visibility] duration-300 ease-out', panel === 'none' ? 'pointer-events-none invisible translate-x-full' : 'visible translate-x-0')}
         style={{ background: theme.bg, color: theme.fg, borderColor: 'color-mix(in srgb, currentColor 14%, transparent)' }}
       >
         <div className="flex h-14 shrink-0 items-center justify-between px-5">

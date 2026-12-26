@@ -17,7 +17,7 @@ export interface ShowcaseImage {
 export type ShowcaseKind = 'anime' | 'manga' | 'novel' | 'movies'
 export type ShowcasePools = Record<ShowcaseKind, ShowcaseImage[]>
 
-const ENDPOINT = 'https://graphql.anilist.co'
+const ENDPOINT = '/api/anilist'
 const LS_KEY = 'zk:showcase:v1'
 const TTL = 6 * 3600e3
 

@@ -5,24 +5,69 @@ import { AniListDownError, markAniListDown, markAniListUp } from '../lib/anilist
 import { catalogFromMal, homeFromMal, searchFromMal } from './malFallback'
 import { catalogFromKitsu, homeFromKitsu, searchFromKitsu } from './kitsuFallback'
 import { getCustomShowById, searchCustomShows } from '../lib/customAnime'
+import { apiUrl } from './api'
 
 const ENDPOINT = 'https://graphql.anilist.co'
 const TTL = 5 * 60 * 1000
 
 const cache = new Map<string, { at: number; data: unknown }>()
 
-async function gql<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
+const inflight = new Map<string, Promise<unknown>>()
+let nextSlot = 0
+
+/** Shares identical requests, spaces the rest, and serves the last saved answer when AniList fails. */
+function gql<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
+  const key = query + JSON.stringify(variables)
+  let p = inflight.get(key) as Promise<T> | undefined
+  if (p) return p
+  let h = 0
+  for (let i = 0; i < key.length; i++) h = (Math.imul(h, 31) + key.charCodeAt(i)) | 0
+  const slot = `zk:al:${h}`
+  p = gqlRaw<T>(query, variables)
+    .then((data) => {
+      try { localStorage.setItem(slot, JSON.stringify(data)) } catch {}
+      return data
+    })
+    .catch((err) => {
+      let old: string | null = null
+      try { old = localStorage.getItem(slot) } catch {}
+      if (err instanceof AniListDownError && old) return JSON.parse(old) as T
+      throw err
+    })
+    .finally(() => inflight.delete(key))
+  inflight.set(key, p)
+  return p
+}
+
+async function gqlRaw<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
   const key = query + JSON.stringify(variables)
   const hit = cache.get(key)
   if (hit && Date.now() - hit.at < TTL) return hit.data as T
 
-  let res: Response
-  try {
-    res = await fetch(ENDPOINT, {
+  const post = async () => {
+    const init: RequestInit = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ query, variables }),
-    })
+    }
+    try {
+      const r = await fetch(apiUrl('/api/anilist'), init)
+      if (r.status !== 404 && r.status !== 405 && r.status !== 502) return r
+    } catch {}
+    return fetch(ENDPOINT, init)
+  }
+  // ponytail: simple spacing against AniList's burst limiter, not a full token bucket
+  const wait = Math.max(0, nextSlot - Date.now())
+  nextSlot = Date.now() + wait + 700
+  if (wait) await new Promise((r) => setTimeout(r, wait))
+  let res: Response
+  try {
+    res = await post()
+    // AniList rate limits bursts: wait once (max 10 s) and retry before falling back
+    if (res.status === 429) {
+      await new Promise((r) => setTimeout(r, Math.min(Number(res.headers.get('Retry-After')) || 3, 10) * 1000))
+      res = await post()
+    }
   } catch {
     throw new AniListDownError('AniList is unreachable right now.')
   }
@@ -31,7 +76,7 @@ async function gql<T>(query: string, variables: Record<string, unknown> = {}): P
 
   if (!res.ok || json?.errors?.length) {
     if (res.status === 429) throw new AniListDownError('AniList rate limit reached. Please wait a minute and retry.')
-    if (res.status >= 500) throw new AniListDownError(`AniList is down (${res.status}).`)
+    if (res.status === 403 || res.status >= 500) throw new AniListDownError(`AniList is down (${res.status}).`)
     if (res.status === 404) throw new Error('Anime not found.')
     throw new Error(json?.errors?.[0]?.message ?? `AniList request failed (${res.status})`)
   }

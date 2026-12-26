@@ -135,7 +135,7 @@ export default function CatalogPage({ preset }: { preset: Preset }) {
   const ranked = preset !== 'browse' && !filtered
 
   return (
-    <main className="mx-auto max-w-7xl px-4 pb-28 pt-6 sm:px-6 sm:pt-8 md:pb-16 md:pt-10">
+    <main className="m3-page max-w-7xl">
       <header>
         <p className="mb-2 eyebrow text-accent">{copy.eyebrow}</p>
         <h1 className="font-display text-4xl font-black tracking-tight">

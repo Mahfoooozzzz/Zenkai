@@ -629,6 +629,71 @@ export async function handle(request, env) {
     });
   }
 
+  if (path === "/api/anilist") {
+    const body = await request.text();
+    const hdrs = {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+      "User-Agent": UA,
+    };
+    const auth = request.headers.get("Authorization");
+    if (auth) hdrs.Authorization = auth;
+    try {
+      const res = await fetch("https://graphql.anilist.co", {
+        method: "POST",
+        headers: hdrs,
+        body,
+        signal: AbortSignal.timeout(10000),
+      });
+      const txt = await res.text();
+      return new Response(txt, {
+        status: res.status,
+        headers: { ...CORS, "Content-Type": "application/json" },
+      });
+    } catch {
+      // Fallback via Cloudflare DoH + node:https SNI when local ISP DNS fails on graphql.anilist.co
+      try {
+        const doh = await fetch("https://1.1.1.1/dns-query?name=graphql.anilist.co&type=A", {
+          headers: { Accept: "application/dns-json" },
+          signal: AbortSignal.timeout(5000),
+        }).then((r) => r.json());
+        const ip = doh?.Answer?.find((a) => a.type === 1)?.data || "172.67.71.232";
+        const { default: https } = await import("node:https");
+        const result = await new Promise((resolve, reject) => {
+          const req = https.request(
+            {
+              host: ip,
+              servername: "graphql.anilist.co",
+              port: 443,
+              path: "/",
+              method: "POST",
+              headers: {
+                ...hdrs,
+                Host: "graphql.anilist.co",
+                "Content-Length": Buffer.byteLength(body),
+              },
+            },
+            (res) => {
+              let out = "";
+              res.on("data", (c) => (out += c));
+              res.on("end", () => resolve({ status: res.statusCode || 502, body: out }));
+            }
+          );
+          req.on("error", reject);
+          req.setTimeout(10000, () => req.destroy(new Error("timeout")));
+          req.write(body);
+          req.end();
+        });
+        return new Response(result.body, {
+          status: result.status,
+          headers: { ...CORS, "Content-Type": "application/json" },
+        });
+      } catch (e) {
+        return json({ error: `AniList unreachable: ${e.message}` }, 502);
+      }
+    }
+  }
+
   if (path === "/proxy" || path === "/api/proxy") return proxy(request, url, proxyBase, env);
   if (path === "/api/flixcloud/m3u8") {
     const targetUrl = q("url");

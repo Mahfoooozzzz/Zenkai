@@ -3,6 +3,7 @@ import { applyRemote, cell, getPrefs, syncHooks, type ListStatus, type Meta, typ
 import { saveProfile, type Profile } from './profile'
 import { pickTitle } from './utils'
 import type { AniCardMedia } from '../types/anime'
+import { apiUrl } from '../services/api'
 
 /**
  * AniList login, no backend: OAuth "implicit" grant (the token comes back in the URL hash) and
@@ -66,13 +67,17 @@ class ALError extends Error {
 }
 
 async function gql<T>(query: string, token: string, variables?: Record<string, unknown>): Promise<T> {
-  const r = await fetch(ENDPOINT, {
+  const init: RequestInit = {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify({ query, variables }),
-  }).catch(() => {
-    throw new ALError('Could not reach AniList.', 'network')
-  })
+  }
+  const r = await fetch(apiUrl('/api/anilist'), init)
+    .then((res) => (res.status !== 404 && res.status !== 405 && res.status !== 502 ? res : fetch(ENDPOINT, init)))
+    .catch(() => fetch(ENDPOINT, init))
+    .catch(() => {
+      throw new ALError('Could not reach AniList.', 'network')
+    })
   const j = (await r.json().catch(() => null)) as { data?: T; errors?: Array<{ message: string; status?: number }> } | null
   if (r.status === 401 || (j?.errors?.[0] && /invalid token/i.test(j.errors[0].message))) {
     disconnectAniList()

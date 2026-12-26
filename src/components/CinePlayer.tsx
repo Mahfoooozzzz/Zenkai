@@ -655,7 +655,7 @@ function Episodes({
                     <span
                       className={cx(
                         'absolute bottom-1 right-1 grid size-5 place-items-center rounded bg-black/60 text-white',
-                        on && 'bg-[var(--a,#dc143c)] text-white'
+                        on && 'bg-[var(--a,#fff)] text-black'
                       )}
                     >
                       {on ? <AudioLines className="size-2.5" /> : <Play className="size-2 fill-current" />}
@@ -687,7 +687,7 @@ function Episodes({
                       </span>
                     )}
                     {on && (
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--a2,#ff4d6a)]">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--a2,#d4d4d4)]">
                         · Playing
                       </span>
                     )}
@@ -2850,7 +2850,7 @@ const slider = (label: string, key: 'opacity' | 'lh' | 'width' | 'blur' | 'scale
                         onClick={() => (setRate(x), closePop())}
                       >
                         <span>{x === 1 ? 'Normal' : `${x}×`}</span>
-                        {speed === x && <Check className="size-3.5 shrink-0 text-accent text-[var(--a,#dc143c)]" />}
+                        {speed === x && <Check className="size-3.5 shrink-0 text-accent text-[var(--a,#fff)]" />}
                       </motion.button>
                     ))}
                   </div>
@@ -2869,7 +2869,7 @@ const slider = (label: string, key: 'opacity' | 'lh' | 'width' | 'blur' | 'scale
                       onClick={() => (setQuality(-1), closePop())}
                     >
                       <span>Auto</span>
-                      {lvl === -1 && <Check className="size-3.5 shrink-0 text-accent text-[var(--a,#dc143c)]" />}
+                      {lvl === -1 && <Check className="size-3.5 shrink-0 text-accent text-[var(--a,#fff)]" />}
                     </motion.button>
                     {levels.map((l: any, i: number) => (
                       <motion.button
@@ -2885,7 +2885,7 @@ const slider = (label: string, key: 'opacity' | 'lh' | 'width' | 'blur' | 'scale
                           <span>{l.label}</span>
                           {l.sub && <span className="text-[11px] opacity-60 font-mono ml-2">({l.sub})</span>}
                         </div>
-                        {lvl === l.i && <Check className="size-3.5 shrink-0 text-accent text-[var(--a,#dc143c)]" />}
+                        {lvl === l.i && <Check className="size-3.5 shrink-0 text-accent text-[var(--a,#fff)]" />}
                       </motion.button>
                     ))}
                     {(downloadUrl || onDownload) && (
@@ -2936,7 +2936,7 @@ const slider = (label: string, key: 'opacity' | 'lh' | 'width' | 'blur' | 'scale
                         }}
                       >
                         <span>{d.label}</span>
-                        {d.selected && <Check className="size-3.5 shrink-0 text-accent text-[var(--a,#dc143c)]" />}
+                        {d.selected && <Check className="size-3.5 shrink-0 text-accent text-[var(--a,#fff)]" />}
                       </motion.button>
                     ))}
                     {(audioTracks.length > 1 ? audioTracks : []).map((t, i) => (
@@ -2958,7 +2958,7 @@ const slider = (label: string, key: 'opacity' | 'lh' | 'width' | 'blur' | 'scale
                         }}
                       >
                         <span>{t.label}</span>
-                        {t.i === audioIdx && <Check className="size-3.5 shrink-0 text-accent text-[var(--a,#dc143c)]" />}
+                        {t.i === audioIdx && <Check className="size-3.5 shrink-0 text-accent text-[var(--a,#fff)]" />}
                       </motion.button>
                     ))}
                   </div>
@@ -3026,7 +3026,7 @@ const slider = (label: string, key: 'opacity' | 'lh' | 'width' | 'blur' | 'scale
                           </span>
                           {x.access && <span className={cx('text-[10px] font-medium leading-none', ACCESS_CLASS[x.access])}>{ACCESS_TEXT[x.access]}</span>}
                         </span>
-                        {x.id === serverId && <Check className="size-3.5 shrink-0 text-accent text-[var(--a,#dc143c)]" />}
+                        {x.id === serverId && <Check className="size-3.5 shrink-0 text-accent text-[var(--a,#fff)]" />}
                       </motion.button>
                     ))}
                   </div>
@@ -3094,12 +3094,12 @@ const slider = (label: string, key: 'opacity' | 'lh' | 'width' | 'blur' | 'scale
                     )}
                   >
                     <span>Off</span>
-                    {!caps && <Check className="size-3.5 text-accent text-[var(--a,#dc143c)] shrink-0" />}
+                    {!caps && <Check className="size-3.5 text-accent text-[var(--a,#fff)] shrink-0" />}
                   </motion.button>
 
                   {loadingSubs && (
                     <div className="flex items-center gap-2 px-3 py-2 text-xs text-white/50">
-                      <Loader2 className="size-3.5 animate-spin text-[var(--a,#dc143c)]" />
+                      <Loader2 className="size-3.5 animate-spin text-[var(--a,#fff)]" />
                       <span>Searching for subtitles…</span>
                     </div>
                   )}
@@ -3142,7 +3142,7 @@ const slider = (label: string, key: 'opacity' | 'lh' | 'width' | 'blur' | 'scale
                               <span className="truncate text-xs">{displayName}</span>
                               {t.source && <span className="block text-[10px] text-white/40">{t.source}</span>}
                             </div>
-                            {isSelected && <Check className="size-3.5 shrink-0 text-accent text-[var(--a,#dc143c)]" />}
+                            {isSelected && <Check className="size-3.5 shrink-0 text-accent text-[var(--a,#fff)]" />}
                           </motion.button>
                         )
                       }
@@ -3170,7 +3170,7 @@ const slider = (label: string, key: 'opacity' | 'lh' | 'width' | 'blur' | 'scale
                               <span className="truncate text-xs">{name}</span>
                               <span className="text-[10px] text-white/40">({list.length})</span>
                               {isLangActive && (
-                                <span className="size-1.5 rounded-full bg-[var(--a,#dc143c)] shrink-0" />
+                                <span className="size-1.5 rounded-full bg-[var(--a,#fff)] shrink-0" />
                               )}
                             </div>
                             <ChevronDown
@@ -3211,7 +3211,7 @@ const slider = (label: string, key: 'opacity' | 'lh' | 'width' | 'blur' | 'scale
                                       <div className="min-w-0 flex-1">
                                         <div className="flex items-center gap-1.5">
                                           <span className="truncate text-xs">{subLabel}</span>
-                                          {isSelected && <span className="size-1 rounded-full bg-[var(--a,#dc143c)] shrink-0" />}
+                                          {isSelected && <span className="size-1 rounded-full bg-[var(--a,#fff)] shrink-0" />}
                                         </div>
                                         {t.source && (
                                           <span className="block text-[10px] text-white/40">
@@ -3219,7 +3219,7 @@ const slider = (label: string, key: 'opacity' | 'lh' | 'width' | 'blur' | 'scale
                                           </span>
                                         )}
                                       </div>
-                                      {isSelected && <Check className="size-3 shrink-0 text-accent text-[var(--a,#dc143c)]" />}
+                                      {isSelected && <Check className="size-3 shrink-0 text-accent text-[var(--a,#fff)]" />}
                                     </button>
                                   )
                                 })}

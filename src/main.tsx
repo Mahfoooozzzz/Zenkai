@@ -28,3 +28,6 @@ createRoot(document.getElementById('root')!).render(
     </BrowserRouter>
   </StrictMode>,
 )
+
+// ponytail: rough device tier; deviceMemory is Chromium-only, so others stay lightweight
+if (((navigator as { deviceMemory?: number }).deviceMemory ?? 0) >= 8 && navigator.hardwareConcurrency >= 8) document.documentElement.dataset.fx = 'high'

@@ -1,11 +1,9 @@
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { QRCodeSVG } from 'qrcode.react'
-import { ArrowUpRight, Bug, Check, Copy, Heart, Play, Server, Share2, ShieldCheck, Smartphone, Sparkles, TriangleAlert, Wallet, Wifi } from 'lucide-react'
-import { openAd } from '../lib/ads'
+import { ArrowUpRight, Bug, Check, Copy, Heart, Server, Share2, ShieldCheck, Smartphone, Sparkles, TriangleAlert, Wallet, Wifi } from 'lucide-react'
 import { toast } from '../lib/toast'
 import { cn } from '../lib/utils'
-import { ShimmerButton } from '../components/ShimmerButton'
 import { DiscordIcon, TelegramIcon } from '../components/BrandIcons'
 import { DISCORD_URL, ISSUES_URL, TELEGRAM_URL } from '../lib/app'
 import { shareLink } from '../lib/share'
@@ -86,7 +84,7 @@ export default function SupportPage() {
   }
 
   return (
-    <main className="relative mx-auto w-full max-w-6xl px-4 pb-28 pt-10 sm:px-6 lg:px-8 lg:pt-14">
+    <main className="m3-page relative max-w-6xl">
       {/* Ambient decorative glow */}
 
       {/* Hero Header */}
@@ -267,21 +265,6 @@ export default function SupportPage() {
             <h2 className="font-display text-base font-extrabold tracking-tight sm:text-lg">
               No Funds? Support for $0
             </h2>
-            <p className="mt-1 text-xs text-muted">
-              Watching a short ad opens in a new tab and generates revenue that keeps Zenkai servers online.
-            </p>
-
-            <ShimmerButton
-              className="mt-4 w-full justify-center py-2.5 text-sm"
-              icon={<Play className="size-4 fill-current" />}
-              onClick={() => {
-                openAd()
-                toast('Thank you for supporting Zenkai', 'success')
-              }}
-            >
-              Watch a Short Ad
-            </ShimmerButton>
-
             <div className="mt-6 border-t border-border/60 pt-4">
               <span className="block text-xs font-bold uppercase tracking-wider text-muted">
                 Join our communities & share

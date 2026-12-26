@@ -833,7 +833,7 @@ export default function WatchPage() {
   return (
     <>
     <SiteHeader />
-    <main className="relative pb-10">
+    <main className="m3-watch relative pb-10">
       <div className={cn('mx-auto lg:pt-0', wide ? 'grid max-w-[1800px] grid-cols-[248px_minmax(0,1fr)_320px] items-start' : 'max-w-[1400px] lg:px-4')}>
         {wide && (
           <aside className="sticky top-0 max-h-svh self-start overflow-y-auto overscroll-contain border-r border-border/40 px-4 py-4 scrollbar-none">

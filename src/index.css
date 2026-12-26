@@ -1008,3 +1008,70 @@ html.is-scrolling *::after {
 @keyframes zk-route { from { opacity: 0; } to { opacity: 1; } }
 .zk-route { animation: zk-route 0.18s ease-out backwards; }
 @media (prefers-reduced-motion: reduce) { .zk-route { animation: none; } }
+
+/* ---------- Material 3 monochrome: OLED dark + light ---------- */
+:root, :root[data-section], :root[data-zk-mono] { --background: #fff; --card: #f6f6f6; --card-2: #ececec; --border: #0000001f; --accent: #111; --accent-fg: #fff; }
+.dark, .dark[data-section], .dark[data-zk-mono] { --background: #000; --card: #0c0c0c; --card-2: #181818; --border: #ffffff1f; --accent: #fff; --accent-fg: #000; }
+.m3-top { position: fixed; inset: 0 0 auto; z-index: 40; display: flex; align-items: center; justify-content: space-between; height: calc(3.5rem + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 1rem 0; background: var(--background); }
+.m3-side { position: fixed; inset: 0 auto 0 0; z-index: 40; display: none; width: 5rem; flex-direction: column; gap: .25rem; overflow-y: auto; padding: 1rem .5rem; border-right: 1px solid var(--border); background: var(--background); }
+.m3-bottom { position: fixed; inset: auto 0 0; z-index: 40; display: grid; grid-template-columns: repeat(5, 1fr); padding: .5rem .25rem calc(.5rem + env(safe-area-inset-bottom)); background: var(--card); }
+.m3-brand { display: none; font-size: 1.25rem; font-weight: 800; padding: 0 .75rem .5rem; }
+.m3-extra { display: none; border-top: 1px solid var(--border); padding-top: .5rem; }
+.m3-item { display: flex; flex-direction: column; align-items: center; gap: .25rem; min-height: 3rem; font-size: .7rem; font-weight: 500; color: var(--muted); flex-shrink: 0; width: 100%; }
+.m3-pill { display: grid; place-items: center; width: 3.5rem; height: 2rem; border-radius: 99px; }
+.m3-item.active { color: var(--foreground); }
+.m3-item.active .m3-pill { background: var(--accent); color: var(--accent-fg); }
+.m3-icon { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 99px; }
+.m3-icon:hover, .m3-item:hover .m3-pill { background-color: color-mix(in srgb, var(--foreground) 10%, transparent); }
+.m3-item.active:hover .m3-pill { background: var(--accent); }
+.m3-sheet { margin: auto auto 0; width: 100%; max-width: 32rem; border-radius: 1.75rem 1.75rem 0 0; background: var(--card); color: var(--foreground); }
+.m3-sheet::backdrop { background: #0009; }
+@media (min-width: 48rem) { .m3-side { display: flex; } }
+@media (min-width: 64rem) {
+  .m3-side { width: 14rem; }
+  .m3-brand { display: block; }
+  .m3-extra { display: block; }
+  .m3-side .m3-item { flex-direction: row; gap: .75rem; font-size: .875rem; min-height: 2.5rem; }
+}
+.zk-fx { background: linear-gradient(90deg, var(--c), var(--c)) 0 0 / 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; }
+:root[data-fx="high"] .zk-fx { animation: zk-fx var(--s) linear infinite; filter: drop-shadow(0 0 8px color-mix(in srgb, var(--g) 55%, transparent)); }
+:root[data-fx="high"] .m3-top, :root[data-fx="high"] .m3-bottom { background: color-mix(in srgb, var(--background) 72%, transparent); backdrop-filter: blur(20px); }
+@keyframes zk-fx { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { :root[data-fx="high"] .zk-fx { animation: none; } }
+
+/* M3 shapes and controls, applied on every page */
+@theme { --radius-lg: .75rem; --radius-xl: 1rem; --radius-2xl: 1.25rem; --radius-3xl: 1.75rem; }
+@layer base {
+  input:not([type="checkbox"], [type="radio"], [type="range"]), textarea, select { min-height: 2.75rem; border-radius: .75rem; }
+  button, a { -webkit-tap-highlight-color: transparent; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  img, video { max-width: 100%; }
+}
+
+/* Detail pages: calm labels, contained M3 header */
+.eyebrow { text-transform: none; letter-spacing: normal; font-size: .875rem; font-weight: 500; }
+.m3-head { margin-inline: auto; width: 100%; max-width: 80rem; border-radius: 0 0 1.75rem 1.75rem; }
+@media (min-width: 64rem) { .m3-head { margin-top: 1rem; width: calc(100% - 3rem); border-radius: 1.75rem; } }
+
+/* Watch and readers: M3 surfaces only, no behaviour changes */
+.m3-panel { border-radius: 1.75rem 0 0 1.75rem; }
+.m3-dockbar { border-radius: 1.75rem 1.75rem 0 0; }
+.m3-watch > div > aside, .m3-watch aside.xl\:sticky { border-radius: 1.5rem; }
+.m3-watch aside.xl\:sticky { background: var(--card); padding: .75rem; }
+
+/* Shared pages, footer and dialogs */
+.m3-page { width: 100%; min-width: 0; margin-inline: auto; padding: 1rem 1rem 6rem; overflow-wrap: anywhere; }
+.m3-page h1 { font-size: clamp(1.75rem, 5vw, 2.5rem); font-weight: 800; line-height: 1.15; }
+@media (min-width: 48rem) { .m3-page { padding: 2rem 1.5rem 4rem; } }
+footer:has(nav[aria-label="Footer"]) { margin: 2rem .75rem .75rem; border: 0; border-radius: 1.75rem; background: var(--card); padding-block: 2rem; }
+footer nav[aria-label="Footer"] { flex-wrap: wrap; gap: 2rem; }
+@media (max-width: 39.99rem) { .m3-dialog { top: auto !important; bottom: 0 !important; left: 0 !important; translate: 0 0 !important; transform: none !important; width: 100% !important; max-width: 100% !important; max-height: 90dvh; overflow-y: auto; border-radius: 1.75rem 1.75rem 0 0 !important; padding-bottom: env(safe-area-inset-bottom); } }
+
+/* Startup intro + one-time popup */
+.zk-intro { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; background: #000; }
+.zk-intro svg path { stroke: #fff; stroke-width: 4; animation: zk-draw 1.9s ease-out both; }
+@keyframes zk-draw { 0% { stroke-dasharray: 1; stroke-dashoffset: 1; fill-opacity: 0; } 55% { stroke-dashoffset: 0; fill-opacity: 0; } 100% { stroke-dasharray: 1; stroke-dashoffset: 0; fill-opacity: 1; } }
+.zk-pop { margin: auto; width: min(22rem, calc(100% - 2rem)); padding: 1.5rem; text-align: center; border-radius: 1.75rem; border: 1px solid var(--border); background: var(--card); color: var(--foreground); }
+.zk-pop::backdrop { background: #000c; }
+
+:root[data-fx] .m3-top.m3-clear, .m3-top.m3-clear { background: linear-gradient(#000b, transparent); color: #fff; backdrop-filter: none; }

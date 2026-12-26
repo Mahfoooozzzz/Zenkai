@@ -291,7 +291,7 @@ export default function MessagesPage() {
   // Not logged in view
   if (!user) {
     return (
-      <main className="fixed inset-0 z-20 flex flex-col overflow-hidden bg-background h-[100dvh] w-full">
+      <main className="fixed inset-0 z-20 flex flex-col overflow-hidden bg-background h-[100dvh] md:left-20 lg:left-56">
         <header className="flex h-14 items-center justify-between border-b border-border bg-card/60 px-4 sm:px-6 shrink-0">
           <Link
             to="/home"
@@ -338,8 +338,8 @@ export default function MessagesPage() {
   })
 
   return (
-    <main className="fixed inset-0 z-20 flex flex-col overflow-hidden bg-background h-[100dvh] w-full">
-      <div className="relative flex-1 min-h-0 w-full overflow-hidden border-border bg-card/90 flex md:grid md:grid-cols-[22rem_minmax(0,1fr)]">
+    <main className="fixed inset-0 z-20 flex flex-col overflow-hidden bg-background h-[100dvh] md:left-20 lg:left-56">
+      <div className="relative flex-1 min-h-0 w-full overflow-hidden bg-background flex md:gap-3 md:p-3 md:grid md:grid-cols-[20rem_minmax(0,1fr)] [&>*]:md:rounded-3xl [&>*]:md:overflow-hidden [&>aside]:md:bg-card">
         {/* ================= LEFT PANE: Inbox & Conversations List ================= */}
         <aside
           className={cn(

@@ -9,7 +9,6 @@ import { Skeleton } from './Skeleton'
 /** Titled, horizontally scrollable shelf of anime cards with snap + arrow controls. */
 export function AnimeRow({
   id,
-  eyebrow,
   title,
   items,
   loading = false,
@@ -42,12 +41,11 @@ export function AnimeRow({
     <section id={id} className="cv-auto mx-auto w-full max-w-7xl">
       <div className="mb-3 flex items-end justify-between gap-4 px-4 sm:px-6">
         <div>
-          {eyebrow && <p className="mb-1 eyebrow text-accent">{eyebrow}</p>}
-          <h2 className="font-display text-2xl font-extrabold tracking-tight">{title}</h2>
+          <h2 className="text-xl font-bold sm:text-2xl">{title}</h2>
         </div>
         <div className="flex items-center gap-2">
         {viewAll && (
-          <Link to={viewAll} className="rounded-full border border-border  px-3.5 py-1.5 text-sm font-semibold transition hover:bg-foreground hover:text-background active:scale-95">
+          <Link to={viewAll} className="rounded-full bg-card-2 px-4 py-2 text-sm font-semibold hover:bg-foreground hover:text-background">
             View all
           </Link>
         )}

@@ -300,15 +300,15 @@ export default function DetailsPage() {
 
         {/* ---------- Identity: poster + title + actions ---------- */}
         <div className="relative z-10 mx-auto -mt-24 max-w-6xl px-4 sm:-mt-40 sm:px-6 lg:-mt-48">
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-end">
+          <div className="flex flex-col items-center gap-5 text-center sm:flex-row sm:items-end sm:text-left">
             <div
-              className="relative aspect-[2/3] w-32 shrink-0 overflow-hidden rounded-xl border border-border bg-card-2 shadow-2xl shadow-black/40 sm:w-44 lg:w-52"
+              className="relative aspect-[2/3] w-44 shrink-0 overflow-hidden rounded-3xl lg:w-60 border border-border bg-card-2 shadow-2xl shadow-black/40 sm:w-48"
               style={{ backgroundColor: a.coverImage.color ?? undefined }}
             >
               {tb ? <Img src={tmdbImg(tmdb?.poster, 'w500') ?? a.coverImage.extraLarge ?? a.coverImage.large ?? ''} alt={title} className="h-full w-full object-cover" /> : <span aria-hidden className="skeleton absolute inset-0" />}
             </div>
 
-            <div className="min-w-0 flex-1 sm:pb-1">
+            <div className="w-full min-w-0 flex-1 sm:pb-1">
               <p className="mb-1.5 text-xs font-extrabold uppercase tracking-[0.16em] text-accent">
                 {formatLabel(a.format)}
                 {a.seasonYear ? ` · ${a.seasonYear}` : ''} · {formatStatus(a.status)}
@@ -320,7 +320,7 @@ export default function DetailsPage() {
               {subtitle && <p className="mt-1 text-sm font-semibold text-muted">{subtitle}</p>}
 
               {/* scores + quick facts, one line */}
-              <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-bold">
+              <p className="mt-3 flex flex-wrap items-center justify-center gap-2 text-sm font-bold sm:justify-start [&>span]:rounded-full [&>span]:bg-card-2 [&>span]:px-3 [&>span]:py-1">
                 {a.averageScore != null && <span className="inline-flex items-center gap-1"><Star className="size-4 fill-current text-amber-400" />{a.averageScore}% <span className="font-semibold text-muted">AniList</span></span>}
                 {tmdb?.rating ? <span className="inline-flex items-center gap-1"><Star className="size-4 fill-current text-accent" />{tmdb.rating.toFixed(1)} <span className="font-semibold text-muted">TMDB</span></span> : null}
                 {a.episodes ? <span className="text-muted">{a.episodes} eps</span> : counts.available ? <span className="text-muted">{counts.available} eps aired</span> : null}
@@ -331,16 +331,16 @@ export default function DetailsPage() {
           </div>
 
           {/* actions */}
-          <div className="mt-5 flex flex-wrap items-center gap-2">
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-2 sm:justify-start [&>a]:h-12 [&>button]:h-12 [&>a]:rounded-full [&>button]:rounded-full">
             {watchable && (
               <Link
                 to={watchHref}
-                className="inline-flex h-10 items-center gap-2 rounded-lg bg-accent px-5 text-sm font-extrabold text-accent-fg transition-opacity hover:opacity-90"
+                className="inline-flex w-full items-center justify-center gap-2 bg-accent px-8 sm:w-auto text-sm font-extrabold text-accent-fg transition-opacity hover:opacity-90"
               >
                 <Play className="size-4 fill-current" /> {resume > 0 ? `Continue · Ep ${Math.min(resume, counts.available)}` : 'Watch now'}
               </Link>
             )}
-            <ListButton item={mediaToCard(a)} className="h-10 justify-center rounded-lg px-4 text-sm font-bold" />
+            <ListButton item={mediaToCard(a)} className="h-12 justify-center rounded-full px-5 text-sm font-bold" />
             {a.trailer?.id && (
               <button type="button" onClick={() => setTrailerOpen(true)} className={ext}>
                 <Play className="size-4 fill-current" /> Trailer
@@ -694,7 +694,7 @@ function DetailsSkeleton() {
         <Skeleton className="h-[260px] w-full rounded-none sm:h-[380px] lg:h-[460px]" />
         <div className="relative z-10 mx-auto -mt-24 max-w-6xl px-4 sm:-mt-40 sm:px-6 lg:-mt-48">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-end">
-            <Skeleton className="aspect-[2/3] w-32 rounded-xl sm:w-44 lg:w-52" />
+            <Skeleton className="aspect-[2/3] w-32 rounded-xl sm:w-48" />
             <div className="flex-1 space-y-3">
               <Skeleton className="h-4 w-40" />
               <Skeleton className="h-10 w-3/4" />

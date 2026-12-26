@@ -1,7 +1,5 @@
 import { supabase } from './supabase'
-import { AD_URL } from './ads'
 
-export const MONETAG_DIRECT_URL = AD_URL
 
 export interface EconomyConfig {
   rewarded_ad_amount: number
@@ -70,25 +68,6 @@ export async function fetchWalletSummary(limit = 25, offset = 0): Promise<Wallet
   }
 }
 
-export async function claimMonetagAdReward(rewardId: string): Promise<{
-  credited: boolean
-  duplicate: boolean
-  balance: number
-  reward_amount: number
-}> {
-  const { data, error } = await supabase.rpc('claim_rewarded_ad', {
-    p_provider: 'monetag',
-    p_provider_reward_id: rewardId,
-  })
-  if (error) throw new Error(error.message || 'Failed to claim ad reward')
-  const root = (data ?? {}) as any
-  return {
-    credited: Boolean(root.credited),
-    duplicate: Boolean(root.duplicate),
-    balance: Number(root.balance ?? 0),
-    reward_amount: Number(root.reward_amount ?? 20),
-  }
-}
 
 export async function redeemPromoCode(code: string): Promise<{
   redeemed: boolean

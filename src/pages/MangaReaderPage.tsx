@@ -544,7 +544,7 @@ function Reader({ id, chapterId }: { id: string; chapterId: string }) {
 
       {/* bottom bar: chapter prev/next + page scrubber (both modes) */}
       {pages.length > 0 && (
-        <div className={cn('fixed inset-x-0 bottom-0 z-40 border-t px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 backdrop-blur-xl transition-transform duration-300', barShown ? 'translate-y-0' : 'translate-y-full')} style={{ background: theme.bar, borderColor: 'color-mix(in srgb, currentColor 14%, transparent)' }}>
+        <div className={cn('m3-dockbar fixed inset-x-0 bottom-0 z-40 border-t px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 backdrop-blur-xl transition-transform duration-300', barShown ? 'translate-y-0' : 'translate-y-full')} style={{ background: theme.bar, borderColor: 'color-mix(in srgb, currentColor 14%, transparent)' }}>
           <div className="mx-auto flex max-w-xl items-center gap-2 text-xs tabular-nums">
             <button type="button" aria-label="Previous chapter" title="Previous chapter" disabled={!older} onClick={() => toChapter(older)} className="grid size-9 shrink-0 place-items-center rounded-full transition enabled:hover:bg-black/10 enabled:active:scale-90 disabled:opacity-30">
               <ChevronLeft className="size-5" />
@@ -579,7 +579,7 @@ function Reader({ id, chapterId }: { id: string; chapterId: string }) {
       <aside
         data-nav-scope
         aria-hidden={panel === 'none'}
-        className={cn('fixed inset-y-0 right-0 z-[56] flex w-full max-w-sm flex-col border-l shadow-2xl transition-[transform,visibility] duration-300 ease-out', panel === 'none' ? 'pointer-events-none invisible translate-x-full' : 'visible translate-x-0')}
+        className={cn('m3-panel fixed inset-y-0 right-0 z-[56] flex w-full max-w-sm flex-col border-l shadow-2xl transition-[transform,visibility] duration-300 ease-out', panel === 'none' ? 'pointer-events-none invisible translate-x-full' : 'visible translate-x-0')}
         style={{ background: theme.bg, color: theme.fg, borderColor: 'color-mix(in srgb, currentColor 14%, transparent)' }}
       >
         <div className="flex h-14 shrink-0 items-center justify-between px-5">
