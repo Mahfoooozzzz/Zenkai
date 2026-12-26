@@ -651,12 +651,12 @@ export async function handle(request, env) {
         headers: { ...CORS, "Content-Type": "application/json" },
       });
     } catch {
-      // Fallback via Cloudflare DoH + node:https SNI when local ISP DNS fails on graphql.anilist.co
+      // Fallback via node:https SNI (cached DoH or known Cloudflare edge IPs) when local ISP DNS fails on graphql.anilist.co
       try {
-        const doh = await fetch("https://1.1.1.1/dns-query?name=graphql.anilist.co&type=A", {
+        const doh = await fetch("https://dns.google/resolve?name=graphql.anilist.co&type=A", {
           headers: { Accept: "application/dns-json" },
-          signal: AbortSignal.timeout(5000),
-        }).then((r) => r.json());
+          signal: AbortSignal.timeout(1500),
+        }).then((r) => r.json()).catch(() => null);
         const ip = doh?.Answer?.find((a) => a.type === 1)?.data || "172.67.71.232";
         const { default: https } = await import("node:https");
         const result = await new Promise((resolve, reject) => {
