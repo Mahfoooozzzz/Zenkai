@@ -629,6 +629,64 @@ export async function handle(request, env) {
     });
   }
 
+  if (path === "/api/img") {
+    const target = q("url");
+    if (!target || !/^https?:\/\//i.test(target)) return json({ error: "missing url" }, 400);
+    try {
+      const res = await fetch(target, {
+        headers: { "User-Agent": UA, Accept: "image/*,*/*;q=0.8" },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (res.ok) {
+        const buf = await res.arrayBuffer();
+        return new Response(buf, {
+          status: 200,
+          headers: {
+            ...CORS,
+            "Content-Type": res.headers.get("Content-Type") || "image/jpeg",
+            "Cache-Control": "public, max-age=86400",
+          },
+        });
+      }
+    } catch {}
+    try {
+      const u = new URL(target);
+      const doh = await fetch(`https://dns.google/resolve?name=${encodeURIComponent(u.hostname)}&type=A`, {
+        headers: { Accept: "application/dns-json" },
+        signal: AbortSignal.timeout(1500),
+      }).then((r) => r.json()).catch(() => null);
+      const ip = doh?.Answer?.find((a) => a.type === 1)?.data || (u.hostname.includes("anilist.co") ? "104.26.15.71" : null);
+      if (!ip) return json({ error: "DNS failed" }, 502);
+      const { default: https } = await import("node:https");
+      const result = await new Promise((resolve, reject) => {
+        const req = https.request(
+          {
+            host: ip,
+            servername: u.hostname,
+            port: 443,
+            path: u.pathname + u.search,
+            method: "GET",
+            headers: { Host: u.hostname, "User-Agent": UA, Accept: "image/*,*/*;q=0.8" },
+          },
+          (res) => {
+            const chunks = [];
+            res.on("data", (c) => chunks.push(c));
+            res.on("end", () => resolve({ status: res.statusCode || 502, ct: res.headers["content-type"] || "image/jpeg", buf: Buffer.concat(chunks) }));
+          }
+        );
+        req.on("error", reject);
+        req.setTimeout(10000, () => req.destroy(new Error("timeout")));
+        req.end();
+      });
+      return new Response(result.buf, {
+        status: result.status,
+        headers: { ...CORS, "Content-Type": result.ct, "Cache-Control": "public, max-age=86400" },
+      });
+    } catch (e) {
+      return json({ error: `Image fetch failed: ${e.message}` }, 502);
+    }
+  }
+
   if (path === "/api/anilist") {
     const body = await request.text();
     const hdrs = {
