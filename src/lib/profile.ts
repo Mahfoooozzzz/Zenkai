@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { cell } from './library'
 import { supabase } from './supabase'
+import { calculateLevelFromXp } from './ascension/types'
 
 /** Local and cloud profile interface */
 export interface Profile {
@@ -173,7 +174,7 @@ export async function fetchPublicProfile(username: string): Promise<PublicUserDa
     let createdAt = profileRow?.created_at
     let updatedAt = profileRow?.updated_at
     let totalXp = Number(profileRow?.total_xp) || 0
-    let level = Number(profileRow?.level) || 1
+    let level = totalXp > 0 ? calculateLevelFromXp(totalXp) : (Number(profileRow?.level) || 1)
     let streak = Number(profileRow?.login_streak) || 0
     let equippedTitle =
       profileRow?.equipped_title && profileRow.equipped_title !== 'Novice Hunter'

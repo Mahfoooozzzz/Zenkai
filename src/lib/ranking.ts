@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
+import { calculateLevelFromXp } from './ascension/types'
 
 export interface RankedUser {
   id: string
@@ -29,15 +30,18 @@ export function fetchLeaderboard(): Promise<RankedUser[]> {
   )
     .then(({ data, error }) => {
       if (error) throw error
-      const rows = (data || []).map((r: any) => ({
-        id: r.id,
-        username: r.username,
-        name: r.display_name || r.username,
-        avatar: r.avatar_url || null,
-        frame: r.frame || null,
-        level: Number(r.level) || 1,
-        totalXp: Number(r.total_xp) || 0,
-      }))
+      const rows = (data || []).map((r: any) => {
+        const totalXp = Number(r.total_xp) || 0
+        return {
+          id: r.id,
+          username: r.username,
+          name: r.display_name || r.username,
+          avatar: r.avatar_url || null,
+          frame: r.frame || null,
+          level: totalXp > 0 ? calculateLevelFromXp(totalXp) : (Number(r.level) || 1),
+          totalXp,
+        }
+      })
       cache = { at: Date.now(), rows }
       return rows
     })
