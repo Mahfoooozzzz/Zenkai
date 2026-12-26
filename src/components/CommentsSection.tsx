@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext'
 import { awardCommentXp } from '../lib/ascension/ascensionStore'
 import { loadMemes, searchMemes, type MemeEmote } from '../lib/emojis'
 import { Avatar } from './Avatar'
+import { UserName } from './UserName'
 import { MediaBlock, parseContent } from './ChatMedia'
 import { EmojiImg } from './EmojiImg'
 import { EmojiPicker } from './EmojiPicker'
@@ -328,8 +329,8 @@ export function CommentsSection({ targetId, targetType = 'anime', targetTitle, t
           </Link>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 text-xs">
-              <Link to={`/u/${encodeURIComponent(profileHandle)}`} onClick={() => setOpen(false)} className="truncate font-bold text-foreground hover:underline">
-                {author}
+              <Link to={`/u/${encodeURIComponent(profileHandle)}`} onClick={() => setOpen(false)} className="font-bold text-foreground hover:underline">
+                <UserName id={c.uid} name={author} />
               </Link>
               {Boolean(c.verified) && <BadgeCheck className="size-3.5 shrink-0 text-sky-400" />}
               <span className="text-[11px] font-medium text-muted">Lv {c.lvl || 1}</span>
