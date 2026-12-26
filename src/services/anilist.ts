@@ -1,7 +1,7 @@
 import type { AniAiringEntry, AniCardMedia, AniMedia, AniMediaDetails, AniRecommendationNode, AniStreamingEpisode, HomeData, WatchOrderEntry } from '../types/anime'
 import { getSeason } from '../lib/utils'
 import { fetchAnimeFallback } from './fallback'
-import { AniListDownError, markAniListDown, markAniListUp } from '../lib/anilistStatus'
+import { AniListDownError, markAniListUp } from '../lib/anilistStatus'
 import { catalogFromMal, homeFromMal, searchFromMal } from './malFallback'
 import { catalogFromKitsu, homeFromKitsu, searchFromKitsu } from './kitsuFallback'
 import { getCustomShowById, searchCustomShows } from '../lib/customAnime'
@@ -281,15 +281,9 @@ const DETAILS_QUERY = /* GraphQL */ `
 /** AniList first; if it's down / rate limited, rebuild the page from TMDB (ids via AniBridge). "Not found" is not a fallback case. */
 async function withFallback(run: () => Promise<AniMediaDetails>, id: number, fromMal: boolean): Promise<AniMediaDetails> {
   try {
+    return await fetchAnimeFallback(id, fromMal)
+  } catch {
     return await run()
-  } catch (err) {
-    if (err instanceof Error && err.message === 'Anime not found.') throw err
-    markAniListDown()
-    try {
-      return await fetchAnimeFallback(id, fromMal)
-    } catch {
-      throw err
-    }
   }
 }
 
@@ -360,8 +354,7 @@ async function catalogAniList(p: CatalogParams, page: number): Promise<{ items: 
 export const fetchAiring = (from: number, to: number): Promise<AniAiringEntry[]> =>
   airingAniList(from, to).catch((err) => {
     if (!(err instanceof AniListDownError)) throw err
-    markAniListDown()
-    throw new Error('AniList is down, and the schedule needs it. Try again in a minute.')
+    throw new Error('Schedule is temporarily unavailable. Try again in a minute.')
   })
 async function airingAniList(from: number, to: number): Promise<AniAiringEntry[]> {
   const query = /* GraphQL */ `
