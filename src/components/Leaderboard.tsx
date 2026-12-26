@@ -44,19 +44,30 @@ function Row({ u, i, st, me, big }: { u: RankedUser; i: number; st?: NameStyle; 
 
 /** Top hunters by total XP (level). `limit` trims it for sidebars; `podium` puts the list in a card with the top 3 slightly larger. */
 export function Leaderboard({ limit, className, podium }: { limit?: number; className?: string; podium?: boolean }) {
-  const { rows, loading, failed } = useLeaderboard()
   const { user } = useAuth()
-  const styles = useNameStyles(rows?.slice(0, limit).map((r) => r.id) ?? [])
+  const { rows, loading, failed, myRank } = useLeaderboard(user?.id)
+  const visible = rows?.slice(0, limit) ?? []
+  const styles = useNameStyles(visible.map((r) => r.id))
 
   if (loading) return <p className="py-6 text-center text-sm text-muted">Loading ranking…</p>
   if (failed || !rows) return <p className="py-6 text-center text-sm text-muted">Couldn't load the ranking right now.</p>
-  if (!rows.length) return <p className="py-6 text-center text-sm text-muted">No ranked hunters yet. Watch something to earn XP!</p>
+  if (!rows.length && !myRank) return <p className="py-6 text-center text-sm text-muted">No ranked hunters yet. Watch something to earn XP!</p>
 
   return (
-    <ol className={cn('overflow-hidden rounded-2xl', podium && 'divide-y divide-border border border-border bg-card', className)}>
-      {rows.slice(0, limit).map((u, i) => (
-        <li key={u.id}><Row u={u} i={i} st={styles[u.id]} me={user?.id === u.id} big={!!podium && i < 3} /></li>
-      ))}
-    </ol>
+    <div className={cn('space-y-2', className)}>
+      <ol className={cn('overflow-hidden rounded-2xl', podium && 'divide-y divide-border border border-border bg-card')}>
+        {visible.map((u, i) => (
+          <li key={u.id}><Row u={u} i={i} st={styles[u.id]} me={user?.id === u.id} big={!!podium && i < 3} /></li>
+        ))}
+      </ol>
+      {myRank && (
+        <div className="overflow-hidden rounded-2xl border border-border bg-card">
+          <div className="border-b border-border/60 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-muted">
+            Your Rank
+          </div>
+          <Row u={myRank.user} i={myRank.rank - 1} me big={false} />
+        </div>
+      )}
+    </div>
   )
 }
