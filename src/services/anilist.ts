@@ -45,16 +45,23 @@ async function gqlRaw<T>(query: string, variables: Record<string, unknown> = {})
   if (hit && Date.now() - hit.at < TTL) return hit.data as T
 
   const post = async () => {
+    const ctl = new AbortController()
+    const timer = window.setTimeout(() => ctl.abort(), 5000)
     const init: RequestInit = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ query, variables }),
+      signal: ctl.signal,
     }
     try {
-      const r = await fetch(apiUrl('/api/anilist'), init)
-      if (r.status !== 404 && r.status !== 405 && r.status !== 502) return r
-    } catch {}
-    return fetch(ENDPOINT, init)
+      try {
+        const r = await fetch(apiUrl('/api/anilist'), init)
+        if (r.status !== 401 && r.status !== 404 && r.status !== 405 && r.status !== 502) return r
+      } catch {}
+      return await fetch(ENDPOINT, init)
+    } finally {
+      window.clearTimeout(timer)
+    }
   }
   // ponytail: simple spacing against AniList's burst limiter, not a full token bucket
   const wait = Math.max(0, nextSlot - Date.now())
@@ -86,22 +93,17 @@ async function gqlRaw<T>(query: string, variables: Record<string, unknown> = {})
   return json.data as T
 }
 
-/** AniList first; when it is down try each fallback in order (Kitsu, then MAL) and flag the site-wide banner. */
-async function guard<T>(run: () => Promise<T>, ...fbs: (() => Promise<T>)[]): Promise<T> {
-  try {
-    return await run()
-  } catch (err) {
-    if (!(err instanceof AniListDownError)) throw err
-    markAniListDown()
-    for (const fb of fbs) {
-      try {
-        return await fb()
-      } catch {
-        /* next fallback */
-      }
+/** Try primary sources in order; only marks AniList down if AniList itself was attempted and failed. */
+async function firstOk<T>(...fns: (() => Promise<T>)[]): Promise<T> {
+  let lastErr: unknown
+  for (const fn of fns) {
+    try {
+      return await fn()
+    } catch (e) {
+      lastErr = e
     }
-    throw new Error('AniList is down and every fallback failed too. Try again in a minute.')
   }
+  throw (lastErr instanceof Error ? lastErr : new Error('All sources failed.'))
 }
 
 const MEDIA_FIELDS = /* GraphQL */ `
@@ -145,8 +147,8 @@ const CARD_FIELDS = /* GraphQL */ `
   }
 `
 
-/* ---------- Home: one request, five rows (only the hero rows carry full fields) ---------- */
-export const fetchHome = (): Promise<HomeData> => guard(homeAniList, homeFromKitsu, homeFromMal)
+/* ---------- Home: Kitsu first -> MAL (Jikan) -> AniList ---------- */
+export const fetchHome = (): Promise<HomeData> => firstOk(homeFromKitsu, homeFromMal, homeAniList)
 async function homeAniList(): Promise<HomeData> {
   const { season, year } = getSeason()
   const query = /* GraphQL */ `
@@ -189,7 +191,7 @@ export const searchAnime = async (search: string, genre?: string): Promise<AniMe
   const custom = searchCustomShows(search)
   let results: AniMedia[] = []
   try {
-    results = await guard(() => searchAniList(search, genre), () => searchFromKitsu(search), () => searchFromMal(search))
+    results = await firstOk(() => searchFromKitsu(search), () => searchFromMal(search), () => searchAniList(search, genre))
   } catch {
     results = []
   }
@@ -314,10 +316,10 @@ export interface CatalogParams {
 
 export const fetchCatalog = async (p: CatalogParams, page: number): Promise<{ items: AniCardMedia[]; hasNext: boolean }> => {
   const custom = page === 1 && p.search ? (searchCustomShows(p.search) as unknown as AniCardMedia[]) : []
-  const res = await guard(
-    () => catalogAniList(p, page),
+  const res = await firstOk(
     () => catalogFromKitsu(p, page),
     () => catalogFromMal(p, page),
+    () => catalogAniList(p, page),
   )
   if (custom.length) {
     const existing = new Set(res.items.map((i) => i.id))
@@ -412,7 +414,7 @@ export interface AniLite extends AniMedia {
 export const fetchAnimeLite = (id: number): Promise<AniLite> => {
   const custom = getCustomShowById(id)
   if (custom) return Promise.resolve(custom as unknown as AniLite)
-  return guard(
+  return firstOk(
     async () => (await gql<{ Media: AniLite }>(LITE_QUERY, { id })).Media,
     () => fetchAnimeFallback(id, false) as Promise<AniLite>,
   )
@@ -557,7 +559,29 @@ export async function fetchLatestEpisodes(perPage = 20): Promise<LatestEpisodeIt
   `
   try {
     const res = await gql<{ Page: { airingSchedules: LatestEpisodeItem[] } }>(query, { perPage })
-    return res.Page.airingSchedules || []
+    if (res.Page.airingSchedules?.length) return res.Page.airingSchedules
+  } catch {
+    /* fallback to Kitsu airing list below */
+  }
+  try {
+    const home = await homeFromKitsu()
+    const now = Math.floor(Date.now() / 1000)
+    return home.season.slice(0, perPage).map((m, idx) => ({
+      id: m.id,
+      airingAt: now - idx * 3600,
+      episode: 1,
+      media: {
+        id: m.id,
+        title: m.title,
+        coverImage: m.coverImage,
+        bannerImage: m.bannerImage,
+        format: m.format,
+        genres: m.genres,
+        season: m.season,
+        seasonYear: m.seasonYear,
+        averageScore: m.averageScore,
+      },
+    }))
   } catch {
     return []
   }

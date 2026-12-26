@@ -23,21 +23,23 @@ const viaBridge = (mal: number) =>
 
 export async function resolveAniList(mal: number[]): Promise<void> {
   const need = [...new Set(mal)].filter((m) => m && !aniIdCache.has(m))
-  for (let i = 0; i < need.length; i += 8) {
-    const chunk = need.slice(i, i + 8)
-    const ids = await Promise.all(chunk.map(viaBridge))
-    chunk.forEach((m, j) => ids[j] && aniIdCache.set(m, ids[j]))
-  }
-  const left = need.filter((m) => !aniIdCache.get(m))
-  if (!left.length) return
+  if (!need.length) return
   try {
     const out = (await timed(ARM, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(left.map((m) => ({ myanimelist: m }))),
+      body: JSON.stringify(need.map((m) => ({ myanimelist: m }))),
     })) as ({ anilist?: number | null } | null)[]
-    left.forEach((m, i) => aniIdCache.set(m, out[i]?.anilist ?? null))
+    need.forEach((m, i) => {
+      if (out[i]?.anilist) aniIdCache.set(m, out[i]!.anilist!)
+    })
   } catch {
-    /* unmapped ids are dropped by callers */
+    /* AniBridge fallback below */
+  }
+  const left = need.filter((m) => !aniIdCache.get(m))
+  for (let i = 0; i < left.length; i += 8) {
+    const chunk = left.slice(i, i + 8)
+    const ids = await Promise.all(chunk.map(viaBridge))
+    chunk.forEach((m, j) => aniIdCache.set(m, ids[j] ?? null))
   }
 }
