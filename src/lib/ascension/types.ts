@@ -130,12 +130,17 @@ export const HUNTER_RANKS: Record<HunterRankTier, RankInfo> = {
 
 // ----------------------------------------------------------------------------
 // Leveling Mathematics
-// Formula: XP_next = 100 + 50 * (Level - 1)
+// Base: 100 + 50 * (Level - 1) for levels 1-10, with progressive quadratic
+// scaling past levels 10, 30, and 60 so high-rank ascension takes real effort.
 // ----------------------------------------------------------------------------
 
 export function xpNeededForNextLevel(level: number): number {
   if (level <= 0) return 100
-  return 100 + 50 * (level - 1)
+  const base = 100 + 50 * (level - 1)
+  const mid = level > 10 ? 15 * (level - 10) ** 2 : 0
+  const high = level > 30 ? 35 * (level - 30) ** 2 : 0
+  const end = level > 60 ? 80 * (level - 60) ** 2 : 0
+  return base + mid + high + end
 }
 
 /** Total XP required to reach a specific level starting from Level 1 (0 XP) */
