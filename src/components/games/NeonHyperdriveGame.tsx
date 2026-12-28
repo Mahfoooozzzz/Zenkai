@@ -223,7 +223,7 @@ function makeCarFactory(envMap: THREE.Texture | null) {
   const tail = std({ color: '#f43f5e', emissive: '#f43f5e', emissiveIntensity: 0.8 })
   const paints = new Map<string, THREE.Material>()
 
-  return (color: string) => {
+  const buildVehicle = (kind: 'sport' | 'sedan' | 'truck' | 'bike', color: string) => {
     let paint = paints.get(color)
     if (!paint) paints.set(color, (paint = std({ color, map: flake, roughness: 0.42, metalness: 0.25, envMap, envMapIntensity: 0.35 })))
     const car = new THREE.Group()
@@ -236,29 +236,75 @@ function makeCarFactory(envMap: THREE.Texture | null) {
       car.add(mesh)
       return mesh
     }
-    add(body, paint, 0, 0.58, 0)
-    add(cabin, glass, 0, 0.9, 0.15)
-    add(box, paint, 0, 1.24, 0.25, 0.95, 0.07, 0.9) // roof
-    add(box, trim, 0, 0.27, -2.02, 1.94, 0.1, 0.5) // splitter
-    add(box, trim, 0, 1.12, 1.95, 1.98, 0.06, 0.38) // wing
-    for (const x of [-0.55, 0.55]) add(box, trim, x, 0.97, 1.92, 0.07, 0.3, 0.2)
-    for (const x of [-1.02, 1.02]) add(box, paint, x, 0.95, -0.55, 0.22, 0.13, 0.2) // mirrors
-    for (const x of [-0.6, 0.6]) {
-      add(box, head, x, 0.55, -2.2, 0.42, 0.11, 0.05)
-      add(box, tail, x, 0.66, 2.19, 0.48, 0.1, 0.05)
-    }
-    const wheels = [[-0.96, -1.32], [0.96, -1.32], [-0.96, 1.34], [0.96, 1.34]].map(([x, z]) => {
+    const makeWheel = (x: number, y: number, z: number, rScale = 1, wScale = 1) => {
       const w = new THREE.Group()
-      w.position.set(x, 0.39, z)
+      w.position.set(x, y, z)
+      w.scale.set(wScale, rScale, rScale)
       w.add(new THREE.Mesh(tire, rubber), new THREE.Mesh(rim, alloy))
       const spoke = new THREE.Mesh(box, trim)
       spoke.scale.set(0.36, 0.06, 0.4)
       w.add(spoke)
       car.add(w)
       return w
-    })
-    return { car, wheels }
+    }
+
+    if (kind === 'truck') {
+      // Heavy 6-wheel cargo truck
+      add(box, paint, 0, 1.35, -1.75, 2.15, 1.65, 1.75) // cab
+      add(box, glass, 0, 1.62, -2.6, 1.85, 0.65, 0.08) // windshield
+      add(box, alloy, 0, 0.85, -2.65, 1.5, 0.55, 0.08) // chrome grille
+      add(box, std({ color: '#e2e8f0', roughness: 0.55 }), 0, 1.85, 0.85, 2.28, 2.35, 3.4) // cargo trailer
+      add(box, paint, 0, 1.85, 0.85, 2.31, 0.35, 3.42) // side stripe
+      for (const x of [-0.95, 0.95]) {
+        add(box, alloy, x, 2.35, -0.95, 0.1, 1.3, 0.1) // exhaust stacks
+        add(box, head, x * 0.85, 0.72, -2.66, 0.32, 0.16, 0.05)
+        add(box, tail, x * 0.95, 0.85, 2.58, 0.38, 0.16, 0.05)
+      }
+      const wheels = [
+        [-1.08, 0.44, -1.8], [1.08, 0.44, -1.8],
+        [-1.08, 0.44, 0.35], [1.08, 0.44, 0.35],
+        [-1.08, 0.44, 1.75], [1.08, 0.44, 1.75],
+      ].map(([x, y, z]) => makeWheel(x, y, z, 1.12, 1.1))
+      return { car, wheels, halfW: 1.25, halfL: 2.7 }
+    }
+
+    if (kind === 'bike') {
+      // Sculpted bicycle / street cycle with rider
+      const frame = add(box, paint, 0, 0.65, 0, 0.14, 0.35, 1.45)
+      frame.rotation.x = 0.08
+      const fork = add(box, alloy, 0, 0.72, -0.62, 0.18, 0.78, 0.09)
+      fork.rotation.x = -0.32
+      add(box, trim, 0, 1.08, -0.5, 0.72, 0.06, 0.08) // handlebars
+      add(box, trim, 0, 0.88, 0.2, 0.22, 0.09, 0.38) // saddle
+      add(box, head, 0, 0.88, -0.7, 0.16, 0.14, 0.08)
+      add(box, tail, 0, 0.82, 0.75, 0.14, 0.1, 0.06)
+      // Rider torso & helmet
+      const torso = add(box, std({ color: '#1e293b', roughness: 0.7 }), 0, 1.24, 0.05, 0.38, 0.52, 0.28)
+      torso.rotation.x = 0.35
+      add(new THREE.SphereGeometry(0.18, 12, 10), paint, 0, 1.6, -0.08)
+      const wheels = [makeWheel(0, 0.36, -0.78, 0.9, 0.32), makeWheel(0, 0.36, 0.76, 0.9, 0.32)]
+      return { car, wheels, halfW: 0.65, halfL: 1.15 }
+    }
+
+    // Sport or Sedan car
+    const isSport = kind === 'sport'
+    add(body, paint, 0, 0.58, 0, isSport ? 1 : 0.98, isSport ? 1 : 1.12, 1)
+    add(cabin, glass, 0, isSport ? 0.9 : 0.98, 0.15, 1, isSport ? 1 : 1.15, isSport ? 1 : 1.1)
+    add(box, paint, 0, isSport ? 1.24 : 1.34, 0.25, 0.95, 0.07, isSport ? 0.9 : 1.15)
+    add(box, trim, 0, 0.27, -2.02, 1.94, 0.1, 0.5)
+    if (isSport) {
+      add(box, trim, 0, 1.12, 1.95, 1.98, 0.06, 0.38)
+      for (const x of [-0.55, 0.55]) add(box, trim, x, 0.97, 1.92, 0.07, 0.3, 0.2)
+    }
+    for (const x of [-1.02, 1.02]) add(box, paint, x, 0.95, -0.55, 0.22, 0.13, 0.2)
+    for (const x of [-0.6, 0.6]) {
+      add(box, head, x, 0.55, -2.2, 0.42, 0.11, 0.05)
+      add(box, tail, x, 0.66, 2.19, 0.48, 0.1, 0.05)
+    }
+    const wheels = [[-0.96, -1.32], [0.96, -1.32], [-0.96, 1.34], [0.96, 1.34]].map(([x, z]) => makeWheel(x, 0.39, z))
+    return { car, wheels, halfW: 1.05, halfL: 2.15 }
   }
+  return buildVehicle
 }
 
 /** GPU particles: motion is computed in the vertex shader, CPU only writes at spawn. */
@@ -542,31 +588,43 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
     }
 
     const buildCar = makeCarFactory(envMap)
-    const { car, wheels } = buildCar('#d9163c')
+    const { car, wheels } = buildCar('sport', '#d9163c')
     scene.add(car)
     const fx = makeParticles()
     scene.add(fx.points)
 
-    // Pickups: fuel can (boost gas) and chevron speed pad
-    const red = new THREE.MeshLambertMaterial({ color: '#ef4444', emissive: '#7f1d1d' })
-    const metal = new THREE.MeshLambertMaterial({ color: '#e2e8f0' })
+    // Pickups: sculpted 3D Jerrycan Fuel Tank & Neon Turbo Booster Gate
+    const canPaint = new THREE.MeshStandardMaterial({ color: '#dc2626', emissive: '#7f1d1d', emissiveIntensity: 0.45, roughness: 0.35, metalness: 0.25 })
+    const metalMat = new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.25, metalness: 0.85 })
+    const capMat = new THREE.MeshStandardMaterial({ color: '#f59e0b', emissive: '#d97706', emissiveIntensity: 0.5, roughness: 0.3 })
     const makeCan = () => {
       const g = new THREE.Group()
-      const part = (w: number, h: number, d: number, m: THREE.Material, x: number, y: number) => {
-        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m)
-        mesh.position.set(x, y, 0)
+      const addPart = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, rz = 0) => {
+        const mesh = new THREE.Mesh(geo, m)
+        mesh.position.set(x, y, z)
+        mesh.rotation.z = rz
+        mesh.castShadow = true
         g.add(mesh)
+        return mesh
       }
-      part(0.9, 1.1, 0.45, red, 0, 0)
-      part(0.45, 0.12, 0.18, red, -0.15, 0.72)
-      part(0.22, 0.28, 0.22, metal, 0.3, 0.68)
-      part(0.92, 0.18, 0.47, metal, 0, 0)
+      addPart(new THREE.BoxGeometry(0.86, 1.05, 0.44), canPaint, 0, 0.1, 0) // tank body
+      addPart(new THREE.BoxGeometry(0.55, 0.12, 0.16), canPaint, -0.1, 0.72, 0) // top handle
+      addPart(new THREE.BoxGeometry(0.14, 0.18, 0.16), canPaint, -0.32, 0.62, 0)
+      const spout = addPart(new THREE.CylinderGeometry(0.06, 0.08, 0.36, 10), metalMat, 0.32, 0.72, 0, -0.45) // angled nozzle
+      spout.position.y = 0.72
+      addPart(new THREE.CylinderGeometry(0.08, 0.08, 0.08, 10), capMat, 0.42, 0.86, 0, -0.45)
+      // X-emboss ribs on front/back
+      for (const z of [-0.23, 0.23]) {
+        addPart(new THREE.BoxGeometry(0.56, 0.07, 0.04), metalMat, 0, 0.1, z, 0.65)
+        addPart(new THREE.BoxGeometry(0.56, 0.07, 0.04), metalMat, 0, 0.1, z, -0.65)
+      }
       return g
     }
+
     const chevrons = canvasTex(64, (c) => {
-      c.fillStyle = '#4c1d95'
+      c.fillStyle = '#3b0764'
       c.fillRect(0, 0, 64, 64)
-      c.strokeStyle = '#67e8f9'
+      c.strokeStyle = '#22d3ee'
       c.lineWidth = 8
       for (const y of [8, 32]) {
         c.beginPath()
@@ -576,29 +634,66 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
         c.stroke()
       }
     })
-    const padGeo = new THREE.PlaneGeometry(2.4, 4).rotateX(-Math.PI / 2)
+    const padGeo = new THREE.PlaneGeometry(2.5, 4.4).rotateX(-Math.PI / 2)
     const padMat = new THREE.MeshBasicMaterial({ map: chevrons })
+    const railGlow = new THREE.MeshStandardMaterial({ color: '#22d3ee', emissive: '#06b6d4', emissiveIntensity: 2.2 })
+    const makeBoosterPad = () => {
+      const g = new THREE.Group()
+      g.add(new THREE.Mesh(padGeo, padMat))
+      for (const x of [-1.25, 1.25]) {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.22, 4.4), railGlow)
+        rail.position.set(x, 0.11, 0)
+        g.add(rail)
+      }
+      return g
+    }
 
-    interface Traffic { obj: THREE.Group; wheels: THREE.Group[]; s: number; lane: number; x: number; open: number[]; timer: number; speed: number; hit: boolean }
+    interface Traffic {
+      obj: THREE.Group
+      wheels: THREE.Group[]
+      s: number
+      lane: number
+      x: number
+      open: number[]
+      timer: number
+      baseSpeed: number
+      phase: number
+      halfW: number
+      halfL: number
+      hit: boolean
+    }
     interface Pickup { obj: THREE.Object3D; s: number; x: number; kind: 'can' | 'pad' }
     let traffic: Traffic[] = []
     let pickups: Pickup[] = []
     let nextSpawn = 0
     let free = 1 // the lane guaranteed to stay open
+    const VEHICLE_POOL: ('sport' | 'sedan' | 'truck' | 'bike')[] = ['sport', 'sedan', 'truck', 'bike', 'sedan', 'sport']
     const spawn = (s: number, hardness: number) => {
       const prev = free
-      if (Math.random() < 0.6) free = THREE.MathUtils.clamp(free + (Math.random() < 0.5 ? -1 : 1), 0, 3)
+      if (Math.random() < 0.65) free = THREE.MathUtils.clamp(free + (Math.random() < 0.5 ? -1 : 1), 0, 3)
       const open = [prev, free]
       const lanes = [0, 1, 2, 3].filter((l) => !open.includes(l)).sort(() => Math.random() - 0.5)
-      const n = 1 + (Math.random() < hardness ? 1 : 0) + (Math.random() < hardness / 2 ? 1 : 0)
+      // Gentle difficulty curve: never flood all lanes
+      const n = 1 + (Math.random() < hardness * 0.7 ? 1 : 0)
       for (const lane of lanes.slice(0, n)) {
-        const { car: obj, wheels } = buildCar(TRAFFIC_COLORS[Math.floor(Math.random() * TRAFFIC_COLORS.length)])
+        const kind = VEHICLE_POOL[Math.floor(Math.random() * VEHICLE_POOL.length)]
+        const col = TRAFFIC_COLORS[Math.floor(Math.random() * TRAFFIC_COLORS.length)]
+        const { car: obj, wheels, halfW, halfL } = buildCar(kind, col)
         scene.add(obj)
-        traffic.push({ obj, wheels, s, lane, x: LANES[lane], open, timer: 1 + Math.random() * 3, speed: 18, hit: false })
+        const baseSpeed = kind === 'truck' ? 12 + Math.random() * 4 : kind === 'bike' ? 15 + Math.random() * 7 : 15 + Math.random() * 9
+        traffic.push({
+          obj, wheels, s, lane, x: LANES[lane], open,
+          timer: 1.1 + Math.random() * 2.5,
+          baseSpeed,
+          phase: Math.random() * Math.PI * 2,
+          halfW,
+          halfL,
+          hit: false,
+        })
       }
-      if (Math.random() < 0.4) {
-        const kind = Math.random() < 0.65 ? 'can' : 'pad'
-        const item = kind === 'can' ? makeCan() : new THREE.Mesh(padGeo, padMat)
+      if (Math.random() < 0.45) {
+        const kind = Math.random() < 0.62 ? 'can' : 'pad'
+        const item = kind === 'can' ? makeCan() : makeBoosterPad()
         scene.add(item)
         pickups.push({ obj: item, s: s + 12, x: LANES[free], kind })
       }
@@ -744,26 +839,29 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
         for (const x of [-0.9, 0.9]) fx.emit(carX + x, lift + 0.2, 1.5, '#cbd5e1', 0.6, 8)
 
       while (playing && dist + 165 > nextSpawn) {
-        spawn(nextSpawn, Math.min(0.9, score / 2500))
-        nextSpawn += Math.max(20, 32 - score / 150)
+        spawn(nextSpawn, Math.min(0.62, score / 4500))
+        nextSpawn += Math.max(27, 36 - score / 280)
       }
       traffic = traffic.filter((t) => {
+        const dynSpeed = Math.max(9, t.baseSpeed + Math.sin(now * 0.0018 + t.phase) * 3.5)
         const behind = dist - t.s
-        const v = behind > 0 && behind < 9 && Math.abs(t.x - carX) < 1.9 ? Math.min(t.speed, speed) : t.speed
+        const v = behind > 0 && behind < 9 && Math.abs(t.x - carX) < 1.9 ? Math.min(dynSpeed, speed) : dynSpeed
         t.s += v * dt
         t.timer -= dt
         if (t.timer <= 0 && t.s - dist > 30) {
-          t.timer = 1.5 + Math.random() * 3
+          t.timer = 1.4 + Math.random() * 2.6
           const c = t.lane + (Math.random() < 0.5 ? -1 : 1)
-          if (c >= 0 && c <= 3 && !t.open.includes(c) && !traffic.some((o) => o !== t && o.lane === c && Math.abs(o.s - t.s) < 12)) t.lane = c
+          if (c >= 0 && c <= 3 && !t.open.includes(c) && !traffic.some((o) => o !== t && o.lane === c && Math.abs(o.s - t.s) < 14)) t.lane = c
         }
-        const shift = THREE.MathUtils.clamp(LANES[t.lane] - t.x, -3 * dt, 3 * dt)
+        // Uneven organic weave inside the lane
+        const weave = Math.sin(now * 0.0022 + t.phase) * 0.38
+        const shift = THREE.MathUtils.clamp(LANES[t.lane] + weave - t.x, -3.4 * dt, 3.4 * dt)
         t.x += shift
         place(t.obj, t.s, t.x)
-        t.obj.rotation.y = -Math.atan(roadDX(t.s) - roadDX(dist)) - (dt ? shift / dt : 0) * 0.07
+        t.obj.rotation.y = -Math.atan(roadDX(t.s) - roadDX(dist)) - (dt ? shift / dt : 0) * 0.08
         t.obj.rotation.x = Math.atan((roadY(t.s + 2) - roadY(t.s - 2)) / 4)
-        for (const w of t.wheels) w.rotation.x -= t.speed * dt * 2
-        const near = Math.abs(t.s - dist) < 3.8 && Math.abs(t.x - carX) < 1.9 && lift < 1.2
+        for (const w of t.wheels) w.rotation.x -= dynSpeed * dt * 2
+        const near = Math.abs(t.s - dist) < (1.8 + t.halfL) && Math.abs(t.x - carX) < (0.9 + t.halfW) && lift < 1.2
         if (playing && near && !t.hit && invuln <= 0) {
           t.hit = true
           audio.crash()
