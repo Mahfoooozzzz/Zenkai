@@ -35,6 +35,70 @@ const CAM_LABEL: Record<CamMode, string> = {
   cinematic: 'Cinematic',
 }
 
+/** Build 3 distinct, multi-part 3D tree styles (0: Layered Pine, 1: Branched Broad Oak, 2: Curved Sunset Palm). */
+function buildStyledTree(
+  style: number,
+  trunkMat: THREE.Material,
+  pineMat: THREE.Material,
+  oakMat: THREE.Material,
+  palmMat: THREE.Material,
+) {
+  const tree = new THREE.Group()
+  if (style === 0) {
+    // Layered 4-tier Alpine Pine
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.34, 2.4, 12), trunkMat)
+    trunk.position.y = 1.2
+    trunk.castShadow = true
+    tree.add(trunk)
+    for (let t = 0; t < 4; t++) {
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(1.75 - t * 0.34, 2.2 - t * 0.25, 14), pineMat)
+      cone.position.y = 2.4 + t * 1.15
+      cone.rotation.y = t * 0.45
+      cone.castShadow = true
+      tree.add(cone)
+    }
+  } else if (style === 1) {
+    // Branched Broad Oak with clustered Icosahedron canopy
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.42, 3.0, 12), trunkMat)
+    trunk.position.y = 1.5
+    trunk.castShadow = true
+    tree.add(trunk)
+    const clusters: [number, number, number, number][] = [
+      [0, 4.1, 0, 1.45],
+      [-0.85, 3.55, 0.45, 1.05],
+      [0.85, 3.65, -0.35, 1.1],
+      [0.15, 3.7, 0.85, 0.95],
+    ]
+    for (const [cx, cy, cz, r] of clusters) {
+      const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), oakMat)
+      puff.position.set(cx, cy, cz)
+      puff.castShadow = true
+      tree.add(puff)
+    }
+  } else {
+    // Curved segmented Sunset Palm
+    let px = 0
+    for (let s = 0; s < 5; s++) {
+      const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.22 - s * 0.025, 0.26 - s * 0.025, 1.15, 10), trunkMat)
+      px += s * 0.09
+      seg.position.set(px, 0.55 + s * 1.05, 0)
+      seg.rotation.z = -0.06 * s
+      seg.castShadow = true
+      tree.add(seg)
+    }
+    for (let f = 0; f < 6; f++) {
+      const ang = (f / 6) * Math.PI * 2
+      const frond = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.08, 2.3), palmMat)
+      frond.position.set(px + Math.sin(ang) * 0.95, 5.45, Math.cos(ang) * 0.95)
+      frond.rotation.y = ang
+      frond.rotation.x = 0.28
+      frond.castShadow = true
+      tree.add(frond)
+    }
+  }
+  return tree
+}
+
 function makeKerbTexture() {
   const c = document.createElement('canvas')
   c.width = 64
@@ -90,8 +154,8 @@ function buildSculptedCar(quality: PbrQuality, paintColor: string, isPlayer: boo
     ior: 1.52,
     envMapIntensity: 1.8,
   })
-  const headGlow = new THREE.MeshStandardMaterial({ color: '#fff7ed', emissive: '#fed7aa', emissiveIntensity: 1.8 })
-  const tailGlow = new THREE.MeshStandardMaterial({ color: '#fb7185', emissive: '#f43f5e', emissiveIntensity: 2.2 })
+  const headGlow = new THREE.MeshStandardMaterial({ color: '#fff7ed', emissive: '#fed7aa', emissiveIntensity: 0.9 })
+  const tailGlow = new THREE.MeshStandardMaterial({ color: '#fb7185', emissive: '#f43f5e', emissiveIntensity: 1.05 })
 
   const profile = new THREE.Shape()
   profile.moveTo(-2.15, 0.22)
@@ -239,9 +303,9 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
 
     const ctx = createPbrContext(el, quality, 58)
     const { scene, camera, renderer } = ctx
-    renderer.toneMappingExposure = 0.86
-    scene.background = new THREE.Color('#140d18')
-    scene.fog = new THREE.FogExp2('#1b1120', 0.0115)
+    renderer.toneMappingExposure = 0.78
+    scene.background = new THREE.Color('#120c16')
+    scene.fog = new THREE.FogExp2('#170f1c', 0.0115)
 
     const skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
@@ -265,8 +329,8 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
     })
     scene.add(new THREE.Mesh(new THREE.SphereGeometry(220, 32, 20), skyMat))
 
-    scene.add(new THREE.HemisphereLight('#fdba74', '#111827', 0.42))
-    const sun = new THREE.DirectionalLight('#ffb36b', 1.48)
+    scene.add(new THREE.HemisphereLight('#fdba74', '#111827', 0.17))
+    const sun = new THREE.DirectionalLight('#ffb36b', 0.6)
     sun.position.set(-22, 11, -26)
     if (quality === 'ultra') {
       sun.castShadow = true
@@ -319,8 +383,10 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
     }
 
     const roadMaps = makeAsphaltPbrMaps(2, 24, 512)
-    const roadGeo = new THREE.PlaneGeometry(15, 190)
+    const roadGeo = new THREE.PlaneGeometry(15, 190, 4, 48)
     roadGeo.setAttribute('uv2', roadGeo.attributes.uv)
+    const roadBaseX = new Float32Array(roadGeo.attributes.position.count)
+    for (let i = 0; i < roadBaseX.length; i++) roadBaseX[i] = roadGeo.attributes.position.getX(i)
     const roadMat = new THREE.MeshPhysicalMaterial({
       map: roadMaps.map,
       normalMap: roadMaps.normalMap,
@@ -346,17 +412,29 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
     const kerbTex = makeKerbTexture()
     const kerbMat = new THREE.MeshStandardMaterial({ map: kerbTex, roughness: 0.65, metalness: 0.15 })
     const railMat = new THREE.MeshStandardMaterial({ color: '#334155', metalness: 0.85, roughness: 0.28 })
+    const curveMeshes: { geo: THREE.BufferGeometry; baseX: Float32Array; offsetX: number }[] = [
+      { geo: roadGeo, baseX: roadBaseX, offsetX: 0 },
+    ]
     for (const side of [-7.85, 7.85]) {
-      const kerb = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.1, 190), kerbMat)
+      const kerbGeo = new THREE.BoxGeometry(0.7, 0.1, 190, 1, 48)
+      const kBase = new Float32Array(kerbGeo.attributes.position.count)
+      for (let i = 0; i < kBase.length; i++) kBase[i] = kerbGeo.attributes.position.getX(i)
+      const kerb = new THREE.Mesh(kerbGeo, kerbMat)
       kerb.position.set(side, 0.05, -75)
       kerb.receiveShadow = true
       scene.add(kerb)
+      curveMeshes.push({ geo: kerbGeo, baseX: kBase, offsetX: side })
 
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.62, 190), railMat)
-      rail.position.set(side + (side < 0 ? -0.5 : 0.5), 0.31, -75)
+      const railGeo = new THREE.BoxGeometry(0.24, 0.62, 190, 1, 48)
+      const rBase = new Float32Array(railGeo.attributes.position.count)
+      for (let i = 0; i < rBase.length; i++) rBase[i] = railGeo.attributes.position.getX(i)
+      const rSide = side + (side < 0 ? -0.5 : 0.5)
+      const rail = new THREE.Mesh(railGeo, railMat)
+      rail.position.set(rSide, 0.31, -75)
       rail.castShadow = true
       rail.receiveShadow = true
       scene.add(rail)
+      curveMeshes.push({ geo: railGeo, baseX: rBase, offsetX: rSide })
     }
 
     // Scenery: PBR Buildings & Trees (procedural noise, normal maps, roughness maps)
@@ -387,34 +465,78 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
       roughness: 0.86,
       metalness: 0.04,
     })
-    const sceneryItems: THREE.Object3D[] = []
+    const oakMaps = makeOrganicPbrMaps([34, 82, 32], [58, 118, 44], 190, 2)
+    const oakMat = new THREE.MeshStandardMaterial({
+      map: oakMaps.map,
+      normalMap: oakMaps.normalMap,
+      roughnessMap: oakMaps.roughnessMap,
+      roughness: 0.88,
+      metalness: 0.03,
+    })
+    const palmMaps = makeOrganicPbrMaps([42, 92, 38], [76, 128, 48], 180, 2)
+    const palmMat = new THREE.MeshStandardMaterial({
+      map: palmMaps.map,
+      normalMap: palmMaps.normalMap,
+      roughnessMap: palmMaps.roughnessMap,
+      roughness: 0.82,
+      metalness: 0.04,
+    })
+    const sceneryItems: { obj: THREE.Object3D; baseX: number }[] = []
+
+    // Traffic Light Gantries
+    const poleMat = new THREE.MeshStandardMaterial({ color: '#1e293b', metalness: 0.85, roughness: 0.3 })
+    const redBulbMat = new THREE.MeshStandardMaterial({ color: '#7f1d1d', emissive: '#ef4444', emissiveIntensity: 0.2 })
+    const amberBulbMat = new THREE.MeshStandardMaterial({ color: '#78350f', emissive: '#f59e0b', emissiveIntensity: 0.2 })
+    const greenBulbMat = new THREE.MeshStandardMaterial({ color: '#14532d', emissive: '#22c55e', emissiveIntensity: 2.2 })
+
+    for (const tz of [-55, -135]) {
+      const gantry = new THREE.Group()
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 7.2, 10), poleMat)
+      post.position.set(8.6, 3.6, 0)
+      post.castShadow = true
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(11.5, 0.22, 0.24), poleMat)
+      arm.position.set(2.9, 6.9, 0)
+      arm.castShadow = true
+      gantry.add(post, arm)
+      for (const lx of [-2.0, 2.0]) {
+        const box = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.65, 0.45), poleMat)
+        box.position.set(lx, 6.2, 0)
+        gantry.add(box)
+        const rBulb = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 12), redBulbMat)
+        rBulb.position.set(lx, 6.68, 0.22)
+        const aBulb = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 12), amberBulbMat)
+        aBulb.position.set(lx, 6.2, 0.22)
+        const gBulb = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 12), greenBulbMat)
+        gBulb.position.set(lx, 5.72, 0.22)
+        gantry.add(rBulb, aBulb, gBulb)
+      }
+      gantry.position.set(0, 0, tz)
+      scene.add(gantry)
+      sceneryItems.push({ obj: gantry, baseX: 0 })
+    }
 
     for (let z = 0; z >= -170; z -= 14) {
       for (const side of [-1, 1]) {
-        const tree = new THREE.Group()
-        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 2.2, 12), trunkMat)
-        trunk.position.y = 1.1
-        trunk.castShadow = true
-        const crown1 = new THREE.Mesh(new THREE.ConeGeometry(1.5, 3.2, 16), leafMat)
-        crown1.position.y = 3.2
-        crown1.castShadow = true
-        const crown2 = new THREE.Mesh(new THREE.ConeGeometry(1.15, 2.4, 16), leafMat)
-        crown2.position.y = 4.5
-        crown2.castShadow = true
-        tree.add(trunk, crown1, crown2)
-        tree.position.set(side * (10.5 + (Math.abs(z) % 3)), 0, z)
+        const style = Math.abs(Math.floor(z / 14) + (side > 0 ? 1 : 0)) % 3
+        const tree = buildStyledTree(style, trunkMat, leafMat, oakMat, palmMat)
+        const sc = 0.85 + ((Math.abs(z) * 7) % 5) * 0.08
+        tree.scale.setScalar(sc)
+        tree.rotation.y = (z * 0.7 + side) % (Math.PI * 2)
+        const tx = side * (10.5 + (Math.abs(z) % 3))
+        tree.position.set(tx, 0, z)
         scene.add(tree)
-        sceneryItems.push(tree)
+        sceneryItems.push({ obj: tree, baseX: tx })
 
         if (Math.abs(z) % 28 === 0) {
           const bh = 12 + ((Math.abs(z) * (side > 0 ? 3 : 5)) % 18)
           const bw = 5 + ((Math.abs(z) + 2) % 4)
+          const bx = side * (18 + bw * 0.5)
           const bMesh = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bw), buildingMat)
-          bMesh.position.set(side * (18 + bw * 0.5), bh / 2, z - 4)
+          bMesh.position.set(bx, bh / 2, z - 4)
           bMesh.castShadow = true
           bMesh.receiveShadow = true
           scene.add(bMesh)
-          sceneryItems.push(bMesh)
+          sceneryItems.push({ obj: bMesh, baseX: bx })
         }
       }
     }
@@ -686,9 +808,33 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
           }
         }
 
+        // Traffic Light cycle (Green -> Amber -> Red) + Sweeping Road Turns
+        const sigPhase = (now * 0.00025) % 3
+        redBulbMat.emissiveIntensity = sigPhase >= 2.2 ? 2.4 : 0.15
+        amberBulbMat.emissiveIntensity = sigPhase >= 1.8 && sigPhase < 2.2 ? 2.4 : 0.15
+        greenBulbMat.emissiveIntensity = sigPhase < 1.8 ? 2.2 : 0.15
+
+        const bend = Math.sin(now * 0.00032) * 18
+        const curveXAtZ = (zVal: number) => {
+          const d = Math.max(0, -zVal)
+          return bend * (d / 95) * (d / 95)
+        }
+        for (const cm of curveMeshes) {
+          const pos = cm.geo.attributes.position
+          for (let v = 0; v < pos.count; v++) {
+            const worldZ = pos.getZ(v) - 75
+            pos.setX(v, cm.baseX[v] + curveXAtZ(worldZ))
+          }
+          pos.needsUpdate = true
+        }
+
+        // Gentle curve drift force pushes car slightly outward on turns
+        carX = THREE.MathUtils.clamp(carX - bend * 0.055 * dt, -5.7, 5.7)
+
         for (const item of sceneryItems) {
-          item.position.z += speed * dt
-          if (item.position.z > 14) item.position.z -= 182
+          item.obj.position.z += speed * dt
+          if (item.obj.position.z > 14) item.obj.position.z -= 182
+          item.obj.position.x = item.baseX + curveXAtZ(item.obj.position.z)
         }
         soilMaps.map.offset.y -= speed * dt * 0.06
         soilMaps.normalMap.offset.y = soilMaps.map.offset.y
@@ -731,7 +877,7 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
           const targetX = LANES[tc.targetLaneIdx]
           const dxLane = targetX - tc.x
           tc.x = THREE.MathUtils.lerp(tc.x, targetX, 0.06)
-          tc.group.position.x = tc.x
+          tc.group.position.x = tc.x + curveXAtZ(tc.group.position.z)
           tc.group.rotation.y = THREE.MathUtils.clamp(-dxLane * 0.12, -0.28, 0.28)
           if (Math.abs(dxLane) < 0.12) tc.laneIdx = tc.targetLaneIdx
 
@@ -800,8 +946,8 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
         if (nitroLight) nitroLight.intensity = 0
         car.position.y = Math.sin(now * 0.003) * 0.03
         for (const item of sceneryItems) {
-          item.position.z += 7 * dt
-          if (item.position.z > 14) item.position.z -= 182
+          item.obj.position.z += 7 * dt
+          if (item.obj.position.z > 14) item.obj.position.z -= 182
         }
         kerbTex.offset.y -= 7 * dt * 0.17
         roadMaps.map.offset.y -= 7 * dt * 0.13
