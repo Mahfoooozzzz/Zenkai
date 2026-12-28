@@ -49,6 +49,7 @@ const MangaBrowsePage = lazy(() => import('./pages/MangaBrowsePage'))
 const MangaDetailsPage = lazy(() => import('./pages/MangaDetailsPage'))
 const MangaReaderPage = lazy(() => import('./pages/MangaReaderPage'))
 const MoviesHomePage = lazy(() => import('./pages/MoviesHomePage'))
+const GameZonePage = lazy(() => import('./pages/GameZonePage'))
 const MoviesBrowsePage = lazy(() => import('./pages/MoviesBrowsePage'))
 const MovieDetailsPage = lazy(() => import('./pages/MovieDetailsPage'))
 const MovieWatchPage = lazy(() => import('./pages/MovieWatchPage'))
@@ -207,6 +208,7 @@ export default function App() {
               <Route path="/manga/:id/read/:chapterId" element={<MangaReaderPage />} />
               {/* Movies & TV */}
               <Route path="/movies" element={<MoviesHomePage />} />
+              <Route path="/games" element={<GameZonePage />} />
               <Route path="/movies/browse" element={<MoviesBrowsePage />} />
               <Route path="/movies/watch/:type/:id" element={<MovieWatchPage />} />
               <Route path="/movies/:type/:id" element={<MovieDetailsPage />} />

@@ -26,6 +26,7 @@ import {
   MonitorPlay,
   ArrowRight,
   Heart,
+  Gamepad2,
 } from 'lucide-react'
 import { getWatchRoom } from '../lib/watchRooms'
 import { toast } from '../lib/toast'
@@ -132,6 +133,7 @@ export function NavDrawer({
       items: [
         { label: 'Movies Hub', to: '/movies', icon: Clapperboard },
         { label: 'Browse Movies & Series', to: '/movies/browse', icon: Compass },
+        { label: '3D Game Zone', to: '/games', icon: Gamepad2, badge: '3D PBR' },
       ],
     },
     {
