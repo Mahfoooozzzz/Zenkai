@@ -366,10 +366,20 @@ export default function MovieWatchPage() {
       ? dubs.map((d) => ({ id: DUB + d.id, name: `${p.label} · ${d.label}`, label: '', note: '', tags: [] as string[] }))
       : [{ id: p.id, name: p.label, label: '', note: '', tags: [] as string[] }]
   const serverValue = isMovieBoxVariant && dubs.length > 1 && curDub ? DUB + curDub : providerId ?? ''
-  const hdplayOpt = webServers.filter((w) => w.id === 'web:hdplay4u').map((w) => ({ id: w.id, name: w.name, label: 'Priority 1 · Direct HLS', tags: w.tags }))
-  const movieboxOpt = list.map((p) => ({ id: p.id, name: 'MovieBox', label: 'Priority 2 · Direct Multi-Audio', tags: ['Direct', '4K'] as string[] }))
-  const otherWebOpts = webServers.filter((w) => w.id !== 'web:hdplay4u').map((w) => ({ id: w.id, name: w.name, label: 'Direct · Available', tags: w.tags }))
-  const serverOpts = [...hdplayOpt, ...movieboxOpt, ...otherWebOpts]
+  const hdplaySrv = webServers.find((w) => w.id === 'web:hdplay4u')
+  const vidrockSrv = webServers.find((w) => w.id === 'web:vidrock')
+  const fmftpSrv = webServers.find((w) => w.id === 'web:fmftp')
+  const statusFor = (srv: WebScannedServer | undefined, availLabel: string) =>
+    srv ? availLabel : scanningWeb ? 'Scanning…' : 'Show unavailable'
+
+  const serverOpts = [
+    { id: 'web:hdplay4u', name: 'HDPlay4u', label: statusFor(hdplaySrv, 'Priority 1 · Direct HLS'), tags: ['HLS', 'Multi-Audio'] },
+    ...(list.length > 0
+      ? list.map((p) => ({ id: p.id, name: 'MovieBox', label: 'Priority 2 · Direct Multi-Audio', tags: ['Direct', '4K'] as string[] }))
+      : [{ id: 'moviebox', name: 'MovieBox', label: 'Priority 2 · Direct Multi-Audio', tags: ['Direct', '4K'] as string[] }]),
+    { id: 'web:vidrock', name: 'VidRock', label: statusFor(vidrockSrv, 'Priority 3 · Direct HLS'), tags: ['HLS', 'Fast'] },
+    { id: 'web:fmftp', name: 'FM FTP', label: statusFor(fmftpSrv, 'Priority 4 · Direct MP4/MKV'), tags: ['Direct', 'MP4/MKV'] },
+  ]
   const hrefFor = (n: number) => {
     const q = new URLSearchParams(params)
     q.set('s', String(season))
@@ -527,11 +537,30 @@ export default function MovieWatchPage() {
                 }
               />
             )}
-            {(details.loading || mbStream.loading) && !mbStream.data && !mbStream.error && (
+            {(details.loading || mbStream.loading || (scanningWeb && !effectiveWebServer && providerId?.startsWith('web:'))) && !mbStream.data && !mbStream.error && (
               <div className="pointer-events-none absolute inset-0 grid place-items-center bg-black text-white/80">
                 <span className="flex items-center gap-3 text-sm">
-                  <Loader2 className="size-5 animate-spin" /> Resolving {provider?.label ?? 'Direct'} stream…
+                  <Loader2 className="size-5 animate-spin" /> {scanningWeb ? 'Scanning servers…' : `Resolving ${provider?.label ?? 'Direct'} stream…`}
                 </span>
+              </div>
+            )}
+            {!scanningWeb && !details.loading && !mbStream.loading && providerId?.startsWith('web:') && !effectiveWebServer && (
+              <div className="absolute inset-0 grid place-items-center bg-black p-6 text-center text-white">
+                <div className="max-w-md space-y-3">
+                  <TriangleAlert className="mx-auto size-8 text-amber-400" />
+                  <p className="text-sm font-semibold">Show unavailable on {serverOpts.find((s) => s.id === providerId)?.name ?? 'this server'}.</p>
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    {webServers[0] ? (
+                      <button type="button" onClick={() => pick(webServers[0].id)} className="rounded-full bg-white px-5 py-2 text-xs font-semibold text-black transition active:scale-95">
+                        Switch to {webServers[0].name}
+                      </button>
+                    ) : (
+                      <button type="button" onClick={() => pick('moviebox')} className="rounded-full bg-white px-5 py-2 text-xs font-semibold text-black transition active:scale-95">
+                        Try MovieBox
+                      </button>
+                    )}
+                  </div>
+                </div>
               </div>
             )}
             {(mbStream.error || (mbStream.data && (!mbStream.data.success || !mbStream.data.streams?.length))) && !mbStream.loading && (() => {
