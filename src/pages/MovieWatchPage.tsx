@@ -77,8 +77,8 @@ export default function MovieWatchPage() {
     return () => window.clearTimeout(t)
   }, [awardWatch, type])
 
-  // embeds + live-scanned web servers (only available servers appear)
-  const list = (providers.data ?? []).filter((p) => !p.tags?.includes('Direct'))
+  // Strict 4-server priority: 1. HDPlay4u, 2. MovieBox, 3. VidRock, 4. FM FTP (no other embed servers)
+  const list = (providers.data ?? []).filter((p) => p.id === 'moviebox')
   const [webServers, setWebServers] = useState<WebScannedServer[]>([])
   const [scanningWeb, setScanningWeb] = useState(false)
 
@@ -87,6 +87,7 @@ export default function MovieWatchPage() {
     const ctrl = new AbortController()
     setWebServers([])
     setScanningWeb(true)
+    const ORDER: Record<string, number> = { 'web:hdplay4u': 0, 'web:vidrock': 2, 'web:fmftp': 3 }
     void scanWebMovieServers({
       tmdbId: id,
       imdbId: details.data.imdbId,
@@ -97,7 +98,10 @@ export default function MovieWatchPage() {
       signal: ctrl.signal,
       onServerAvailable: (srv) => {
         if (!ctrl.signal.aborted) {
-          setWebServers((prev) => (prev.some((x) => x.id === srv.id) ? prev : [...prev, srv]))
+          setWebServers((prev) => {
+            const next = prev.some((x) => x.id === srv.id) ? prev : [...prev, srv]
+            return next.sort((a, b) => (ORDER[a.id] ?? 99) - (ORDER[b.id] ?? 99))
+          })
         }
       },
     }).finally(() => {
@@ -108,10 +112,17 @@ export default function MovieWatchPage() {
 
   const requestedP = params.get('p') ?? readPref()
   const activeWebServer = webServers.find((w) => w.id === requestedP) ?? null
-  const providerId = activeWebServer?.id ?? list.find((p) => p.id === params.get('p'))?.id ?? list.find((p) => p.id === readPref())?.id ?? list[0]?.id
-  const provider = activeWebServer ? { id: activeWebServer.id, label: activeWebServer.name, tags: activeWebServer.tags } : list.find((p) => p.id === providerId)
-  const isMovieBoxVariant = providerId === 'moviebox' || providerId === 'moviebox-regional'
-  const isWebDirect = Boolean(activeWebServer)
+  const fallbackWeb = webServers[0] ?? null
+  const providerId = activeWebServer?.id
+    ?? (requestedP === 'moviebox' ? 'moviebox' : null)
+    ?? fallbackWeb?.id
+    ?? list[0]?.id
+  const effectiveWebServer = activeWebServer ?? (providerId === fallbackWeb?.id ? fallbackWeb : null)
+  const provider = effectiveWebServer
+    ? { id: effectiveWebServer.id, label: effectiveWebServer.name, tags: effectiveWebServer.tags }
+    : list.find((p) => p.id === providerId)
+  const isMovieBoxVariant = providerId === 'moviebox'
+  const isWebDirect = Boolean(effectiveWebServer)
   const isMovieBox = isWebDirect || isMovieBoxVariant || Boolean(providerId && DIRECT_MOVIE_SERVER_IDS.has(providerId)) || Boolean(provider?.tags?.includes('Direct'))
 
 
@@ -145,12 +156,12 @@ export default function MovieWatchPage() {
   })
   const [audioSel, setAudioSel] = useState<{ i: number } | null>(null)
 
-  // Direct stream extraction (MovieBox + Helper APK HDHub4u / MoviesDrive / Bollyflix / RogMovies)
+  // Direct stream extraction (Scanned Web Servers + MovieBox)
   const canResolveDirect = isWebDirect || sessionVerified || companion.apkConnected
   const mbStream = useAsync(
     () =>
-      activeWebServer
-        ? Promise.resolve(activeWebServer.result)
+      effectiveWebServer
+        ? Promise.resolve(effectiveWebServer.result)
         : canResolveDirect && isMovieBox && details.data?.title
         ? fetchMovieBoxStream({
             id,
@@ -161,12 +172,12 @@ export default function MovieWatchPage() {
             year: details.data.year || undefined,
             dubId: isMovieBoxVariant ? selectedDub : null,
             imdbId: details.data.imdbId,
-            regional: providerId === 'moviebox-regional',
+            regional: false,
             serverId: providerId,
             fresh: mbReload > 0,
           })
         : Promise.resolve(null),
-    [activeWebServer, canResolveDirect, isMovieBox, isMovieBoxVariant, type, id, season, episode, details.data?.title, details.data?.year, selectedDub, details.data?.imdbId, companion.apkConnected, companion.extensionInstalled, providerId, mbReload]
+    [effectiveWebServer, canResolveDirect, isMovieBox, isMovieBoxVariant, type, id, season, episode, details.data?.title, details.data?.year, selectedDub, details.data?.imdbId, companion.apkConnected, companion.extensionInstalled, providerId, mbReload]
   )
 
   // Automatically retry once when Helper APK is active and hits a transient empty/error response
@@ -355,9 +366,10 @@ export default function MovieWatchPage() {
       ? dubs.map((d) => ({ id: DUB + d.id, name: `${p.label} · ${d.label}`, label: '', note: '', tags: [] as string[] }))
       : [{ id: p.id, name: p.label, label: '', note: '', tags: [] as string[] }]
   const serverValue = isMovieBoxVariant && dubs.length > 1 && curDub ? DUB + curDub : providerId ?? ''
-  const group = (p: (typeof list)[number]) => (p.tags.includes('Regional') ? 'Regional' : p.tags.includes('Multi audio') ? 'Multi audio & 4K' : 'Embed')
-  const webServerOpts = webServers.map((w) => ({ id: w.id, name: w.name, label: 'Direct · Available', tags: w.tags }))
-  const serverOpts = [...webServerOpts, ...list.map((p) => ({ id: p.id, name: p.label, label: group(p), tags: [] as string[] }))]
+  const hdplayOpt = webServers.filter((w) => w.id === 'web:hdplay4u').map((w) => ({ id: w.id, name: w.name, label: 'Priority 1 · Direct HLS', tags: w.tags }))
+  const movieboxOpt = list.map((p) => ({ id: p.id, name: 'MovieBox', label: 'Priority 2 · Direct Multi-Audio', tags: ['Direct', '4K'] as string[] }))
+  const otherWebOpts = webServers.filter((w) => w.id !== 'web:hdplay4u').map((w) => ({ id: w.id, name: w.name, label: 'Direct · Available', tags: w.tags }))
+  const serverOpts = [...hdplayOpt, ...movieboxOpt, ...otherWebOpts]
   const hrefFor = (n: number) => {
     const q = new URLSearchParams(params)
     q.set('s', String(season))
@@ -477,7 +489,11 @@ export default function MovieWatchPage() {
                 downloadFileName={activeDownloadFileName}
                 rawDownloadUrl={activeRawUrl}
                 onDownload={handleTriggerDownload}
-                servers={[...webServers.map((w) => ({ id: w.id, name: w.name, label: '', note: '', tags: w.tags })), ...list.flatMap(expand)]}
+                servers={[
+                  ...webServers.filter((w) => w.id === 'web:hdplay4u').map((w) => ({ id: w.id, name: w.name, label: '', note: '', tags: w.tags })),
+                  ...list.flatMap(expand),
+                  ...webServers.filter((w) => w.id !== 'web:hdplay4u').map((w) => ({ id: w.id, name: w.name, label: '', note: '', tags: w.tags })),
+                ]}
                 serverId={serverValue}
                 onServer={pickAny}
                 dubs={isMovieBoxVariant ? dubs : []}
