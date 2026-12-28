@@ -573,6 +573,7 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
     interface Booster {
       mesh: THREE.Object3D
       kind: 'ring' | 'pad'
+      baseX: number
       hit?: boolean
     }
     const traffic: TrafficCar[] = []
@@ -581,17 +582,17 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
     const ringMat = new THREE.MeshStandardMaterial({ color: '#22d3ee', emissive: '#06b6d4', emissiveIntensity: 2.2, metalness: 0.9, roughness: 0.1 })
     const padMat = new THREE.MeshStandardMaterial({ color: '#a855f7', emissive: '#9333ea', emissiveIntensity: 2.4, metalness: 0.85, roughness: 0.15 })
 
-    // Guarantee at least 1 lane is always open in any 14-unit Z-band
+    // Guarantee at least 2 open lanes in any 24-unit Z-band so a move is always possible
     const pickSafeLane = (zPos: number): number | null => {
       const blocked = new Set<number>()
       for (const tc of traffic) {
-        if (Math.abs(tc.group.position.z - zPos) < 13) {
+        if (Math.abs(tc.group.position.z - zPos) < 24) {
           blocked.add(tc.laneIdx)
           blocked.add(tc.targetLaneIdx)
         }
       }
       const open = [0, 1, 2, 3].filter((i) => !blocked.has(i))
-      if (open.length <= 1) return null // Keep at least 1 clear lane at all times!
+      if (open.length <= 2) return null
       return open[Math.floor(Math.random() * open.length)]
     }
 
@@ -624,7 +625,7 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
           : new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.08, 3.2), padMat)
         mesh.position.set(LANES[bLane], isRing ? 1.1 : 0.05, zPos - 7)
         scene.add(mesh)
-        boosters.push({ mesh, kind: isRing ? 'ring' : 'pad' })
+        boosters.push({ mesh, kind: isRing ? 'ring' : 'pad', baseX: LANES[bLane] })
       }
     }
 
@@ -852,25 +853,37 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
         setScore(Math.floor(distScore))
         setSpeedKmh(Math.round(speed * 6.1))
 
-        // Update Traffic Cars (varying speeds + lane-changing angles!)
+        // Update Traffic Cars (varying speeds + lane-changing angles + guaranteed open lanes)
         for (let i = traffic.length - 1; i >= 0; i--) {
           const tc = traffic[i]
-          const relSpeed = speed - tc.fwdSpeed
+          // Prevent faster cars from stacking onto slower cars in the same lane
+          let effFwd = tc.fwdSpeed
+          for (const o of traffic) {
+            if (o !== tc && (o.laneIdx === tc.laneIdx || o.targetLaneIdx === tc.laneIdx)) {
+              const gapAhead = tc.group.position.z - o.group.position.z
+              if (gapAhead > 0 && gapAhead < 11) effFwd = Math.min(effFwd, o.fwdSpeed)
+            }
+          }
+          const relSpeed = speed - effFwd
           tc.group.position.z += relSpeed * dt
-          for (const tw of tc.wheels) tw.rotation.x -= tc.fwdSpeed * dt * 0.55
+          for (const tw of tc.wheels) tw.rotation.x -= effFwd * dt * 0.55
           if (tc.hitCooldown > 0) tc.hitCooldown -= dt
 
-          // Dynamic lane changing
+          // Dynamic lane changing only well ahead of the player and never blocking all lanes
           tc.laneTimer -= dt
-          if (tc.laneTimer <= 0 && tc.group.position.z < -22) {
+          if (tc.laneTimer <= 0 && tc.group.position.z < -38) {
             tc.laneTimer = 1.6 + Math.random() * (2.5 - intensity * 1.2)
             const candidate = tc.laneIdx + (Math.random() < 0.5 ? -1 : 1)
             if (candidate >= 0 && candidate <= 3) {
-              // Only switch if target lane won't block all 4 lanes around this Z
-              const conflict = traffic.some(
-                (o) => o !== tc && Math.abs(o.group.position.z - tc.group.position.z) < 12 && (o.laneIdx === candidate || o.targetLaneIdx === candidate),
-              )
-              if (!conflict) tc.targetLaneIdx = candidate
+              const nearbyBlocked = new Set<number>([tc.laneIdx, candidate])
+              let laneOccupied = false
+              for (const o of traffic) {
+                if (o === tc || Math.abs(o.group.position.z - tc.group.position.z) >= 22) continue
+                nearbyBlocked.add(o.laneIdx)
+                nearbyBlocked.add(o.targetLaneIdx)
+                if (o.laneIdx === candidate || o.targetLaneIdx === candidate) laneOccupied = true
+              }
+              if (!laneOccupied && nearbyBlocked.size <= 2) tc.targetLaneIdx = candidate
             }
           }
 
@@ -916,8 +929,9 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
         for (let i = boosters.length - 1; i >= 0; i--) {
           const b = boosters[i]
           b.mesh.position.z += speed * dt
+          b.mesh.position.x = b.baseX + curveXAtZ(b.mesh.position.z)
           if (b.kind === 'ring') b.mesh.rotation.z += dt * 2.5
-          if (!b.hit && Math.abs(b.mesh.position.z - car.position.z) < 2.2 && Math.abs(b.mesh.position.x - car.position.x) < 1.45) {
+          if (!b.hit && Math.abs(b.mesh.position.z - car.position.z) < 2.2 && Math.abs(b.baseX - car.position.x) < 1.45) {
             b.hit = true
             padBoost = b.kind === 'pad' ? 2.2 : 1.5
             nitroLimit = Math.min(100, nitroLimit + 12)
