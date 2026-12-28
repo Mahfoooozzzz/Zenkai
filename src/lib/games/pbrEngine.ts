@@ -197,6 +197,127 @@ export function makeBrushedMetalTextures(baseHex = '#1e293b', streakHex = '#3341
   return { map, roughnessMap }
 }
 
+/** Generate high-detail procedural asphalt PBR maps (albedo, Sobel normal, wet/dry roughness, AO) with fBm noise & cracks. */
+export function makeAsphaltPbrMaps(repeatX = 2, repeatY = 22, size = 512) {
+  const hMap = new Float32Array(size * size)
+  const puddle = new Float32Array(size * size)
+
+  const hash = (x: number, y: number) => {
+    const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123
+    return n - Math.floor(n)
+  }
+  const smoothNoise = (x: number, y: number) => {
+    const ix = Math.floor(x), iy = Math.floor(y)
+    const fx = x - ix, fy = y - iy
+    const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy)
+    const a = hash(ix, iy), b = hash(ix + 1, iy)
+    const c = hash(ix, iy + 1), d = hash(ix + 1, iy + 1)
+    return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy
+  }
+  const fbm = (x: number, y: number) =>
+    smoothNoise(x, y) * 0.5 + smoothNoise(x * 2.1, y * 2.1) * 0.28 + smoothNoise(x * 4.3, y * 4.3) * 0.14 + smoothNoise(x * 9.1, y * 9.1) * 0.08
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const nx = (x / size) * 8
+      const ny = (y / size) * 8
+      let val = fbm(nx * 3, ny * 3)
+      // Cracks: ridged noise valleys
+      const ridge = Math.abs(fbm(nx * 1.9 + 5.2, ny * 1.9 + 1.7) - 0.5) * 2
+      if (ridge < 0.075) val -= (0.075 - ridge) * 5.2
+      hMap[y * size + x] = val
+
+      // Wet puddle mask (smooth low-frequency patches)
+      const p = fbm(nx * 0.75 + 11.4, ny * 0.75 + 3.8)
+      puddle[y * size + x] = p > 0.56 ? Math.min(1, (p - 0.56) * 4.5) : 0
+    }
+  }
+
+  const aCanvas = document.createElement('canvas')
+  const rCanvas = document.createElement('canvas')
+  const nCanvas = document.createElement('canvas')
+  const aoCanvas = document.createElement('canvas')
+  aCanvas.width = rCanvas.width = nCanvas.width = aoCanvas.width = size
+  aCanvas.height = rCanvas.height = nCanvas.height = aoCanvas.height = size
+
+  const aCtx = aCanvas.getContext('2d')!
+  const rCtx = rCanvas.getContext('2d')!
+  const nCtx = nCanvas.getContext('2d')!
+  const aoCtx = aoCanvas.getContext('2d')!
+
+  const aImg = aCtx.createImageData(size, size)
+  const rImg = rCtx.createImageData(size, size)
+  const nImg = nCtx.createImageData(size, size)
+  const aoImg = aoCtx.createImageData(size, size)
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const idx = y * size + x
+      const p4 = idx * 4
+      const h = hMap[idx]
+      const wet = puddle[idx]
+
+      // Albedo: dark stone aggregate, darker where wet
+      const base = Math.max(12, Math.min(68, Math.round((26 + h * 36) * (1 - wet * 0.42))))
+      aImg.data[p4] = base
+      aImg.data[p4 + 1] = Math.round(base * 1.03)
+      aImg.data[p4 + 2] = Math.round(base * 1.12)
+      aImg.data[p4 + 3] = 255
+
+      // Roughness: dry stays dull (~215), wet puddles shine (~18)
+      const rough = Math.round(215 * (1 - wet) + 18 * wet - (h - 0.5) * 28)
+      const rc = Math.max(14, Math.min(242, rough))
+      rImg.data[p4] = rImg.data[p4 + 1] = rImg.data[p4 + 2] = rc
+      rImg.data[p4 + 3] = 255
+
+      // Ambient Occlusion: darker in cracks
+      const ao = Math.max(55, Math.min(255, Math.round(185 + h * 95)))
+      aoImg.data[p4] = aoImg.data[p4 + 1] = aoImg.data[p4 + 2] = ao
+      aoImg.data[p4 + 3] = 255
+
+      // Sobel Normal Map so every crack catches light
+      const xm = (x - 1 + size) % size
+      const xp = (x + 1) % size
+      const ym = (y - 1 + size) % size
+      const yp = (y + 1) % size
+      const dx = (hMap[y * size + xp] - hMap[y * size + xm]) * (3.6 * (1 - wet * 0.75))
+      const dy = (hMap[yp * size + x] - hMap[ym * size + x]) * (3.6 * (1 - wet * 0.75))
+      const len = Math.hypot(dx, dy, 1)
+      nImg.data[p4] = Math.round(((-dx / len) * 0.5 + 0.5) * 255)
+      nImg.data[p4 + 1] = Math.round(((-dy / len) * 0.5 + 0.5) * 255)
+      nImg.data[p4 + 2] = Math.round(((1 / len) * 0.5 + 0.5) * 255)
+      nImg.data[p4 + 3] = 255
+    }
+  }
+
+  aCtx.putImageData(aImg, 0, 0)
+  rCtx.putImageData(rImg, 0, 0)
+  nCtx.putImageData(nImg, 0, 0)
+  aoCtx.putImageData(aoImg, 0, 0)
+
+  // Subtle dashed lane markings
+  aCtx.fillStyle = 'rgba(255, 220, 150, 0.42)'
+  for (let laneX of [size * 0.33, size * 0.67]) {
+    aCtx.fillRect(laneX - 3, 24, 6, size * 0.42)
+  }
+
+  const wrap = (c: HTMLCanvasElement, isColor = false) => {
+    const t = new THREE.CanvasTexture(c)
+    t.wrapS = t.wrapT = THREE.RepeatWrapping
+    t.repeat.set(repeatX, repeatY)
+    t.anisotropy = 8
+    if (isColor) t.colorSpace = THREE.SRGBColorSpace
+    return t
+  }
+
+  return {
+    map: wrap(aCanvas, true),
+    roughnessMap: wrap(rCanvas, false),
+    normalMap: wrap(nCanvas, false),
+    aoMap: wrap(aoCanvas, false),
+  }
+}
+
 /** Tiny Web Audio synth for crisp arcade feedback without external audio files. */
 export function playTone(freq: number, duration = 0.08, type: OscillatorType = 'triangle', gain = 0.08) {
   try {
