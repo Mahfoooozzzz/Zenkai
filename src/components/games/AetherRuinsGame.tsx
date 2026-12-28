@@ -9,6 +9,7 @@ import {
   saveBestScore,
   type PbrQuality,
 } from '../../lib/games/pbrEngine'
+import { makeStage } from './gameStage'
 
 interface Props {
   quality: PbrQuality
@@ -28,6 +29,7 @@ export function AetherRuinsGame({ quality, sound }: Props) {
   const startFnRef = useRef<() => void>(() => {})
   const jumpFnRef = useRef<() => void>(() => {})
   const laneRef = useRef(0) // -1, 0, 1
+  const [touch] = useState(() => window.matchMedia('(pointer: coarse)').matches)
 
   useEffect(() => {
     const el = mountRef.current
@@ -35,36 +37,12 @@ export function AetherRuinsGame({ quality, sound }: Props) {
 
     const ctx = createPbrContext(el, quality, 54)
     const { scene, camera, renderer } = ctx
-    scene.background = new THREE.Color('#090d16')
-    scene.fog = new THREE.FogExp2('#090d16', 0.022)
+    scene.fog = new THREE.FogExp2('#8a4f55', 0.016)
+    const stage = makeStage(ctx, quality === 'ultra')
+    stage.addWater(-2.2)
 
     camera.position.set(0, 4.4, 8.2)
     camera.lookAt(0, 1.2, -8)
-
-    scene.add(new THREE.HemisphereLight('#fde68a', '#1e1b4b', 0.9))
-    const keyLight = new THREE.DirectionalLight('#fff7ed', 2.1)
-    keyLight.position.set(9, 16, 10)
-    if (quality === 'ultra') {
-      keyLight.castShadow = true
-      keyLight.shadow.mapSize.set(1024, 1024)
-      keyLight.shadow.camera.near = 1
-      keyLight.shadow.camera.far = 55
-    }
-    scene.add(keyLight)
-
-    // Reflective obsidian water below the temple
-    const waterMat = new THREE.MeshPhysicalMaterial({
-      color: '#071324',
-      metalness: 0.8,
-      roughness: 0.08,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.04,
-      envMapIntensity: 2.0,
-    })
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(180, 180), waterMat)
-    water.rotation.x = -Math.PI / 2
-    water.position.y = -2.2
-    scene.add(water)
 
     // Temple Stone PBR Floor
     const stoneTex = makeGridPbrTextures({ baseHex: '#1c1f2b', lineHex: '#f59e0b', repeatX: 3, repeatY: 24 })
@@ -75,7 +53,7 @@ export function AetherRuinsGame({ quality, sound }: Props) {
       normalScale: new THREE.Vector2(1.0, 1.0),
       metalness: 0.3,
       roughness: 0.45,
-      envMapIntensity: 1.2,
+      envMapIntensity: 0.5,
     })
     const pathMesh = new THREE.Mesh(new THREE.BoxGeometry(8.4, 1.0, 150), stoneMat)
     pathMesh.position.set(0, -0.5, -60)
@@ -85,20 +63,18 @@ export function AetherRuinsGame({ quality, sound }: Props) {
     // Articulated 3D Explorer Knight-Bot Model
     const player = new THREE.Group()
     const armorTex = makeBrushedMetalTextures('#334155', '#64748b')
-    const armorMat = new THREE.MeshPhysicalMaterial({
+    const armorMat = new THREE.MeshStandardMaterial({
       map: armorTex.map,
       roughnessMap: armorTex.roughnessMap,
-      metalness: 0.85,
+      metalness: 0.45,
       roughness: 0.24,
-      clearcoat: 0.8,
-      envMapIntensity: 1.7,
+      envMapIntensity: 0.5,
     })
-    const goldMat = new THREE.MeshPhysicalMaterial({
+    const goldMat = new THREE.MeshStandardMaterial({
       color: '#fbbf24',
-      metalness: 0.95,
+      metalness: 0.45,
       roughness: 0.14,
-      clearcoat: 1.0,
-      envMapIntensity: 2.0,
+      envMapIntensity: 0.5,
     })
     const coreMat = new THREE.MeshStandardMaterial({
       color: '#38bdf8',
@@ -140,9 +116,6 @@ export function AetherRuinsGame({ quality, sound }: Props) {
     legR.position.x = 0.22
     player.add(legR)
 
-    const lantern = new THREE.PointLight('#fbbf24', 2.2, 10)
-    lantern.position.set(0, 1.7, -0.6)
-    player.add(lantern)
     scene.add(player)
 
     // Relics & Temple Traps
@@ -152,13 +125,12 @@ export function AetherRuinsGame({ quality, sound }: Props) {
       hit?: boolean
     }
     const items: Item[] = []
-    const trapMat = new THREE.MeshPhysicalMaterial({
+    const trapMat = new THREE.MeshStandardMaterial({
       color: '#ef4444',
       emissive: '#7f1d1d',
       emissiveIntensity: 0.7,
-      metalness: 0.85,
+      metalness: 0.45,
       roughness: 0.2,
-      clearcoat: 0.8,
     })
 
     const lanePositions = [-2.5, 0, 2.5]
@@ -205,6 +177,7 @@ export function AetherRuinsGame({ quality, sound }: Props) {
       if (jumpsLeft > 0) {
         velY = jumpsLeft === 2 ? 11.5 : 10.2
         jumpsLeft--
+        stage.burst(player.position.x, player.position.y + 0.1, 0.2, '#fde68a', 16, 3)
         if (soundRef.current) playTone(jumpsLeft === 1 ? 420 : 580, 0.1, 'sine', 0.08)
       }
     }
@@ -219,6 +192,7 @@ export function AetherRuinsGame({ quality, sound }: Props) {
     startFnRef.current = startGame
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.repeat) return
       if (e.code === 'ArrowLeft' || e.code === 'KeyA') laneRef.current = Math.max(-1, laneRef.current - 1)
       if (e.code === 'ArrowRight' || e.code === 'KeyD') laneRef.current = Math.min(1, laneRef.current + 1)
       if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
@@ -235,6 +209,7 @@ export function AetherRuinsGame({ quality, sound }: Props) {
       camera.aspect = w / h
       camera.updateProjectionMatrix()
       renderer.setSize(w, h)
+      stage.resize(w, h)
     })
     ro.observe(el)
 
@@ -242,7 +217,7 @@ export function AetherRuinsGame({ quality, sound }: Props) {
     let raf = 0
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick)
-      const dt = Math.min((now - last) / 1000, 0.05)
+      const dt = THREE.MathUtils.clamp((now - last) / 1000, 0, 0.05)
       last = now
 
       if (phaseRef.current === 'playing') {
@@ -272,6 +247,7 @@ export function AetherRuinsGame({ quality, sound }: Props) {
         stoneTex.roughnessMap.offset.y = stoneTex.map.offset.y
 
         runDist += speed * dt * 0.8
+        if (player.position.y === 0 && Math.random() < 0.6) stage.fx.emit(player.position.x, 0.1, 0.3, '#d6a77a', 0.4, 6)
         const total = Math.floor(runDist + relicCount * 20)
         setScore(total)
 
@@ -288,17 +264,19 @@ export function AetherRuinsGame({ quality, sound }: Props) {
             it.hit = true
             if (it.kind === 'relic') {
               relicCount++
+              stage.burst(it.mesh.position.x, 1.2, 0, '#fbbf24', 30, 2)
               setRelics(relicCount)
               scene.remove(it.mesh)
               items.splice(i, 1)
               spawnItem(-125 - Math.random() * 15)
-              if (soundRef.current) playTone(920, 0.12, 'sine', 0.08)
+              if (soundRef.current) playTone(920, 0.16, 'sine', 0.08, 0, 1500)
               continue
             } else {
               phaseRef.current = 'over'
+              stage.burst(player.position.x, 1, 0, '#f97316', 60, 3)
               setPhase('over')
               setBest(saveBestScore('aether-ruins', total))
-              if (soundRef.current) playTone(160, 0.25, 'sawtooth', 0.1)
+              if (soundRef.current) playTone(220, 0.4, 'sawtooth', 0.14, 0, 45)
               break
             }
           }
@@ -313,7 +291,7 @@ export function AetherRuinsGame({ quality, sound }: Props) {
         player.rotation.y = Math.sin(now * 0.0012) * 0.35
       }
 
-      renderer.render(scene, camera)
+      stage.render(dt)
     }
 
     resetWorld()
@@ -323,6 +301,7 @@ export function AetherRuinsGame({ quality, sound }: Props) {
       cancelAnimationFrame(raf)
       ro.disconnect()
       window.removeEventListener('keydown', onKeyDown)
+      stage.dispose()
       ctx.dispose()
     }
   }, [quality])
@@ -348,25 +327,29 @@ export function AetherRuinsGame({ quality, sound }: Props) {
         </div>
       </div>
 
-      {phase === 'playing' && (
-        <div className="absolute inset-x-4 bottom-4 flex items-center justify-between gap-2 md:hidden">
+      {phase === 'playing' && !touch && (
+        <p className="pointer-events-none absolute inset-x-0 bottom-3 text-center text-xs text-white/75">A / ← left · D / → right · Space / W jump (press twice to double-jump)</p>
+      )}
+
+      {phase === 'playing' && touch && (
+        <div className="absolute inset-x-4 bottom-4 flex items-center justify-between gap-2">
           <button
             type="button"
-            onClick={() => (laneRef.current = Math.max(-1, laneRef.current - 1))}
+            onPointerDown={() => (laneRef.current = Math.max(-1, laneRef.current - 1))}
             className="rounded-2xl border border-white/20 bg-black/60 px-6 py-3.5 text-sm font-bold text-white backdrop-blur active:scale-95"
           >
             ◀
           </button>
           <button
             type="button"
-            onClick={() => jumpFnRef.current()}
+            onPointerDown={() => jumpFnRef.current()}
             className="flex-1 rounded-2xl border border-amber-400/40 bg-amber-500/20 py-3.5 text-sm font-bold text-amber-200 backdrop-blur active:scale-95"
           >
             Jump (2x)
           </button>
           <button
             type="button"
-            onClick={() => (laneRef.current = Math.min(1, laneRef.current + 1))}
+            onPointerDown={() => (laneRef.current = Math.min(1, laneRef.current + 1))}
             className="rounded-2xl border border-white/20 bg-black/60 px-6 py-3.5 text-sm font-bold text-white backdrop-blur active:scale-95"
           >
             ▶

@@ -8,6 +8,7 @@ import {
   saveBestScore,
   type PbrQuality,
 } from '../../lib/games/pbrEngine'
+import { makeStage } from './gameStage'
 
 interface Props {
   quality: PbrQuality
@@ -31,50 +32,26 @@ export function SkyFlap3DGame({ quality, sound }: Props) {
 
     const ctx = createPbrContext(el, quality, 50)
     const { scene, camera, renderer } = ctx
-    scene.background = new THREE.Color('#070b17')
-    scene.fog = new THREE.FogExp2('#070b17', 0.025)
+    scene.fog = new THREE.FogExp2('#8a4f55', 0.012)
+    const stage = makeStage(ctx, quality === 'ultra')
+    stage.addWater(-4.5)
 
     camera.position.set(0, 1.2, 13.5)
     camera.lookAt(1.5, 0.5, 0)
 
-    scene.add(new THREE.HemisphereLight('#93c5fd', '#0f172a', 0.9))
-    const sun = new THREE.DirectionalLight('#ffffff', 2.2)
-    sun.position.set(8, 14, 10)
-    if (quality === 'ultra') {
-      sun.castShadow = true
-      sun.shadow.mapSize.set(1024, 1024)
-    }
-    scene.add(sun)
-
-    // Reflective Water Floor
-    const floorMat = new THREE.MeshPhysicalMaterial({
-      color: '#0b162c',
-      metalness: 0.78,
-      roughness: 0.09,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.05,
-      envMapIntensity: 2.0,
-    })
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(120, 40), floorMat)
-    floor.rotation.x = -Math.PI / 2
-    floor.position.y = -4.5
-    floor.receiveShadow = true
-    scene.add(floor)
-
     // Articulated 3D Cyber-Bird Model
     const bird = new THREE.Group()
-    const goldMat = new THREE.MeshPhysicalMaterial({
+    const goldMat = new THREE.MeshStandardMaterial({
       color: '#facc15',
-      metalness: 0.85,
+      metalness: 0.45,
       roughness: 0.16,
-      clearcoat: 1.0,
-      envMapIntensity: 1.8,
+      envMapIntensity: 0.5,
     })
     const visorMat = new THREE.MeshStandardMaterial({
       color: '#38bdf8',
       emissive: '#38bdf8',
       emissiveIntensity: 2.2,
-      metalness: 0.8,
+      metalness: 0.45,
       roughness: 0.1,
     })
     const beakMat = new THREE.MeshStandardMaterial({
@@ -104,50 +81,50 @@ export function SkyFlap3DGame({ quality, sound }: Props) {
     wingR.position.z = -0.48
     bird.add(wingL, wingR)
 
-    const birdLight = new THREE.PointLight('#facc15', 1.8, 8)
-    bird.add(birdLight)
     bird.position.set(-2.5, 0.5, 0)
     scene.add(bird)
 
     // Brushed-Emerald PBR Pillars
     const pipeTex = makeBrushedMetalTextures('#15803d', '#22c55e')
-    const pipeMat = new THREE.MeshPhysicalMaterial({
+    const pipeMat = new THREE.MeshStandardMaterial({
       map: pipeTex.map,
       roughnessMap: pipeTex.roughnessMap,
-      metalness: 0.72,
+      metalness: 0.45,
       roughness: 0.2,
-      clearcoat: 0.9,
-      envMapIntensity: 1.6,
+      envMapIntensity: 0.5,
     })
 
     interface PipePair {
       group: THREE.Group
       gapY: number
+      half: number
       passed: boolean
     }
     const pipes: PipePair[] = []
-    const GAP_HALF = 1.65
 
     const spawnPipe = (xPos: number) => {
       const gapY = (Math.random() - 0.5) * 3.8
+      const half = Math.max(1.3, 1.75 - curScore * 0.00015) // gap narrows as you score
       const group = new THREE.Group()
       const top = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 11, 24), pipeMat)
-      top.position.y = gapY + GAP_HALF + 5.5
+      top.position.y = gapY + half + 5.5
       top.castShadow = true
       const bot = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 11, 24), pipeMat)
-      bot.position.y = gapY - GAP_HALF - 5.5
+      bot.position.y = gapY - half - 5.5
       bot.castShadow = true
       group.add(top, bot)
       group.position.x = xPos
       scene.add(group)
-      pipes.push({ group, gapY, passed: false })
+      pipes.push({ group, gapY, half, passed: false })
     }
 
     let velY = 0
     let curScore = 0
     let flapAnim = 0
+    let overAt = 0
 
     const resetWorld = () => {
+      curScore = 0
       for (const p of pipes) scene.remove(p.group)
       pipes.length = 0
       bird.position.set(-2.5, 0.5, 0)
@@ -159,6 +136,7 @@ export function SkyFlap3DGame({ quality, sound }: Props) {
     }
 
     const doFlap = () => {
+      if (phaseRef.current === 'over' && performance.now() - overAt < 600) return // no accidental retry
       if (phaseRef.current !== 'playing') {
         resetWorld()
         phaseRef.current = 'playing'
@@ -166,11 +144,13 @@ export function SkyFlap3DGame({ quality, sound }: Props) {
       }
       velY = 7.4
       flapAnim = 1
+      stage.burst(bird.position.x - 0.5, bird.position.y - 0.2, 0, '#fde68a', 10)
       if (soundRef.current) playTone(540, 0.08, 'sine', 0.07)
     }
     flapFnRef.current = doFlap
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.repeat) return
       if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
         e.preventDefault()
         doFlap()
@@ -184,14 +164,24 @@ export function SkyFlap3DGame({ quality, sound }: Props) {
       camera.aspect = w / h
       camera.updateProjectionMatrix()
       renderer.setSize(w, h)
+      stage.resize(w, h)
     })
     ro.observe(el)
+
+    const crash = () => {
+      phaseRef.current = 'over'
+      overAt = performance.now()
+      setPhase('over')
+      setBest(saveBestScore('sky-flap-3d', curScore))
+      stage.burst(bird.position.x, bird.position.y, 0, '#f97316', 60)
+      if (soundRef.current) playTone(220, 0.4, 'sawtooth', 0.14, 0, 45)
+    }
 
     let last = performance.now()
     let raf = 0
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick)
-      const dt = Math.min((now - last) / 1000, 0.05)
+      const dt = THREE.MathUtils.clamp((now - last) / 1000, 0, 0.05)
       last = now
 
       if (phaseRef.current === 'playing') {
@@ -206,19 +196,16 @@ export function SkyFlap3DGame({ quality, sound }: Props) {
 
         for (let i = pipes.length - 1; i >= 0; i--) {
           const p = pipes[i]
-          p.group.position.x -= 4.8 * dt
+          p.group.position.x -= Math.min(8, 4.8 + curScore * 0.0008) * dt
           if (!p.passed && p.group.position.x < bird.position.x) {
             p.passed = true
-            curScore++
+            curScore += 100
             setScore(curScore)
             if (soundRef.current) playTone(760, 0.09, 'triangle', 0.07)
           }
           if (Math.abs(p.group.position.x - bird.position.x) < 1.02) {
-            if (bird.position.y + 0.38 > p.gapY + GAP_HALF || bird.position.y - 0.38 < p.gapY - GAP_HALF) {
-              phaseRef.current = 'over'
-              setPhase('over')
-              setBest(saveBestScore('sky-flap-3d', curScore))
-              if (soundRef.current) playTone(150, 0.25, 'sawtooth', 0.1)
+            if (bird.position.y + 0.38 > p.gapY + p.half || bird.position.y - 0.38 < p.gapY - p.half) {
+              crash()
               break
             }
           }
@@ -230,19 +217,14 @@ export function SkyFlap3DGame({ quality, sound }: Props) {
           }
         }
 
-        if (bird.position.y < -4.0 || bird.position.y > 5.8) {
-          phaseRef.current = 'over'
-          setPhase('over')
-          setBest(saveBestScore('sky-flap-3d', curScore))
-          if (soundRef.current) playTone(150, 0.25, 'sawtooth', 0.1)
-        }
+        if (phaseRef.current === 'playing' && (bird.position.y < -4.0 || bird.position.y > 5.8)) crash()
       } else if (phaseRef.current === 'ready') {
         bird.position.y = 0.5 + Math.sin(now * 0.004) * 0.35
         wingL.rotation.x = Math.sin(now * 0.012) * 0.45
         wingR.rotation.x = -wingL.rotation.x
       }
 
-      renderer.render(scene, camera)
+      stage.render(dt)
     }
 
     resetWorld()
@@ -252,6 +234,7 @@ export function SkyFlap3DGame({ quality, sound }: Props) {
       cancelAnimationFrame(raf)
       ro.disconnect()
       window.removeEventListener('keydown', onKeyDown)
+      stage.dispose()
       ctx.dispose()
     }
   }, [quality])
@@ -283,7 +266,7 @@ export function SkyFlap3DGame({ quality, sound }: Props) {
             </h3>
             <p className="text-xs text-white/80">
               {phase === 'ready'
-                ? 'Click, tap, or press Space to flap through reflective emerald pillars.'
+                ? 'Desktop: Space, W, ↑ or click to flap. Mobile: tap. Pillars speed up as you score.'
                 : `Score: ${score} · Best: ${best} · Click or press Space to retry`}
             </p>
           </div>

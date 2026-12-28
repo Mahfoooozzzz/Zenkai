@@ -146,7 +146,7 @@ const GradeShader = {
 }
 
 // Procedural evening sky: atmosphere gradient, sun with halo, drifting clouds, early stars
-function makeSky() {
+export function makeSky() {
   const uniforms = { sunDir: { value: new THREE.Vector3() }, uTime: { value: 0 } }
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(200, 32, 20), new THREE.ShaderMaterial({
     uniforms,
@@ -180,7 +180,7 @@ function makeSky() {
   return { mesh, uniforms }
 }
 /** Direction of the sun; swings as the road heading changes. */
-function sunAt(out: THREE.Vector3, heading: number) {
+export function sunAt(out: THREE.Vector3, heading: number) {
   const az = -0.28 - heading, el = 0.21
   return out.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el))
 }
@@ -262,7 +262,7 @@ function makeCarFactory(envMap: THREE.Texture | null) {
 }
 
 /** GPU particles: motion is computed in the vertex shader, CPU only writes at spawn. */
-function makeParticles(count = 500) {
+export function makeParticles(count = 500) {
   const geo = new THREE.BufferGeometry()
   const attr = (n: number) => new THREE.BufferAttribute(new Float32Array(count * n), n).setUsage(THREE.DynamicDrawUsage)
   const pos = attr(3), vel = attr(3), col = attr(3), birth = attr(2)
