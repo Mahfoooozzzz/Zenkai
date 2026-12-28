@@ -74,8 +74,8 @@ export default function MovieWatchPage() {
     return () => window.clearTimeout(t)
   }, [awardWatch, type])
 
-  // Strict 4-server priority: 1. HDPlay4u, 2. MovieBox, 3. VidRock, 4. FM FTP (no other embed servers)
-  const list = (providers.data ?? []).filter((p) => p.id === 'moviebox')
+  // Strict 3-server priority: 1. HDPlay4u, 2. VidRock, 3. FM FTP (no other embed servers)
+  const list: NonNullable<typeof providers.data> = []
   const [webServers, setWebServers] = useState<WebScannedServer[]>([])
   const [scanningWeb, setScanningWeb] = useState(false)
 
@@ -84,7 +84,7 @@ export default function MovieWatchPage() {
     const ctrl = new AbortController()
     setWebServers([])
     setScanningWeb(true)
-    const ORDER: Record<string, number> = { 'web:hdplay4u': 0, 'web:vidrock': 2, 'web:fmftp': 3 }
+    const ORDER: Record<string, number> = { 'web:hdplay4u': 0, 'web:vidrock': 1, 'web:fmftp': 2 }
     void scanWebMovieServers({
       tmdbId: id,
       imdbId: details.data.imdbId,
@@ -113,14 +113,13 @@ export default function MovieWatchPage() {
   const explicitWeb = requestedP?.startsWith('web:') ?? false
   const providerId = activeWebServer?.id
     ?? (explicitWeb ? requestedP : null)
-    ?? (requestedP === 'moviebox' ? 'moviebox' : null)
     ?? fallbackWeb?.id
-    ?? (scanningWeb ? 'web:hdplay4u' : list[0]?.id)
+    ?? 'web:hdplay4u'
   const effectiveWebServer = activeWebServer ?? (providerId === fallbackWeb?.id ? fallbackWeb : null)
   const provider = effectiveWebServer
     ? { id: effectiveWebServer.id, label: effectiveWebServer.name, tags: effectiveWebServer.tags }
     : list.find((p) => p.id === providerId)
-  const isMovieBoxVariant = providerId === 'moviebox' && !effectiveWebServer
+  const isMovieBoxVariant = false
   const isWebDirect = Boolean(effectiveWebServer) || Boolean(providerId?.startsWith('web:'))
   const isMovieBox = isWebDirect || isMovieBoxVariant || Boolean(providerId && DIRECT_MOVIE_SERVER_IDS.has(providerId)) || Boolean(provider?.tags?.includes('Direct'))
 
@@ -351,11 +350,8 @@ export default function MovieWatchPage() {
 
   const serverOpts = [
     { id: 'web:hdplay4u', name: 'HDPlay4u', label: statusFor(hdplaySrv, 'Priority 1 · Direct HLS'), tags: ['HLS', 'Multi-Audio'] },
-    ...(list.length > 0
-      ? list.map((p) => ({ id: p.id, name: 'MovieBox', label: 'Priority 2 · Direct Multi-Audio', tags: ['Direct', '4K'] as string[] }))
-      : [{ id: 'moviebox', name: 'MovieBox', label: 'Priority 2 · Direct Multi-Audio', tags: ['Direct', '4K'] as string[] }]),
-    { id: 'web:vidrock', name: 'VidRock', label: statusFor(vidrockSrv, 'Priority 3 · Direct HLS'), tags: ['HLS', 'Fast'] },
-    { id: 'web:fmftp', name: 'FM FTP', label: statusFor(fmftpSrv, 'Priority 4 · Direct MP4/MKV'), tags: ['Direct', 'MP4/MKV'] },
+    { id: 'web:vidrock', name: 'VidRock', label: statusFor(vidrockSrv, 'Priority 2 · Direct HLS'), tags: ['HLS', 'Fast'] },
+    { id: 'web:fmftp', name: 'FM FTP', label: statusFor(fmftpSrv, 'Priority 3 · Direct MP4/MKV'), tags: ['Direct', 'MP4/MKV'] },
   ]
   const hrefFor = (n: number) => {
     const q = new URLSearchParams(params)
@@ -520,13 +516,9 @@ export default function MovieWatchPage() {
                   <TriangleAlert className="mx-auto size-8 text-amber-400" />
                   <p className="text-sm font-semibold">Show unavailable on {serverOpts.find((s) => s.id === providerId)?.name ?? 'this server'}.</p>
                   <div className="flex flex-wrap items-center justify-center gap-2">
-                    {webServers[0] ? (
+                    {webServers[0] && (
                       <button type="button" onClick={() => pick(webServers[0].id)} className="rounded-full bg-white px-5 py-2 text-xs font-semibold text-black transition active:scale-95">
                         Switch to {webServers[0].name}
-                      </button>
-                    ) : (
-                      <button type="button" onClick={() => pick('moviebox')} className="rounded-full bg-white px-5 py-2 text-xs font-semibold text-black transition active:scale-95">
-                        Try MovieBox
                       </button>
                     )}
                   </div>
