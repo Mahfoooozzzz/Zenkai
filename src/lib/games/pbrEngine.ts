@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
+import { syncGameHighScore } from './gameLeaderboard'
 
 export type PbrQuality = 'ultra' | 'balanced'
 
@@ -576,5 +577,6 @@ export function saveBestScore(gameId: string, score: number): number {
   try {
     localStorage.setItem(`zk:game:best:${gameId}`, String(best))
   } catch {}
+  void syncGameHighScore(gameId, best)
   return best
 }
