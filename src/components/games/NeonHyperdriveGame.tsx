@@ -145,6 +145,46 @@ const GradeShader = {
       gl_FragColor = vec4(c, 1.0); }`,
 }
 
+// Procedural evening sky: atmosphere gradient, sun with halo, drifting clouds, early stars
+function makeSky() {
+  const uniforms = { sunDir: { value: new THREE.Vector3() }, uTime: { value: 0 } }
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(200, 32, 20), new THREE.ShaderMaterial({
+    uniforms,
+    side: THREE.BackSide,
+    depthWrite: false,
+    vertexShader: `varying vec3 v; void main() { v = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform vec3 sunDir; uniform float uTime; varying vec3 v;
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y); }
+      float fbm(vec2 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * noise(p); p *= 2.03; a *= 0.5; } return s; }
+      void main() {
+        vec3 d = normalize(v);
+        float h = max(d.y, 0.0), mu = max(dot(d, sunDir), 0.0);
+        vec3 sky = mix(vec3(0.22, 0.2, 0.3), vec3(0.015, 0.05, 0.17), pow(h, 0.45));
+        sky = mix(sky, vec3(0.95, 0.36, 0.1), exp(-h * 7.0) * (0.35 + 0.65 * pow(mu, 3.0)));
+        sky += vec3(1.0, 0.55, 0.2) * (pow(mu, 12.0) * 0.25 + pow(mu, 300.0) * 1.2);
+        sky += step(0.9975, hash(floor(d.xz / (d.y + 0.3) * 260.0))) * smoothstep(0.35, 0.8, h) * 0.6;
+        float disc = smoothstep(0.99925, 0.99955, mu);
+        sky = mix(sky, vec3(9.0, 5.5, 2.5), disc);
+        vec2 uv = d.xz / (h + 0.12) * 1.3 + vec2(uTime * 0.008, 0.0);
+        float c = smoothstep(0.48, 0.78, fbm(uv)) * smoothstep(0.02, 0.15, h);
+        vec3 cloud = mix(vec3(0.09, 0.07, 0.14), vec3(1.1, 0.5, 0.25), pow(mu, 4.0) * 0.8 + exp(-h * 5.0) * 0.4);
+        cloud += vec3(1.2, 0.7, 0.35) * pow(mu, 40.0) * (1.0 - smoothstep(0.55, 0.85, fbm(uv)));
+        gl_FragColor = vec4(mix(sky, cloud, c * 0.85), 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  }))
+  mesh.frustumCulled = false
+  return { mesh, uniforms }
+}
+/** Direction of the sun; swings as the road heading changes. */
+function sunAt(out: THREE.Vector3, heading: number) {
+  const az = -0.28 - heading, el = 0.21
+  return out.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el))
+}
+
 function makeCarFactory(envMap: THREE.Texture | null) {
   const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial(o)
   const flake = canvasTex(128, (c, n) => {
@@ -312,37 +352,29 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
 
     const ctx = createPbrContext(el, quality, 60)
     const { scene, camera, renderer } = ctx
-    const envMap = scene.environment
     scene.environment = null // reflections on car parts only
     renderer.toneMappingExposure = 1
-    scene.background = new THREE.Color('#2b1b33')
-    scene.fog = new THREE.FogExp2('#3a2440', 0.011)
+    scene.fog = new THREE.FogExp2('#8a4f55', 0.0085)
     const high = quality === 'ultra'
-    const sky = new THREE.Mesh(new THREE.SphereGeometry(240, 24, 12), new THREE.ShaderMaterial({
-      side: THREE.BackSide,
-      depthWrite: false,
-      vertexShader: `varying vec3 v; void main() { v = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-      fragmentShader: `varying vec3 v; void main() { float h = max(normalize(v).y, 0.0);
-        vec3 c = mix(vec3(0.042, 0.018, 0.051), vec3(0.6, 0.18, 0.06), exp(-h * 9.0));
-        gl_FragColor = vec4(mix(c, vec3(0.004, 0.008, 0.03), smoothstep(0.2, 0.8, h)), 1.0);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`,
-    }))
-    scene.add(sky)
+    const sky = makeSky()
+    sunAt(sky.uniforms.sunDir.value, 0)
+    scene.add(sky.mesh)
+    // Car reflections come from the same sky
+    const skyScene = new THREE.Scene()
+    skyScene.add(sky.mesh.clone())
+    const skyEnv = ctx.pmrem.fromScene(skyScene, 0.02, 0.1, 500)
+    const envMap = skyEnv.texture
 
     // One sun, plus a faint ambient fill so shadowed sides are not black
-    scene.add(new THREE.AmbientLight('#8c9ccf', 0.55))
-    const sun = new THREE.DirectionalLight('#ffd2a1', 2.4)
-    sun.position.set(-18, 24, 12)
+    scene.add(new THREE.AmbientLight('#8c9ccf', 0.85))
+    const sun = new THREE.DirectionalLight('#ffb470', 2.6)
+    sun.position.copy(sky.uniforms.sunDir.value).multiplyScalar(60)
     sun.castShadow = high
     sun.shadow.mapSize.set(1024, 1024)
     Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 30, bottom: -20 })
     sun.shadow.bias = -0.0005
     scene.add(sun)
-    const sunDisc = new THREE.Mesh(new THREE.CircleGeometry(9, 24), new THREE.MeshBasicMaterial({ color: '#fdba74', fog: false }))
-    sunDisc.position.set(-30, 26, -200)
-    scene.add(sunDisc)
+
 
     // Road, kerbs, rails and ground are ribbons bent to the track every frame
     const ROWS = 110, STEP = 1.7, BACK = 14
@@ -629,7 +661,7 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
     let last = performance.now(), raf = 0
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick)
-      const dt = Math.min((now - last) / 1000, 0.05)
+      const dt = THREE.MathUtils.clamp((now - last) / 1000, 0, 0.05)
       last = now
       if (pausedRef.current) {
         audio.update(false, 0, false, false)
@@ -769,7 +801,9 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
 
       for (const update of ribbons) update()
       updateScenery()
-      sunDisc.position.x += (-30 - roadDX(dist) * 180 - sunDisc.position.x) * 0.1 // sky swings in turns
+      sunAt(sky.uniforms.sunDir.value, Math.atan(roadDX(dist)))
+      sun.position.copy(sky.uniforms.sunDir.value).multiplyScalar(60)
+      sky.uniforms.uTime.value += dt
 
       const mode = camModeRef.current
       const jitter = shake > 0 ? (Math.random() - 0.5) * 0.3 : 0
@@ -777,6 +811,7 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
       else if (mode === 'hood') camera.position.set(carX + jitter, lift + 1.45, -0.4)
       else if (mode === 'chase') camera.position.lerp(camTarget.set(carX * 0.7 + jitter, 3.1 + lift * 0.6, 7), 0.15)
       else camera.position.set(carX + Math.sin(now * 0.0005) * 5.5, 2.6 + lift, 6)
+      sky.mesh.position.copy(camera.position)
       const ahead = mode === 'cinematic' ? 3 : 16
       camera.lookAt(carX + (roadX(dist + ahead) - roadX(dist) - roadDX(dist) * ahead) * 0.6, lift * 0.5 + 0.8 + (roadY(dist + ahead) - ground) * 0.6, -ahead)
       camera.fov += ((boosting ? 72 : 60) - camera.fov) * 0.08
@@ -803,6 +838,7 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
       grade.dispose()
       composer?.dispose()
       if (water instanceof Reflector) water.dispose()
+      skyEnv.dispose()
       ctx.dispose()
     }
   }, [quality])

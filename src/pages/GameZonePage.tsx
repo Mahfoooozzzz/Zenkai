@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Component, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Compass, Gamepad2, Maximize2, Minimize2, Sparkles, Trophy, Volume2, VolumeX, Zap } from 'lucide-react'
 import { AetherRuinsGame } from '../components/games/AetherRuinsGame'
 import { NeonHyperdriveGame } from '../components/games/NeonHyperdriveGame'
@@ -49,6 +49,18 @@ const GAMES: GameMeta[] = [
   },
 ]
 
+/** A game that fails shows its error here instead of taking down the whole page. */
+class GameBoundary extends Component<{ children: ReactNode }, { error: string }> {
+  state = { error: '' }
+  static getDerivedStateFromError(e: unknown) {
+    return { error: e instanceof Error ? e.message : String(e) }
+  }
+  render() {
+    if (!this.state.error) return this.props.children
+    return <p className="grid h-full place-items-center p-6 text-center text-sm text-white">Game failed to start: {this.state.error}</p>
+  }
+}
+
 export default function GameZonePage() {
   const [selected, setSelected] = useState<GameId>('neon-hyperdrive')
   const [category, setCategory] = useState<Category>('all')
@@ -83,7 +95,7 @@ export default function GameZonePage() {
   return (
     <main className="mx-auto max-w-7xl px-4 pb-28 pt-24 sm:px-6 md:pb-20">
       {/* Header */}
-      <div onContextMenu={(e) => e.preventDefault()} style={{ userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none', WebkitTapHighlightColor: 'transparent' }} className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="mb-1.5 inline-flex items-center gap-1.5 eyebrow text-accent">
             <Gamepad2 className="size-3.5" /> Zenkai Arcade &amp; Adventure
@@ -163,10 +175,12 @@ export default function GameZonePage() {
           </div>
         </div>
 
-        <div className={cn('w-full bg-black', isFullscreen ? 'h-[calc(100vh-58px)]' : 'aspect-[16/10] min-h-[360px] max-h-[640px]')}>
-          {selected === 'neon-hyperdrive' && <NeonHyperdriveGame key={`nh-${quality}`} quality={quality} sound={sound} />}
-          {selected === 'aether-ruins' && <AetherRuinsGame key={`ar-${quality}`} quality={quality} sound={sound} />}
-          {selected === 'sky-flap-3d' && <SkyFlap3DGame key={`sf-${quality}`} quality={quality} sound={sound} />}
+        <div onContextMenu={(e) => e.preventDefault()} style={{ userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none', WebkitTapHighlightColor: 'transparent' }} className={cn('w-full bg-black', isFullscreen ? 'h-[calc(100vh-58px)]' : 'aspect-[16/10] min-h-[360px] max-h-[640px]')}>
+          <GameBoundary key={`${selected}-${quality}`}>
+            {selected === 'neon-hyperdrive' && <NeonHyperdriveGame key={`nh-${quality}`} quality={quality} sound={sound} />}
+            {selected === 'aether-ruins' && <AetherRuinsGame key={`ar-${quality}`} quality={quality} sound={sound} />}
+            {selected === 'sky-flap-3d' && <SkyFlap3DGame key={`sf-${quality}`} quality={quality} sound={sound} />}
+          </GameBoundary>
         </div>
       </section>
 
