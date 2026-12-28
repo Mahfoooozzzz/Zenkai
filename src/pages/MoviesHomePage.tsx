@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Compass, Search, X } from 'lucide-react'
 import { BookGrid } from '../components/BookGrid'
 import { BookRow } from '../components/BookRow'
+import { MovieContinueRow } from '../components/ContinueRow'
 import { ErrorState } from '../components/ErrorState'
 import { Marquee } from '../components/Marquee'
 import { MovieHero } from '../components/MovieHero'
@@ -77,6 +78,7 @@ export default function MoviesHomePage() {
           <ErrorState message="Couldn't reach the movie database. Check your connection and try again." onRetry={data.reload} />
         ) : (
           <>
+            <MovieContinueRow />
             <BookRow eyebrow="Right now" title="Trending Movies" items={data.data?.hero?.map(toMovieCard)} loading={data.loading} ranked />
             {SHELVES.map((s, n) => (
               <BookRow key={s.title} eyebrow={s.eyebrow} title={s.title} items={data.data?.rows[n]?.map(toMovieCard)} loading={data.loading} ranked={s.ranked} />

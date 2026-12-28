@@ -1,4 +1,5 @@
 import { toast } from '../lib/toast'
+import { touchMovieHistory } from '../lib/library'
 import { recordProgressionActivity } from '../lib/ascension/ascensionStore'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -439,7 +440,24 @@ export default function MovieWatchPage() {
                 availableEpisodes={type === 'tv' ? lastEp : 1}
                 animeId={id}
                 isTmdb
-                onProgress={(pos, dur) => { if (dur > 0 && pos / dur >= 0.8) awardWatch() }}
+                onProgress={(pos, dur) => {
+                  if (dur > 0 && pos / dur >= 0.8) awardWatch()
+                  if (details.data?.title && (pos > 3 || dur > 0)) {
+                    touchMovieHistory({
+                      id,
+                      type,
+                      title: details.data.title,
+                      image: details.data.poster ? img(details.data.poster, 'w500') : null,
+                      year: details.data.year,
+                      season: type === 'tv' ? season : 1,
+                      episode: type === 'tv' ? episode : 1,
+                      epTitle: type === 'tv' ? epName : undefined,
+                      server: providerId || 'web:hdplay4u',
+                      pos,
+                      dur,
+                    })
+                  }
+                }}
                 format={type === 'movie' ? 'MOVIE' : 'TV'}
                 streamFormat={activeStream?.format || activeResult?.format}
                 onAudioTracks={(tracks, active) => setPlayerAudio({ tracks, active })}

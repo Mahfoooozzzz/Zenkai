@@ -105,9 +105,26 @@ export function cell<T>(key: string, empty: T) {
   return { get, set, subscribe }
 }
 
+export interface MovieHistoryItem {
+  id: number
+  type: 'movie' | 'tv'
+  title: string
+  image: string | null
+  year?: string | null
+  season: number
+  episode: number
+  epTitle?: string
+  server: string
+  pos: number
+  dur: number
+  t: number
+}
+
 const emptyHistory: HistoryItem[] = []
+const emptyMovieHistory: MovieHistoryItem[] = []
 const emptyList: ListItem[] = []
 const history = cell<HistoryItem[]>('zk:history', emptyHistory)
+const movieHistory = cell<MovieHistoryItem[]>('zk:movie_history', emptyMovieHistory)
 const list = cell<ListItem[]>('zk:list', emptyList)
 const prefs = cell<Prefs>('zk:prefs', {})
 
@@ -220,6 +237,43 @@ export function removeHistory(id: number) {
   const nid = Number(id)
   history.set(hist().filter((h) => Number(h.id) !== nid))
   autoSyncWatchlist()
+}
+
+export const useMovieHistory = () => {
+  const raw = useSyncExternalStore(movieHistory.subscribe, movieHistory.get)
+  const arr = isArr(raw, emptyMovieHistory)
+  const seen = new Set<string>()
+  const out: MovieHistoryItem[] = []
+  for (const item of arr.slice().sort((a, b) => (Number(b.t) || 0) - (Number(a.t) || 0))) {
+    const id = Number(item.id)
+    const key = `${item.type}:${id}`
+    if (!id || seen.has(key)) continue
+    seen.add(key)
+    out.push({ ...item, id })
+  }
+  return out
+}
+
+export function touchMovieHistory(item: Omit<MovieHistoryItem, 't'>) {
+  const mid = Number(item.id)
+  if (!mid) return
+  const arr = isArr(movieHistory.get(), emptyMovieHistory)
+  const existing = arr.find((h) => Number(h.id) === mid && h.type === item.type)
+  const next: MovieHistoryItem = {
+    ...item,
+    id: mid,
+    pos: item.pos || (existing?.season === item.season && existing?.episode === item.episode ? existing.pos : 0),
+    dur: item.dur || (existing?.season === item.season && existing?.episode === item.episode ? existing.dur : 0),
+    t: Date.now(),
+  }
+  const rest = arr.filter((h) => !(Number(h.id) === mid && h.type === item.type))
+  movieHistory.set([next, ...rest].slice(0, MAX_HISTORY))
+}
+
+export function removeMovieHistory(id: number, type: 'movie' | 'tv') {
+  const nid = Number(id)
+  const arr = isArr(movieHistory.get(), emptyMovieHistory)
+  movieHistory.set(arr.filter((h) => !(Number(h.id) === nid && h.type === type)))
 }
 
 /** Episode finished: queue up the next one, or finish the series. */

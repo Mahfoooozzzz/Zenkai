@@ -1,7 +1,7 @@
 import { Img } from './Img'
 import { Link } from 'react-router-dom'
 import { Play, X } from 'lucide-react'
-import { removeHistory, useHistory, type HistoryItem } from '../lib/library'
+import { removeHistory, removeMovieHistory, useHistory, useMovieHistory, type HistoryItem, type MovieHistoryItem } from '../lib/library'
 import { cn } from '../lib/utils'
 
 const left = (h: HistoryItem) => {
@@ -30,7 +30,7 @@ function Card({ h }: { h: HistoryItem }) {
           style={{ backgroundColor: h.color ?? undefined }}
           className="relative aspect-[2/3] overflow-hidden rounded-2xl border border-border bg-card-2 group-focus-visible:ring-2 group-focus-visible:ring-accent"
         >
-          <Img src={h.image} alt={h.title} loading="lazy" decoding="async" draggable={false} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+          <Img src={h.image ?? undefined} alt={h.title} loading="lazy" decoding="async" draggable={false} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
           <div className="absolute inset-0 grid place-items-center bg-black/30 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
             <span className="grid size-12 place-items-center rounded-full bg-accent text-accent-fg">
               <Play className="size-5 fill-current" />
@@ -64,6 +64,76 @@ export function ContinueRow({ limit = 20, className = '' }: { limit?: number; cl
       <div className="no-scrollbar flex snap-x snap-proximity scroll-pl-4 gap-4 overflow-x-auto px-4 pb-4 pt-2 sm:scroll-pl-6 sm:gap-5 sm:px-6">
         {items.map((h) => (
           <Card key={h.id} h={h} />
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function MovieCard({ h }: { h: MovieHistoryItem }) {
+  const pct = h.dur > 0 ? Math.min(100, Math.round((h.pos / h.dur) * 100)) : 0
+  const isDone = h.dur > 0 && h.pos >= h.dur * 0.9
+  const qs = new URLSearchParams()
+  if (h.type === 'tv') {
+    qs.set('s', String(h.season || 1))
+    qs.set('e', String(h.episode || 1))
+  }
+  if (h.server) qs.set('p', h.server)
+  const href = `/movies/watch/${h.type}/${h.id}?${qs}`
+  const statusText = h.dur > 0 && h.pos >= h.dur * 0.9
+    ? 'Completed'
+    : h.dur > 0
+      ? `${Math.max(1, Math.ceil((h.dur - h.pos) / 60))}m left`
+      : h.year || 'Up next'
+
+  return (
+    <div className="group/card relative w-[148px] shrink-0 snap-start sm:w-[178px] lg:w-[196px]">
+      <button
+        type="button"
+        aria-label={`Remove ${h.title} from continue watching`}
+        title="Remove"
+        onClick={() => removeMovieHistory(h.id, h.type)}
+        className="absolute right-2 top-2 z-10 grid size-8 place-items-center rounded-full bg-black/70 text-white opacity-0 backdrop-blur transition hover:bg-accent hover:text-accent-fg focus-visible:opacity-100 group-hover/card:opacity-100 pointer-coarse:opacity-100"
+      >
+        <X className="size-4" />
+      </button>
+      <Link to={href} className="group block outline-none">
+        <div className="relative aspect-[2/3] overflow-hidden rounded-2xl border border-border bg-card-2 group-focus-visible:ring-2 group-focus-visible:ring-accent">
+          <Img src={h.image ?? undefined} alt={h.title} loading="lazy" decoding="async" draggable={false} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+          <div className="absolute inset-0 grid place-items-center bg-black/30 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+            <span className="grid size-12 place-items-center rounded-full bg-accent text-accent-fg">
+              <Play className="size-5 fill-current" />
+            </span>
+          </div>
+          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-3 pb-3 pt-8">
+            <span className="text-xs font-semibold text-white">
+              {h.type === 'tv' ? `S${h.season || 1} · E${h.episode || 1}` : 'Movie'}
+            </span>
+          </div>
+          <div className="absolute inset-x-0 bottom-0 h-1 bg-white/25" role="progressbar" aria-label="Playback progress" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+            <div className="h-full bg-accent" style={{ width: `${pct}%` }} />
+          </div>
+        </div>
+        <h3 className="mt-3 line-clamp-2 text-sm font-bold leading-snug transition-colors group-hover:text-accent">{h.title}</h3>
+        <p className={cn('mt-1 truncate text-xs', isDone ? 'font-semibold text-accent' : 'text-muted')}>{statusText}</p>
+      </Link>
+    </div>
+  )
+}
+
+/** "Continue watching" shelf for movies and TV series, newest first. */
+export function MovieContinueRow({ limit = 20, className = '' }: { limit?: number; className?: string }) {
+  const items = useMovieHistory().slice(0, limit)
+  if (items.length === 0) return null
+  return (
+    <section id="continue-movies" className={`mx-auto w-full max-w-7xl ${className}`}>
+      <div className="mb-5 px-4 sm:px-6">
+        <p className="mb-1 eyebrow text-accent">Pick up where you left off</p>
+        <h2 className="font-display text-2xl font-bold tracking-tight">Continue Watching</h2>
+      </div>
+      <div className="no-scrollbar flex snap-x snap-proximity scroll-pl-4 gap-4 overflow-x-auto px-4 pb-4 pt-2 sm:scroll-pl-6 sm:gap-5 sm:px-6">
+        {items.map((h) => (
+          <MovieCard key={`${h.type}:${h.id}`} h={h} />
         ))}
       </div>
     </section>
