@@ -113,16 +113,18 @@ export default function MovieWatchPage() {
   const requestedP = params.get('p') ?? readPref()
   const activeWebServer = webServers.find((w) => w.id === requestedP) ?? null
   const fallbackWeb = webServers[0] ?? null
+  const explicitWeb = requestedP?.startsWith('web:') ?? false
   const providerId = activeWebServer?.id
+    ?? (explicitWeb ? requestedP : null)
     ?? (requestedP === 'moviebox' ? 'moviebox' : null)
     ?? fallbackWeb?.id
-    ?? list[0]?.id
+    ?? (scanningWeb ? 'web:hdplay4u' : list[0]?.id)
   const effectiveWebServer = activeWebServer ?? (providerId === fallbackWeb?.id ? fallbackWeb : null)
   const provider = effectiveWebServer
     ? { id: effectiveWebServer.id, label: effectiveWebServer.name, tags: effectiveWebServer.tags }
     : list.find((p) => p.id === providerId)
-  const isMovieBoxVariant = providerId === 'moviebox'
-  const isWebDirect = Boolean(effectiveWebServer)
+  const isMovieBoxVariant = providerId === 'moviebox' && !effectiveWebServer
+  const isWebDirect = Boolean(effectiveWebServer) || Boolean(providerId?.startsWith('web:'))
   const isMovieBox = isWebDirect || isMovieBoxVariant || Boolean(providerId && DIRECT_MOVIE_SERVER_IDS.has(providerId)) || Boolean(provider?.tags?.includes('Direct'))
 
 
@@ -156,13 +158,11 @@ export default function MovieWatchPage() {
   })
   const [audioSel, setAudioSel] = useState<{ i: number } | null>(null)
 
-  // Direct stream extraction (Scanned Web Servers + MovieBox)
+  // Direct stream extraction (MovieBox only; scanned web servers use effectiveWebServer.result directly)
   const canResolveDirect = isWebDirect || sessionVerified || companion.apkConnected
   const mbStream = useAsync(
     () =>
-      effectiveWebServer
-        ? Promise.resolve(effectiveWebServer.result)
-        : canResolveDirect && isMovieBox && details.data?.title
+      !effectiveWebServer && !scanningWeb && isMovieBoxVariant && canResolveDirect && details.data?.title
         ? fetchMovieBoxStream({
             id,
             type,
@@ -170,15 +170,16 @@ export default function MovieWatchPage() {
             episode,
             title: details.data.title,
             year: details.data.year || undefined,
-            dubId: isMovieBoxVariant ? selectedDub : null,
+            dubId: selectedDub,
             imdbId: details.data.imdbId,
             regional: false,
             serverId: providerId,
             fresh: mbReload > 0,
           })
         : Promise.resolve(null),
-    [effectiveWebServer, canResolveDirect, isMovieBox, isMovieBoxVariant, type, id, season, episode, details.data?.title, details.data?.year, selectedDub, details.data?.imdbId, companion.apkConnected, companion.extensionInstalled, providerId, mbReload]
+    [effectiveWebServer?.id, scanningWeb, canResolveDirect, isMovieBoxVariant, type, id, season, episode, details.data?.title, details.data?.year, selectedDub, details.data?.imdbId, companion.apkConnected, companion.extensionInstalled, providerId, mbReload]
   )
+  const activeResult = effectiveWebServer ? effectiveWebServer.result : mbStream.data
 
   // Automatically retry once when Helper APK is active and hits a transient empty/error response
   useEffect(() => {
@@ -236,7 +237,7 @@ export default function MovieWatchPage() {
   })
   const isGuest = Boolean(party.room && !party.room.isHost)
 
-  const availableStreams = mbStream.data?.streams || []
+  const availableStreams = activeResult?.streams || []
   const activeStream = useMemo(() => {
     if (!availableStreams.length) return null
     if (selectedQuality) {
@@ -247,21 +248,21 @@ export default function MovieWatchPage() {
   }, [availableStreams, selectedQuality])
 
   // real intro / credits times (TheIntroDB); asked once the stream's length is known so the right release matches
-  const skipTimes = useMovieSkipTimes({ tmdbId: id, type, season, episode, duration: activeStream?.duration, on: isMovieBox && !!mbStream.data })
+  const skipTimes = useMovieSkipTimes({ tmdbId: id, type, season, episode, duration: activeStream?.duration, on: isMovieBox && !!activeResult })
 
   const activeStreamUrl = companion.apkConnected
-    ? (activeStream?.streamUrl || activeStream?.proxyStreamUrl || mbStream.data?.streamUrl || '')
+    ? (activeStream?.streamUrl || activeStream?.proxyStreamUrl || activeResult?.streamUrl || '')
     : companion.extensionInstalled
       ? (activeStream?.rawStreamUrl || activeStream?.url || activeStream?.streamUrl || '')
-      : (activeStream?.proxyStreamUrl || activeStream?.streamUrl || mbStream.data?.streamUrl || '')
-  const fallbackStreamUrl = activeStream?.proxyStreamUrl || mbStream.data?.proxyStreamUrl || ''
+      : (activeStream?.proxyStreamUrl || activeStream?.streamUrl || activeResult?.streamUrl || '')
+  const fallbackStreamUrl = activeStream?.proxyStreamUrl || activeResult?.proxyStreamUrl || ''
   
   const isMovie = type === 'movie'
-  const rawTitle = details.data?.title || mbStream.data?.title || 'Movie'
+  const rawTitle = details.data?.title || activeResult?.title || 'Movie'
   const releaseYear = details.data?.year || ''
 
   const computedDownloadFileName = useMemo(() => {
-    const q = activeStream?.quality || mbStream.data?.quality || 'HD'
+    const q = activeStream?.quality || activeResult?.quality || 'HD'
     const activeDub = dubs.find((d) => d.id === curDub)
     const dubTag = activeDub && activeDub.id !== 'default' ? `[${activeDub.label}]` : ''
     if (isMovie) {
@@ -269,11 +270,11 @@ export default function MovieWatchPage() {
     }
     const epTag = `S${String(season).padStart(2, '0')}E${String(episode).padStart(2, '0')}`
     return [rawTitle, epTag, dubTag, `[${q}].mp4`].filter(Boolean).join(' ').trim()
-  }, [isMovie, rawTitle, releaseYear, dubs, curDub, season, episode, activeStream?.quality, mbStream.data?.quality])
+  }, [isMovie, rawTitle, releaseYear, dubs, curDub, season, episode, activeStream?.quality, activeResult?.quality])
 
-  const activeDownloadFileName = computedDownloadFileName || activeStream?.downloadFileName || mbStream.data?.downloadFileName || 'video.mp4'
-  const activeRawUrl = activeStream?.rawStreamUrl || activeStream?.url || mbStream.data?.rawStreamUrl || ''
-  const activeDownloadUrl = activeStream?.downloadUrl || mbStream.data?.downloadUrl || ''
+  const activeDownloadFileName = computedDownloadFileName || activeStream?.downloadFileName || activeResult?.downloadFileName || 'video.mp4'
+  const activeRawUrl = activeStream?.rawStreamUrl || activeStream?.url || activeResult?.rawStreamUrl || ''
+  const activeDownloadUrl = activeStream?.downloadUrl || activeResult?.downloadUrl || ''
 
   const handleTriggerDownload = useCallback(() => {
     downloadMedia({
@@ -458,7 +459,7 @@ export default function MovieWatchPage() {
           </div>
         ) : isMovieBox ? (
           <>
-            {mbStream.data && (mbStream.data.streams?.length || 0) > 0 && (
+            {activeResult && (activeResult.streams?.length || 0) > 0 && (
               <CinePlayer
                 streamUrl={activeStreamUrl}
                 fallbackStreamUrl={fallbackStreamUrl}
@@ -471,10 +472,10 @@ export default function MovieWatchPage() {
                 isTmdb
                 onProgress={(pos, dur) => { if (dur > 0 && pos / dur >= 0.8) awardWatch() }}
                 format={type === 'movie' ? 'MOVIE' : 'TV'}
-                streamFormat={activeStream?.format || mbStream.data?.format}
+                streamFormat={activeStream?.format || activeResult?.format}
                 onAudioTracks={(tracks, active) => setPlayerAudio({ tracks, active })}
                 audioSel={audioSel}
-                directSubtitles={(mbStream.data.subtitles || []).map((s, idx) => ({
+                directSubtitles={(activeResult.subtitles || []).map((s, idx) => ({
                   id: s.id || `sub-${idx}`,
                   label: s.label,
                   lang: s.language || s.lang,
@@ -493,7 +494,7 @@ export default function MovieWatchPage() {
                   downloadFileName: s.downloadFileName || computedDownloadFileName,
                   rawUrl: s.rawStreamUrl || s.url,
                 }))}
-                currentQuality={activeStream?.quality || mbStream.data?.quality}
+                currentQuality={activeStream?.quality || activeResult?.quality}
                 onQualityChange={(q: { label: string }) => setSelectedQuality(q.label)}
                 downloadUrl={activeDownloadUrl}
                 downloadFileName={activeDownloadFileName}
@@ -537,7 +538,7 @@ export default function MovieWatchPage() {
                 }
               />
             )}
-            {(details.loading || mbStream.loading || (scanningWeb && !effectiveWebServer && providerId?.startsWith('web:'))) && !mbStream.data && !mbStream.error && (
+            {(details.loading || (!effectiveWebServer && mbStream.loading) || (scanningWeb && !effectiveWebServer && providerId?.startsWith('web:'))) && !activeResult && (!mbStream.error || effectiveWebServer) && (
               <div className="pointer-events-none absolute inset-0 grid place-items-center bg-black text-white/80">
                 <span className="flex items-center gap-3 text-sm">
                   <Loader2 className="size-5 animate-spin" /> {scanningWeb ? 'Scanning servers…' : `Resolving ${provider?.label ?? 'Direct'} stream…`}
@@ -563,7 +564,7 @@ export default function MovieWatchPage() {
                 </div>
               </div>
             )}
-            {(mbStream.error || (mbStream.data && (!mbStream.data.success || !mbStream.data.streams?.length))) && !mbStream.loading && (() => {
+            {!effectiveWebServer && !providerId?.startsWith('web:') && (mbStream.error || (mbStream.data && (!mbStream.data.success || !mbStream.data.streams?.length))) && !mbStream.loading && (() => {
               const rawMsg = mbStream.error?.message || mbStream.data?.error || `${provider?.label ?? 'Server'} stream not available for this title.`
               const needsHelper = rawMsg.startsWith('HELPER_APK_REQUIRED:')
               const cleanMsg = needsHelper ? rawMsg.replace('HELPER_APK_REQUIRED:', '') : rawMsg
