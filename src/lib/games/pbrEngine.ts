@@ -434,121 +434,132 @@ export function makeOrganicPbrMaps(baseRgb: [number, number, number], detailRgb:
   return { map: tex(aC, true), roughnessMap: tex(rC), normalMap: tex(nC) }
 }
 
-/** Tiny Web Audio synth for crisp arcade feedback without external audio files. */
-export function playTone(freq: number, duration = 0.08, type: OscillatorType = 'triangle', gain = 0.08) {
+// One shared AudioContext: browsers stop giving out new ones after a handful
+let sharedCtx: AudioContext | null = null
+function audioCtx(): AudioContext | null {
   try {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
-    if (!AudioCtx) return
-    const ctx = new AudioCtx()
-    const osc = ctx.createOscillator()
-    const g = ctx.createGain()
-    osc.type = type
-    osc.frequency.setValueAtTime(freq, ctx.currentTime)
-    g.gain.setValueAtTime(gain, ctx.currentTime)
-    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration)
-    osc.connect(g)
-    g.connect(ctx.destination)
-    osc.start()
-    osc.stop(ctx.currentTime + duration)
-    osc.onended = () => void ctx.close().catch(() => {})
-  } catch {}
+    const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
+    if (!Ctor) return null
+    sharedCtx ??= new Ctor()
+    if (sharedCtx.state === 'suspended') void sharedCtx.resume().catch(() => {})
+    return sharedCtx
+  } catch {
+    return null
+  }
 }
 
-/** Real-time Web Audio racing sound engine (continuous engine RPM hum, drift screech, nitro whoosh, crash thud). */
+export function playTone(freq: number, duration = 0.08, type: OscillatorType = 'triangle', gain = 0.08, delay = 0, endFreq = freq) {
+  const ctx = audioCtx()
+  if (!ctx) return
+  const t = ctx.currentTime + delay
+  const osc = ctx.createOscillator()
+  const g = ctx.createGain()
+  osc.type = type
+  osc.frequency.setValueAtTime(freq, t)
+  osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), t + duration)
+  g.gain.setValueAtTime(0.001, t)
+  g.gain.exponentialRampToValueAtTime(gain, t + 0.01)
+  g.gain.exponentialRampToValueAtTime(0.001, t + duration)
+  osc.connect(g).connect(ctx.destination)
+  osc.start(t)
+  osc.stop(t + duration + 0.02)
+}
+
+function noiseSource(ctx: AudioContext) {
+  const buf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
+  const data = buf.getChannelData(0)
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+  const src = ctx.createBufferSource()
+  src.buffer = buf
+  src.loop = true
+  return src
+}
+
+/** Engine with gear shifts, wind, boost roar, tyre screech, crash and pickup sounds. */
 export class RaceAudioEngine {
-  private ctx: AudioContext | null = null
-  private engOsc: OscillatorNode | null = null
-  private engGain: GainNode | null = null
-  private driftGain: GainNode | null = null
+  private nodes: { oscs: OscillatorNode[]; filter: BiquadFilterNode; engine: GainNode; wind: GainNode; boostG: GainNode; skid: GainNode; srcs: AudioBufferSourceNode[] } | null = null
   private enabled = true
 
   setEnabled(on: boolean) {
     this.enabled = on
-    if (!on && this.engGain && this.ctx) {
-      this.engGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.04)
-      this.driftGain?.gain.setTargetAtTime(0, this.ctx.currentTime, 0.04)
-    }
+    if (!on) this.update(false, 0, false, false)
   }
 
   start() {
-    if (this.ctx) return
-    try {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
-      if (!AudioCtx) return
-      const ctx = new AudioCtx()
-      this.ctx = ctx
-
-      const osc = ctx.createOscillator()
-      const filter = ctx.createBiquadFilter()
-      const gain = ctx.createGain()
-      osc.type = 'triangle'
-      osc.frequency.value = 55
-      filter.type = 'lowpass'
-      filter.frequency.value = 210
-      gain.gain.value = 0
-      osc.connect(filter)
-      filter.connect(gain)
-      gain.connect(ctx.destination)
-      osc.start()
-      this.engOsc = osc
-      this.engGain = gain
-
-      // Soft filtered white-noise for tire drift hiss
-      const bufSize = ctx.sampleRate
-      const noiseBuf = ctx.createBuffer(1, bufSize, ctx.sampleRate)
-      const data = noiseBuf.getChannelData(0)
-      for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1
-      const noise = ctx.createBufferSource()
-      noise.buffer = noiseBuf
-      noise.loop = true
-      const bp = ctx.createBiquadFilter()
-      bp.type = 'bandpass'
-      bp.frequency.value = 1100
-      bp.Q.value = 2.8
-      const dGain = ctx.createGain()
-      dGain.gain.value = 0
-      noise.connect(bp)
-      bp.connect(dGain)
-      dGain.connect(ctx.destination)
-      noise.start()
-      this.driftGain = dGain
-    } catch {}
+    const ctx = audioCtx()
+    if (!ctx || this.nodes) return
+    const gain = () => {
+      const g = ctx.createGain()
+      g.gain.value = 0
+      g.connect(ctx.destination)
+      return g
+    }
+    const filtered = (type: BiquadFilterType, freq: number, q: number) => {
+      const src = noiseSource(ctx), f = ctx.createBiquadFilter(), g = gain()
+      f.type = type
+      f.frequency.value = freq
+      f.Q.value = q
+      src.connect(f).connect(g)
+      src.start()
+      return { src, g }
+    }
+    const filter = ctx.createBiquadFilter()
+    const engine = gain()
+    filter.connect(engine)
+    const oscs = (['sawtooth', 'square'] as const).map((type) => {
+      const o = ctx.createOscillator()
+      o.type = type
+      o.connect(filter)
+      o.start()
+      return o
+    })
+    const wind = filtered('lowpass', 500, 0.5), boost = filtered('bandpass', 700, 0.8), skid = filtered('bandpass', 2400, 9)
+    this.nodes = { oscs, filter, engine, wind: wind.g, boostG: boost.g, skid: skid.g, srcs: [wind.src, boost.src, skid.src] }
   }
 
   update(playing: boolean, speed: number, boosting: boolean, drifting: boolean) {
-    if (!this.ctx || !this.engOsc || !this.engGain) return
-    if (this.ctx.state === 'suspended' && playing && this.enabled) void this.ctx.resume().catch(() => {})
-    const t = this.ctx.currentTime
-    if (!playing || !this.enabled) {
-      this.engGain.gain.setTargetAtTime(0, t, 0.05)
-      this.driftGain?.gain.setTargetAtTime(0, t, 0.05)
-      return
-    }
-    const freq = 46 + speed * 1.15 + (boosting ? 26 : 0)
-    this.engOsc.frequency.setTargetAtTime(freq, t, 0.08)
-    this.engGain.gain.setTargetAtTime(boosting ? 0.042 : 0.024, t, 0.08)
-    this.driftGain?.gain.setTargetAtTime(drifting ? 0.028 : 0, t, 0.05)
+    const n = this.nodes, ctx = sharedCtx
+    if (!n || !ctx) return
+    const on = playing && this.enabled
+    const set = (p: AudioParam, v: number) => p.setTargetAtTime(v, ctx.currentTime, 0.06)
+    const gear = Math.min(4, Math.floor(speed / 14))
+    const rpm = speed >= 70 ? 1 : (speed - gear * 14) / 14
+    const freq = 55 + rpm * 60 + gear * 9
+    set(n.oscs[0].frequency, freq)
+    set(n.oscs[1].frequency, freq * 0.5 + 1.5)
+    set(n.filter.frequency, 250 + rpm * 500 + (boosting ? 500 : 0))
+    set(n.engine.gain, on ? 0.045 : 0)
+    set(n.wind.gain, on ? Math.min(0.09, speed * 0.0012) : 0)
+    set(n.boostG.gain, on && boosting ? 0.14 : 0)
+    set(n.skid.gain, on && drifting ? 0.07 : 0)
   }
 
   crash() {
-    if (!this.enabled) return
-    playTone(95, 0.28, 'sawtooth', 0.14)
-    playTone(58, 0.35, 'square', 0.11)
+    const ctx = audioCtx()
+    if (!this.enabled || !ctx) return
+    const src = noiseSource(ctx), f = ctx.createBiquadFilter(), g = ctx.createGain()
+    f.type = 'lowpass'
+    f.frequency.value = 1400
+    g.gain.setValueAtTime(0.35, ctx.currentTime)
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45)
+    src.connect(f).connect(g).connect(ctx.destination)
+    src.start()
+    src.stop(ctx.currentTime + 0.5)
+    playTone(120, 0.35, 'sine', 0.3, 0, 40)
   }
 
   boost() {
     if (!this.enabled) return
-    playTone(680, 0.1, 'sine', 0.08)
-    setTimeout(() => playTone(980, 0.12, 'triangle', 0.07), 55)
+    playTone(660, 0.09, 'sine', 0.09)
+    playTone(990, 0.14, 'sine', 0.09, 0.07)
   }
 
   dispose() {
-    try { this.engOsc?.stop() } catch {}
-    try { void this.ctx?.close() } catch {}
-    this.ctx = null
-    this.engOsc = null
-    this.engGain = null
-    this.driftGain = null
+    this.update(false, 0, false, false)
+    this.nodes?.oscs.forEach((o) => o.stop())
+    this.nodes?.srcs.forEach((s) => s.stop())
+    this.nodes?.engine.disconnect()
+    this.nodes = null
   }
 }
 

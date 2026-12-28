@@ -310,7 +310,7 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
   const [lives, setLives] = useState(3)
   const [speedKmh, setSpeedKmh] = useState(130)
   const [nitro, setNitro] = useState(100)
-  const [nitroCap, setNitroCap] = useState(100)
+  const [boostState, setBoostState] = useState<'ready' | 'active' | 'empty'>('ready')
   const [drifting, setDrifting] = useState(false)
   const [camMode, setCamMode] = useState<CamMode>('chase')
 
@@ -430,7 +430,7 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
       normalMap: map && bump ? normalFrom(map as THREE.CanvasTexture, bump) : null,
       roughness,
     })
-    ribbon(-7.5, 7.5, 0, 0, surface(asphalt, 0.72, 2.5), () => '#ffffff')
+    ribbon(-7.5, 7.5, 0, 0, surface(asphalt, 0.85, 0.5), () => '#ffffff')
     const kerbTint = (s: number) => (Math.floor(s / 3.4) % 2 ? '#dc2626' : '#e2e8f0')
     ribbon(-8.2, -7.5, 0.06, 0.06, surface(undefined, 0.6), kerbTint)
     ribbon(7.5, 8.2, 0.06, 0.06, surface(undefined, 0.6), kerbTint)
@@ -438,8 +438,9 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
     ribbon(8.4, 8.4, 0, 0.7, surface(undefined, 0.45), () => '#64748b')
     const grass = canvasTex(128, speckle('#2f4a37', 2500, 0.3))
     grass.repeat.set(6, 1)
-    ribbon(-26, -8.4, -9, -0.05, surface(grass, 1, 3), () => '#ffffff') // bank down to the lake
-    ribbon(8.4, 60, -0.05, -0.05, surface(grass.clone(), 1, 3), () => '#ffffff')
+    ribbon(-30, -8.4, -0.05, -0.05, surface(grass, 1, 1), () => '#ffffff')
+    ribbon(-42, -30, -9, -0.05, surface(grass.clone(), 1, 1), () => '#ffffff') // bank down to the lake
+    ribbon(8.4, 90, -0.05, -0.05, surface(grass.clone(), 1, 1), () => '#ffffff')
 
     // Lake: a real planar reflection needs a flat surface, so it is water, not the hilly road
     const waterGeo = new THREE.PlaneGeometry(130, 260)
@@ -498,8 +499,8 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
     const bark = canvasTex(64, speckle('#6b4630', 700, 0.4))
     const leaves = canvasTex(64, speckle('#2c6b42', 900, 0.45))
     const concrete = canvasTex(128, speckle('#39435c', 1800, 0.25))
-    const trunks = instanced(new THREE.CylinderGeometry(0.2, 0.36, 2.4, 8).translate(0, 1.2, 0), surface(bark, 1, 4), COUNT)
-    const crowns = instanced(bakeAO(mergeGeometries(tiers)), Object.assign(surface(leaves, 0.95, 3), { vertexColors: true }), COUNT)
+    const trunks = instanced(new THREE.CylinderGeometry(0.2, 0.36, 2.4, 8).translate(0, 1.2, 0), surface(bark, 1, 4), COUNT * 2)
+    const crowns = instanced(bakeAO(mergeGeometries(tiers)), Object.assign(surface(leaves, 0.95, 3), { vertexColors: true }), COUNT * 2)
     const rocks = instanced(rockGeo, surface(concrete, 0.95, 5), COUNT)
     const towers = instanced(bakeAO(new THREE.BoxGeometry(6, 1, 6).translate(0, 0.5, 0)), Object.assign(surface(concrete, 0.8, 2), {
       vertexColors: true, emissive: new THREE.Color('#ffffff'), emissiveMap: windows, emissiveIntensity: 1.4,
@@ -527,6 +528,8 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
         const sy = 0.85 + (a % 4) * 0.13
         setInstance(trunks, id, k * 13, 11 + (a % 3), sy)
         setInstance(crowns, id, k * 13, 11 + (a % 3), sy)
+        setInstance(trunks, id + COUNT, k * 13 + 5, -12 - ((a * 7) % 15), sy)
+        setInstance(crowns, id + COUNT, k * 13 + 5, -12 - ((a * 7) % 15), sy)
         setInstance(rocks, id, k * 13 + 6, 15 + (a % 5), sy)
         const left = id % 2 === 0
         setInstance(towers, id, k * 13, left ? -48 - (a % 7) : 27, 9 + ((a * 5) % 17), left ? water.position.y : undefined)
@@ -576,25 +579,32 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
     const padGeo = new THREE.PlaneGeometry(2.4, 4).rotateX(-Math.PI / 2)
     const padMat = new THREE.MeshBasicMaterial({ map: chevrons })
 
-    interface Traffic { obj: THREE.Group; wheels: THREE.Group[]; s: number; lane: number; speed: number; hit: boolean }
+    interface Traffic { obj: THREE.Group; wheels: THREE.Group[]; s: number; lane: number; x: number; open: number[]; timer: number; speed: number; hit: boolean }
     interface Pickup { obj: THREE.Object3D; s: number; x: number; kind: 'can' | 'pad' }
     let traffic: Traffic[] = []
     let pickups: Pickup[] = []
     let nextSpawn = 0
-    const spawn = (s: number) => {
-      const lane = Math.floor(Math.random() * 4)
-      const { car: obj, wheels } = buildCar(TRAFFIC_COLORS[Math.floor(Math.random() * TRAFFIC_COLORS.length)])
-      scene.add(obj)
-      traffic.push({ obj, wheels, s, lane, speed: 18, hit: false }) // same speed: never a 4-lane wall
-      if (Math.random() < 0.5) {
+    let free = 1 // the lane guaranteed to stay open
+    const spawn = (s: number, hardness: number) => {
+      const prev = free
+      if (Math.random() < 0.6) free = THREE.MathUtils.clamp(free + (Math.random() < 0.5 ? -1 : 1), 0, 3)
+      const open = [prev, free]
+      const lanes = [0, 1, 2, 3].filter((l) => !open.includes(l)).sort(() => Math.random() - 0.5)
+      const n = 1 + (Math.random() < hardness ? 1 : 0) + (Math.random() < hardness / 2 ? 1 : 0)
+      for (const lane of lanes.slice(0, n)) {
+        const { car: obj, wheels } = buildCar(TRAFFIC_COLORS[Math.floor(Math.random() * TRAFFIC_COLORS.length)])
+        scene.add(obj)
+        traffic.push({ obj, wheels, s, lane, x: LANES[lane], open, timer: 1 + Math.random() * 3, speed: 18, hit: false })
+      }
+      if (Math.random() < 0.4) {
         const kind = Math.random() < 0.65 ? 'can' : 'pad'
         const item = kind === 'can' ? makeCan() : new THREE.Mesh(padGeo, padMat)
         scene.add(item)
-        pickups.push({ obj: item, s: s + 14, x: LANES[(lane + 2) % 4], kind })
+        pickups.push({ obj: item, s: s + 12, x: LANES[free], kind })
       }
     }
 
-    let carX = 0, speed = 34, score = 0, fuel = 100, limit = 100, empty = false
+    let carX = 0, speed = 34, score = 0, fuel = 100, empty = false
     let pad = 0, lifeCount = 3, invuln = 0, shake = 0, vx = 0, hudAt = 0
     const keys = new Set<string>()
 
@@ -606,10 +616,11 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
       newTrack()
       dist = 0
       nextSpawn = 45
-      carX = 0; speed = 34; score = 0; fuel = 100; limit = 100; empty = false
+      free = 1
+      carX = 0; speed = 34; score = 0; fuel = 100; empty = false
       pad = 0; lifeCount = 3; invuln = 0; shake = 0; vx = 0
       setPaused(false)
-      setScore(0); setLives(3); setNitro(100); setNitroCap(100); setDrifting(false)
+      setScore(0); setLives(3); setNitro(100); setBoostState('ready'); setDrifting(false)
     }
     startFnRef.current = () => {
       audio.start()
@@ -683,10 +694,8 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
       const burning = held && !empty
       if (burning) {
         fuel = Math.max(0, fuel - 30 * dt)
-        limit = Math.max(35, limit - 6 * dt)
       } else if (playing) {
-        limit = Math.min(100, limit + 4 * dt)
-        fuel = Math.min(limit, fuel + (drift ? 18 : 7) * dt)
+        fuel = Math.min(100, fuel + (drift ? 18 : 7) * dt)
       }
       const boosting = burning || pad > 0
       pad = Math.max(0, pad - dt)
@@ -735,18 +744,26 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
         for (const x of [-0.9, 0.9]) fx.emit(carX + x, lift + 0.2, 1.5, '#cbd5e1', 0.6, 8)
 
       while (playing && dist + 165 > nextSpawn) {
-        spawn(nextSpawn)
+        spawn(nextSpawn, Math.min(0.9, score / 2500))
         nextSpawn += Math.max(20, 32 - score / 150)
       }
       traffic = traffic.filter((t) => {
         const behind = dist - t.s
-        const v = behind > 0 && behind < 9 && Math.abs(LANES[t.lane] - carX) < 1.9 ? Math.min(t.speed, speed) : t.speed
+        const v = behind > 0 && behind < 9 && Math.abs(t.x - carX) < 1.9 ? Math.min(t.speed, speed) : t.speed
         t.s += v * dt
-        place(t.obj, t.s, LANES[t.lane])
-        t.obj.rotation.y = -Math.atan(roadDX(t.s) - roadDX(dist))
+        t.timer -= dt
+        if (t.timer <= 0 && t.s - dist > 30) {
+          t.timer = 1.5 + Math.random() * 3
+          const c = t.lane + (Math.random() < 0.5 ? -1 : 1)
+          if (c >= 0 && c <= 3 && !t.open.includes(c) && !traffic.some((o) => o !== t && o.lane === c && Math.abs(o.s - t.s) < 12)) t.lane = c
+        }
+        const shift = THREE.MathUtils.clamp(LANES[t.lane] - t.x, -3 * dt, 3 * dt)
+        t.x += shift
+        place(t.obj, t.s, t.x)
+        t.obj.rotation.y = -Math.atan(roadDX(t.s) - roadDX(dist)) - (dt ? shift / dt : 0) * 0.07
         t.obj.rotation.x = Math.atan((roadY(t.s + 2) - roadY(t.s - 2)) / 4)
         for (const w of t.wheels) w.rotation.x -= t.speed * dt * 2
-        const near = Math.abs(t.s - dist) < 3.8 && Math.abs(LANES[t.lane] - carX) < 1.9 && lift < 1.2
+        const near = Math.abs(t.s - dist) < 3.8 && Math.abs(t.x - carX) < 1.9 && lift < 1.2
         if (playing && near && !t.hit && invuln <= 0) {
           t.hit = true
           audio.crash()
@@ -754,8 +771,8 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
           invuln = 1.6
           shake = 0.4
           speed *= 0.5
-          vx = Math.sign(carX - LANES[t.lane] || 1) * 9
-          for (let i = 0; i < 40; i++) fx.emit((carX + LANES[t.lane]) / 2, 0.7, -1, i % 2 ? '#fbbf24' : '#f97316', 0.5, 4 + Math.random() * 12)
+          vx = Math.sign(carX - t.x || 1) * 9
+          for (let i = 0; i < 40; i++) fx.emit((carX + t.x) / 2, 0.7, -1, i % 2 ? '#fbbf24' : '#f97316', 0.5, 4 + Math.random() * 12)
           if (lifeCount <= 0) {
             phaseRef.current = 'over'
             setPhase('over')
@@ -775,7 +792,6 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
         const got = playing && Math.abs(b.s - dist) < 2.5 && Math.abs(b.x - carX) < 1.6 && lift < 1.5
         if (got) {
           if (b.kind === 'can') {
-            limit = 100
             fuel = Math.min(100, fuel + 35)
           } else pad = 1.6
           score += 25
@@ -793,7 +809,7 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
           setScore(Math.floor(score))
           setSpeedKmh(Math.round(speed * 3.6))
           setNitro(Math.round(fuel))
-          setNitroCap(Math.round(limit))
+          setBoostState(empty ? 'empty' : boosting ? 'active' : 'ready')
           setDrifting(drift)
         }
       }
@@ -888,17 +904,6 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
             )}
           </div>
 
-          {/* Booster Gauge with Dynamic Limit Marker */}
-          <div className="w-40 rounded-xl border border-white/15 bg-black/55 px-3 py-1.5 backdrop-blur-md">
-            <div className="mb-1 flex justify-between text-[10px] font-bold uppercase tracking-wider text-cyan-300">
-              <span>Boost</span>
-              <span>{nitro}/{nitroCap}%</span>
-            </div>
-            <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-white/15">
-              <div className="absolute inset-y-0 left-0 bg-white/20" style={{ width: `${nitroCap}%` }} />
-              <div className="relative h-full bg-gradient-to-r from-cyan-400 to-fuchsia-500 transition-all duration-75" style={{ width: `${nitro}%` }} />
-            </div>
-          </div>
         </div>
 
         <div className="flex items-center gap-2">
@@ -925,6 +930,19 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
         <button type="button" onClick={() => setPaused(true)} className="absolute left-1/2 top-4 -translate-x-1/2 rounded-xl border border-white/15 bg-black/55 px-3 py-2 text-xs font-semibold text-white backdrop-blur-md">
           ⚙ Settings
         </button>
+      )}
+
+      {phase === 'playing' && (
+        <div className={cn('pointer-events-none absolute left-1/2 -translate-x-1/2 text-center', touch ? 'top-16 w-44' : 'bottom-9 w-72')}>
+          <div className={cn('mb-1 text-[11px] font-black uppercase tracking-widest drop-shadow', boostState === 'empty' ? 'text-rose-400' : boostState === 'active' ? 'text-white' : 'text-cyan-300')}>
+            {boostState === 'empty' ? 'Recharging' : boostState === 'active' ? 'Boosting' : touch ? 'Boost ready' : 'Hold Shift to boost'} · {nitro}%
+          </div>
+          <div className="flex gap-1">
+            {Array.from({ length: 10 }, (_, i) => (
+              <div key={i} className={cn('h-3 flex-1 -skew-x-12 rounded-sm', nitro <= i * 10 ? 'bg-black/55' : boostState === 'empty' ? 'bg-rose-500' : boostState === 'active' ? 'bg-white shadow-[0_0_8px_#22d3ee]' : 'bg-cyan-400')} />
+            ))}
+          </div>
+        </div>
       )}
 
       {phase === 'playing' && !touch && (
