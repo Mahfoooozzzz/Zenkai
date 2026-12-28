@@ -626,10 +626,11 @@ export default function ZenkaAiPage() {
           <div className="space-y-5">
             {messages.map((m) =>
               m.role === 'user' ? (
-                <div key={m.id} className="flex justify-end">
-                  <div className="max-w-[82%] rounded-2xl rounded-br-sm bg-card-2 px-4 py-2.5 text-sm leading-relaxed text-foreground">
+                <div key={m.id} className="border-b border-border/40 pb-3 pt-1">
+                  <p className="mb-1 text-[11px] font-bold uppercase tracking-wider text-muted">You</p>
+                  <p className="text-[15px] font-medium leading-relaxed text-foreground">
                     {m.content}
-                  </div>
+                  </p>
                 </div>
               ) : (
                 <div key={m.id} className="space-y-3">
