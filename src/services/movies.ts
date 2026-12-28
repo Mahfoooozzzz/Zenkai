@@ -591,3 +591,114 @@ export async function resolveProvider(p: { providerId: string; type: MediaType; 
   if (!url) throw new Error('Could not load this server')
   return url
 }
+
+export interface WebScannedServer {
+  id: string
+  name: string
+  tags: string[]
+  result: MovieStreamResult
+}
+
+export function getLovableBaseUrl(): string {
+  const raw = (import.meta.env.VITE_STREAM_PROXY_URL as string | undefined) || 'https://webpage-launchpad.lovable.app/api/public/proxy'
+  try {
+    return new URL(raw).origin
+  } catch {
+    return 'https://webpage-launchpad.lovable.app'
+  }
+}
+
+const DEFAULT_WEB_SERVERS = [
+  { id: 'vidrock', name: 'VidRock', tags: ['HLS', 'Fast'] },
+  { id: 'fmftp', name: 'FM FTP', tags: ['Direct', 'MP4/MKV'] },
+  { id: 'hdplay4u', name: 'HDPlay4u', tags: ['HLS', 'Multi-Audio'] },
+]
+
+export async function scanWebMovieServers(p: {
+  tmdbId: number
+  imdbId?: string | null
+  type: MediaType
+  season?: number
+  episode?: number
+  title?: string
+  signal?: AbortSignal
+  onServerAvailable?: (srv: WebScannedServer) => void
+}): Promise<WebScannedServer[]> {
+  const base = getLovableBaseUrl()
+  let serverDefs = DEFAULT_WEB_SERVERS
+  try {
+    const srvRes = await fetch(`${base}/api/public/movie-servers`, { signal: p.signal })
+    if (srvRes.ok) {
+      const srvJson = await srvRes.json()
+      if (Array.isArray(srvJson.servers) && srvJson.servers.length > 0) {
+        serverDefs = srvJson.servers
+      }
+    }
+  } catch {}
+
+  const out: WebScannedServer[] = []
+  await Promise.all(
+    serverDefs.map(async (srv) => {
+      try {
+        const qs = new URLSearchParams({
+          server: srv.id,
+          tmdbId: String(p.tmdbId),
+          type: p.type,
+          s: String(p.season ?? 1),
+          e: String(p.episode ?? 1),
+        })
+        if (p.imdbId) qs.set('imdbId', p.imdbId)
+        if (p.title) qs.set('title', p.title)
+
+        const res = await fetch(`${base}/api/public/movie-resolve?${qs}`, { signal: p.signal })
+        if (!res.ok) return
+        const data = await res.json()
+        if (!data?.ok || !Array.isArray(data.streams) || data.streams.length === 0) return
+
+        const streams: MovieStream[] = data.streams.map((st: any) => ({
+          quality: st.quality || 'Auto',
+          format: st.format || 'hls',
+          url: st.url,
+          streamUrl: st.proxyUrl || st.url,
+          proxyStreamUrl: st.proxyUrl || st.url,
+          rawStreamUrl: st.url,
+          downloadUrl: st.proxyUrl || st.url,
+        }))
+        const subtitles = (data.subtitles || []).map((sub: any, idx: number) => ({
+          id: `websub_${srv.id}_${idx}`,
+          label: sub.label || sub.language || 'Subtitle',
+          language: sub.language || 'en',
+          lang: sub.language || 'en',
+          url: sub.proxyUrl || sub.url,
+          source: sub.source || srv.name,
+        }))
+
+        const entry: WebScannedServer = {
+          id: `web:${srv.id}`,
+          name: srv.name || srv.id,
+          tags: Array.isArray(srv.tags) ? srv.tags : ['Direct'],
+          result: {
+            success: true,
+            server: srv.id,
+            subjectId: String(p.tmdbId),
+            title: p.title || 'Movie',
+            streamUrl: streams[0].proxyStreamUrl || streams[0].url || '',
+            proxyStreamUrl: streams[0].proxyStreamUrl || streams[0].url || '',
+            rawStreamUrl: streams[0].rawStreamUrl || streams[0].url || '',
+            downloadUrl: streams[0].downloadUrl || streams[0].proxyStreamUrl || streams[0].url || '',
+            quality: streams[0].quality,
+            format: streams[0].format,
+            dubs: [],
+            streams,
+            subtitles,
+            referer: `${base}/`,
+          },
+        }
+        out.push(entry)
+        p.onServerAvailable?.(entry)
+      } catch {}
+    }),
+  )
+
+  return out
+}

@@ -24,8 +24,10 @@ import {
   fetchMovieBoxStream,
   movieHref,
   resolveProvider,
+  scanWebMovieServers,
   type MediaType,
   type MovieDub,
+  type WebScannedServer,
 } from '../services/movies'
 import { useShieldVerified, useShield, getToken } from '../lib/shield'
 import CinePlayer from '../components/CinePlayer'
@@ -75,12 +77,42 @@ export default function MovieWatchPage() {
     return () => window.clearTimeout(t)
   }, [awardWatch, type])
 
-  // embeds only: direct streams are served by the Zenkai / Helper APK
+  // embeds + live-scanned web servers (only available servers appear)
   const list = (providers.data ?? []).filter((p) => !p.tags?.includes('Direct'))
-  const providerId = list.find((p) => p.id === params.get('p'))?.id ?? list.find((p) => p.id === readPref())?.id ?? list[0]?.id
-  const provider = list.find((p) => p.id === providerId)
+  const [webServers, setWebServers] = useState<WebScannedServer[]>([])
+  const [scanningWeb, setScanningWeb] = useState(false)
+
+  useEffect(() => {
+    if (!details.data?.title) return
+    const ctrl = new AbortController()
+    setWebServers([])
+    setScanningWeb(true)
+    void scanWebMovieServers({
+      tmdbId: id,
+      imdbId: details.data.imdbId,
+      type,
+      season,
+      episode,
+      title: details.data.title,
+      signal: ctrl.signal,
+      onServerAvailable: (srv) => {
+        if (!ctrl.signal.aborted) {
+          setWebServers((prev) => (prev.some((x) => x.id === srv.id) ? prev : [...prev, srv]))
+        }
+      },
+    }).finally(() => {
+      if (!ctrl.signal.aborted) setScanningWeb(false)
+    })
+    return () => ctrl.abort()
+  }, [id, type, season, episode, details.data?.title, details.data?.imdbId])
+
+  const requestedP = params.get('p') ?? readPref()
+  const activeWebServer = webServers.find((w) => w.id === requestedP) ?? null
+  const providerId = activeWebServer?.id ?? list.find((p) => p.id === params.get('p'))?.id ?? list.find((p) => p.id === readPref())?.id ?? list[0]?.id
+  const provider = activeWebServer ? { id: activeWebServer.id, label: activeWebServer.name, tags: activeWebServer.tags } : list.find((p) => p.id === providerId)
   const isMovieBoxVariant = providerId === 'moviebox' || providerId === 'moviebox-regional'
-  const isMovieBox = isMovieBoxVariant || Boolean(providerId && DIRECT_MOVIE_SERVER_IDS.has(providerId)) || Boolean(provider?.tags?.includes('Direct'))
+  const isWebDirect = Boolean(activeWebServer)
+  const isMovieBox = isWebDirect || isMovieBoxVariant || Boolean(providerId && DIRECT_MOVIE_SERVER_IDS.has(providerId)) || Boolean(provider?.tags?.includes('Direct'))
 
 
   const [selectedDub, setSelectedDub] = useState<string | null>(params.get('dub')?.replace(/^-/, '') || null)
@@ -114,10 +146,12 @@ export default function MovieWatchPage() {
   const [audioSel, setAudioSel] = useState<{ i: number } | null>(null)
 
   // Direct stream extraction (MovieBox + Helper APK HDHub4u / MoviesDrive / Bollyflix / RogMovies)
-  const canResolveDirect = sessionVerified || companion.apkConnected
+  const canResolveDirect = isWebDirect || sessionVerified || companion.apkConnected
   const mbStream = useAsync(
     () =>
-      canResolveDirect && isMovieBox && details.data?.title
+      activeWebServer
+        ? Promise.resolve(activeWebServer.result)
+        : canResolveDirect && isMovieBox && details.data?.title
         ? fetchMovieBoxStream({
             id,
             type,
@@ -132,7 +166,7 @@ export default function MovieWatchPage() {
             fresh: mbReload > 0,
           })
         : Promise.resolve(null),
-    [canResolveDirect, isMovieBox, isMovieBoxVariant, type, id, season, episode, details.data?.title, details.data?.year, selectedDub, details.data?.imdbId, companion.apkConnected, companion.extensionInstalled, providerId, mbReload]
+    [activeWebServer, canResolveDirect, isMovieBox, isMovieBoxVariant, type, id, season, episode, details.data?.title, details.data?.year, selectedDub, details.data?.imdbId, companion.apkConnected, companion.extensionInstalled, providerId, mbReload]
   )
 
   // Automatically retry once when Helper APK is active and hits a transient empty/error response
@@ -270,7 +304,7 @@ export default function MovieWatchPage() {
     }
     setSelectedDub(null)
     go({ p: pid, dub: null })
-    toast(`Switched to ${list.find((x) => x.id === pid)?.label ?? 'new server'}`)
+    toast(`Switched to ${webServers.find((x) => x.id === pid)?.name ?? list.find((x) => x.id === pid)?.label ?? 'new server'}`)
   }
 
   function pickDub(dubId: string) {
@@ -322,7 +356,8 @@ export default function MovieWatchPage() {
       : [{ id: p.id, name: p.label, label: '', note: '', tags: [] as string[] }]
   const serverValue = isMovieBoxVariant && dubs.length > 1 && curDub ? DUB + curDub : providerId ?? ''
   const group = (p: (typeof list)[number]) => (p.tags.includes('Regional') ? 'Regional' : p.tags.includes('Multi audio') ? 'Multi audio & 4K' : 'Embed')
-  const serverOpts = list.map((p) => ({ id: p.id, name: p.label, label: group(p), tags: [] as string[] }))
+  const webServerOpts = webServers.map((w) => ({ id: w.id, name: w.name, label: 'Direct · Available', tags: w.tags }))
+  const serverOpts = [...webServerOpts, ...list.map((p) => ({ id: p.id, name: p.label, label: group(p), tags: [] as string[] }))]
   const hrefFor = (n: number) => {
     const q = new URLSearchParams(params)
     q.set('s', String(season))
@@ -442,7 +477,7 @@ export default function MovieWatchPage() {
                 downloadFileName={activeDownloadFileName}
                 rawDownloadUrl={activeRawUrl}
                 onDownload={handleTriggerDownload}
-                servers={list.flatMap(expand)}
+                servers={[...webServers.map((w) => ({ id: w.id, name: w.name, label: '', note: '', tags: w.tags })), ...list.flatMap(expand)]}
                 serverId={serverValue}
                 onServer={pickAny}
                 dubs={isMovieBoxVariant ? dubs : []}
@@ -675,8 +710,13 @@ export default function MovieWatchPage() {
         <p className="mt-3 px-3 text-xs text-muted sm:px-6 lg:px-0">Playback sync works on Zenkai player servers. Embed servers can&rsquo;t be synced, chat and reactions still work.</p>
       )}
 
-      <section className="mt-4 px-3 sm:px-6 lg:px-0" aria-label="Servers">
+      <section className="mt-4 flex flex-wrap items-center gap-3 px-3 sm:px-6 lg:px-0" aria-label="Servers">
         {providers.loading ? <Skeleton className="h-11 w-48 rounded-2xl" /> : serverOpts.length > 0 && <ServerPopup servers={serverOpts} value={providerId ?? ''} onPick={pick} />}
+        {scanningWeb && (
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-white/80">
+            <Loader2 className="size-3.5 animate-spin" /> Scanning servers…
+          </span>
+        )}
       </section>
 
       {/* Audio Channels / Dub switcher */}
