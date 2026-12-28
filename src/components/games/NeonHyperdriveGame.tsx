@@ -30,69 +30,104 @@ const CAM_LABEL: Record<CamMode, string> = {
   cinematic: 'Cinematic',
 }
 
+/** Procedural lit window-grid texture for roadside buildings (no flat colours). */
+function makeBuildingTexture() {
+  const c = document.createElement('canvas')
+  c.width = 256
+  c.height = 512
+  const ctx = c.getContext('2d')!
+  ctx.fillStyle = '#111622'
+  ctx.fillRect(0, 0, 256, 512)
+  for (let y = 16; y < 496; y += 22) {
+    for (let x = 14; x < 242; x += 24) {
+      const lit = ((x * 13 + y * 7) % 11) > 4
+      ctx.fillStyle = lit ? (((x + y) % 5 === 0) ? '#fb923c' : '#38bdf8') : '#1c2436'
+      ctx.fillRect(x, y, 14, 12)
+    }
+  }
+  const tex = new THREE.CanvasTexture(c)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping
+  return tex
+}
+
+/** Procedural red/white alternating race-track rumble kerb texture. */
+function makeKerbTexture() {
+  const c = document.createElement('canvas')
+  c.width = 64
+  c.height = 256
+  const ctx = c.getContext('2d')!
+  for (let y = 0; y < 256; y += 64) {
+    ctx.fillStyle = (y / 64) % 2 === 0 ? '#dc2626' : '#e2e8f0'
+    ctx.fillRect(0, y, 64, 64)
+  }
+  const tex = new THREE.CanvasTexture(c)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping
+  tex.repeat.set(1, 32)
+  return tex
+}
+
 /** Build a sculpted high-poly 3D supercar with wheel arches, 5-spoke rims, brake calipers, clearcoat paint & twin nitro flames. */
 function buildSculptedSupercar(quality: PbrQuality) {
   const car = new THREE.Group()
 
   const paintMat = new THREE.MeshPhysicalMaterial({
     color: '#d9163c',
-    metalness: 0.72,
-    roughness: 0.14,
+    metalness: 0.7,
+    roughness: 0.16,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.04,
+    clearcoatRoughness: 0.05,
     reflectivity: 1.0,
-    envMapIntensity: 2.1,
+    envMapIntensity: 1.6,
   })
   const carbonTex = makeBrushedMetalTextures('#0d111a', '#242c3d')
   const carbonMat = new THREE.MeshPhysicalMaterial({
     map: carbonTex.map,
     roughnessMap: carbonTex.roughnessMap,
     metalness: 0.65,
-    roughness: 0.28,
-    clearcoat: 0.75,
-    clearcoatRoughness: 0.12,
-    envMapIntensity: 1.5,
+    roughness: 0.3,
+    clearcoat: 0.7,
+    clearcoatRoughness: 0.14,
+    envMapIntensity: 1.2,
   })
   const alloyMat = new THREE.MeshStandardMaterial({
-    color: '#e2e8f0',
-    metalness: 0.96,
-    roughness: 0.14,
-    envMapIntensity: 2.0,
+    color: '#cbd5e1',
+    metalness: 0.94,
+    roughness: 0.18,
+    envMapIntensity: 1.6,
   })
   const tireMat = new THREE.MeshStandardMaterial({
     color: '#111318',
     metalness: 0.08,
-    roughness: 0.86,
+    roughness: 0.88,
   })
   const caliperMat = new THREE.MeshStandardMaterial({
     color: '#f59e0b',
-    emissive: '#b45309',
-    emissiveIntensity: 0.4,
     metalness: 0.7,
     roughness: 0.25,
   })
   const glassMat = new THREE.MeshPhysicalMaterial({
     color: '#030712',
     metalness: 0.15,
-    roughness: 0.04,
+    roughness: 0.05,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.02,
-    transmission: 0.35,
+    clearcoatRoughness: 0.03,
+    transmission: 0.3,
     ior: 1.52,
-    envMapIntensity: 2.4,
+    envMapIntensity: 1.8,
   })
   const headGlow = new THREE.MeshStandardMaterial({
     color: '#fff7ed',
     emissive: '#fed7aa',
-    emissiveIntensity: 3.2,
+    emissiveIntensity: 1.8,
   })
   const tailGlow = new THREE.MeshStandardMaterial({
     color: '#fb7185',
     emissive: '#f43f5e',
-    emissiveIntensity: 3.4,
+    emissiveIntensity: 2.2,
   })
 
-  // Sculpted side-profile extruded fuselage (high bevel segments for smooth curves)
   const profile = new THREE.Shape()
   profile.moveTo(-2.15, 0.22)
   profile.lineTo(-2.1, 0.44)
@@ -119,7 +154,6 @@ function buildSculptedSupercar(quality: PbrQuality) {
   bodyMesh.receiveShadow = true
   car.add(bodyMesh)
 
-  // Curved glass canopy
   const canopyGeo = new THREE.SphereGeometry(0.76, quality === 'ultra' ? 36 : 18, 24)
   canopyGeo.scale(0.95, 0.42, 1.45)
   const canopy = new THREE.Mesh(canopyGeo, glassMat)
@@ -127,7 +161,6 @@ function buildSculptedSupercar(quality: PbrQuality) {
   canopy.castShadow = true
   car.add(canopy)
 
-  // Carbon front splitter, side skirts & rear diffuser
   const splitter = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.06, 0.55), carbonMat)
   splitter.position.set(0, 0.22, -2.02)
   splitter.castShadow = true
@@ -137,7 +170,6 @@ function buildSculptedSupercar(quality: PbrQuality) {
   diffuser.position.set(0, 0.24, 2.02)
   car.add(diffuser)
 
-  // Sculpted GT wing
   const wing = new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.06, 0.38), carbonMat)
   wing.position.set(0, 1.12, 1.88)
   wing.rotation.x = 0.08
@@ -146,10 +178,10 @@ function buildSculptedSupercar(quality: PbrQuality) {
   for (const sx of [-0.55, 0.55]) {
     const strut = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.3, 0.22), carbonMat)
     strut.position.set(sx, 0.96, 1.84)
+    strut.castShadow = true
     car.add(strut)
   }
 
-  // LED light bars
   const frontBar = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.06, 0.06), headGlow)
   frontBar.position.set(0, 0.48, -2.18)
   car.add(frontBar)
@@ -157,7 +189,6 @@ function buildSculptedSupercar(quality: PbrQuality) {
   rearBar.position.set(0, 0.66, 2.14)
   car.add(rearBar)
 
-  // High-poly 5-spoke alloy wheels + tires + brake rotors & calipers
   const wheels: THREE.Group[] = []
   const tireGeo = new THREE.CylinderGeometry(0.37, 0.37, 0.3, quality === 'ultra' ? 32 : 18)
   tireGeo.rotateZ(Math.PI / 2)
@@ -172,20 +203,17 @@ function buildSculptedSupercar(quality: PbrQuality) {
     const tire = new THREE.Mesh(tireGeo, tireMat)
     tire.castShadow = true
     wg.add(tire)
-    const rim = new THREE.Mesh(rimGeo, alloyMat)
-    wg.add(rim)
+    wg.add(new THREE.Mesh(rimGeo, alloyMat))
     for (let s = 0; s < 5; s++) {
       const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.045, 0.42), alloyMat)
       spoke.rotation.x = (s * Math.PI) / 5
       wg.add(spoke)
     }
-    const rotor = new THREE.Mesh(rotorGeo, caliperMat)
-    wg.add(rotor)
+    wg.add(new THREE.Mesh(rotorGeo, caliperMat))
     car.add(wg)
     wheels.push(wg)
   }
 
-  // Twin Nitro Booster Flames + Lights
   const flameMat = new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.9 })
   const flames: THREE.Mesh[] = []
   for (const fx of [-0.42, 0.42]) {
@@ -196,14 +224,9 @@ function buildSculptedSupercar(quality: PbrQuality) {
     car.add(cone)
     flames.push(cone)
   }
-  const nitroLight = new THREE.PointLight('#38bdf8', 0, 12)
+  const nitroLight = new THREE.PointLight('#38bdf8', 0, 10)
   nitroLight.position.set(0, 0.45, 2.5)
   car.add(nitroLight)
-
-  const headLight = new THREE.SpotLight('#ffedd5', 4.5, 42, Math.PI / 5, 0.55, 1.2)
-  headLight.position.set(0, 0.55, -2.1)
-  headLight.target.position.set(0, 0.1, -18)
-  car.add(headLight, headLight.target)
 
   return { car, wheels, flames, nitroLight }
 }
@@ -213,8 +236,9 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
   const [phase, setPhase] = useState<'ready' | 'playing' | 'over'>('ready')
   const [score, setScore] = useState(0)
   const [best, setBest] = useState(() => getBestScore('neon-hyperdrive'))
-  const [speedKmh, setSpeedKmh] = useState(215)
+  const [speedKmh, setSpeedKmh] = useState(195)
   const [nitro, setNitro] = useState(100)
+  const [drifting, setDrifting] = useState(false)
   const [camMode, setCamMode] = useState<CamMode>('chase')
 
   const phaseRef = useRef<'ready' | 'playing' | 'over'>('ready')
@@ -225,6 +249,8 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
 
   const startFnRef = useRef<() => void>(() => {})
   const steerRef = useRef(0)
+  const throttleRef = useRef(0) // 1 = accel, -1 = brake
+  const driftBtnRef = useRef(false)
   const nitroBtnRef = useRef(false)
 
   useEffect(() => {
@@ -233,17 +259,18 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
 
     const ctx = createPbrContext(el, quality, 58)
     const { scene, camera, renderer } = ctx
-    scene.background = new THREE.Color('#130b14')
-    scene.fog = new THREE.FogExp2('#1c1018', 0.0145)
+    renderer.toneMappingExposure = 0.94
+    scene.background = new THREE.Color('#140d18')
+    scene.fog = new THREE.FogExp2('#1b1120', 0.012)
 
-    // Sunset Sky Dome (non-flat procedural gradient)
+    // Sunset Sky Dome
     const skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
       uniforms: {
         topColor: { value: new THREE.Color('#070b1a') },
         midColor: { value: new THREE.Color('#2c162b') },
-        horizonColor: { value: new THREE.Color('#f97316') },
+        horizonColor: { value: new THREE.Color('#d97706') },
       },
       vertexShader: `varying vec3 vPos; void main() { vPos = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
       fragmentShader: `
@@ -251,87 +278,101 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
         varying vec3 vPos;
         void main() {
           float h = clamp(normalize(vPos).y, 0.0, 1.0);
-          vec3 col = mix(horizonColor, midColor, smoothstep(0.0, 0.24, h));
-          col = mix(col, topColor, smoothstep(0.24, 0.78, h));
+          vec3 col = mix(horizonColor, midColor, smoothstep(0.0, 0.22, h));
+          col = mix(col, topColor, smoothstep(0.22, 0.78, h));
           gl_FragColor = vec4(col, 1.0);
         }
       `,
     })
-    scene.add(new THREE.Mesh(new THREE.SphereGeometry(210, 32, 20), skyMat))
+    scene.add(new THREE.Mesh(new THREE.SphereGeometry(220, 32, 20), skyMat))
 
-    // One Low Warm Sun + Soft Shadows
-    scene.add(new THREE.HemisphereLight('#fdba74', '#0f172a', 0.62))
-    const sun = new THREE.DirectionalLight('#ffb066', 3.1)
-    sun.position.set(-16, 7.5, -42)
+    // Fixed Low Warm Sun + Crisp Soft Shadows
+    scene.add(new THREE.HemisphereLight('#fdba74', '#111827', 0.52))
+    const sun = new THREE.DirectionalLight('#ffb36b', 1.95)
+    sun.position.set(-22, 11, -26)
     if (quality === 'ultra') {
       sun.castShadow = true
       sun.shadow.mapSize.set(2048, 2048)
       sun.shadow.camera.near = 2
-      sun.shadow.camera.far = 115
-      sun.shadow.camera.left = -16
-      sun.shadow.camera.right = 16
-      sun.shadow.camera.top = 18
-      sun.shadow.camera.bottom = -12
-      sun.shadow.bias = -0.0005
+      sun.shadow.camera.far = 135
+      sun.shadow.camera.left = -26
+      sun.shadow.camera.right = 26
+      sun.shadow.camera.top = 24
+      sun.shadow.camera.bottom = -20
+      sun.shadow.bias = -0.0004
     }
     scene.add(sun)
 
-    // Visible Sunset Sun Disc + Volumetric God-Ray Shafts
+    // Soft Horizon Sun Disc (kept subtle so it doesn't wash out the road)
     const sunDisc = new THREE.Mesh(
-      new THREE.CircleGeometry(9, 32),
-      new THREE.MeshBasicMaterial({ color: '#ffedd5', fog: false }),
+      new THREE.CircleGeometry(7.5, 32),
+      new THREE.MeshBasicMaterial({ color: '#fdba74', fog: false, transparent: true, opacity: 0.78 }),
     )
-    sunDisc.position.set(-22, 11, -145)
+    sunDisc.position.set(-34, 14, -155)
     scene.add(sunDisc)
 
+    // Volumetric God-Ray Shafts
     const shaftMat = new THREE.MeshBasicMaterial({
       color: '#fb923c',
       transparent: true,
-      opacity: 0.065,
+      opacity: 0.035,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       side: THREE.DoubleSide,
     })
     for (let i = 0; i < 4; i++) {
-      const shaft = new THREE.Mesh(new THREE.PlaneGeometry(18, 95), shaftMat)
-      shaft.position.set(-12 + i * 7, 14, -75 - i * 14)
-      shaft.rotation.z = -0.42
-      shaft.rotation.y = 0.22
+      const shaft = new THREE.Mesh(new THREE.PlaneGeometry(16, 90), shaftMat)
+      shaft.position.set(-18 + i * 8, 15, -75 - i * 16)
+      shaft.rotation.z = -0.45
+      shaft.rotation.y = 0.25
       scene.add(shaft)
     }
 
-    // Planar Reflection Mirror (Ultra) + Procedural Wet/Dry Asphalt PBR Surface
+    // Ground terrain outside track
+    const groundMat = new THREE.MeshStandardMaterial({
+      color: '#0e131e',
+      roughness: 0.94,
+      metalness: 0.05,
+    })
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), groundMat)
+    ground.rotation.x = -Math.PI / 2
+    ground.position.set(0, -0.06, -80)
+    ground.receiveShadow = true
+    scene.add(ground)
+
+    // Planar Reflection Mirror (subtle dark tint so road stays rich & readable)
     const w0 = Math.max(el.clientWidth, 320)
     const h0 = Math.max(el.clientHeight, 240)
     if (quality === 'ultra') {
       const reflector = new Reflector(new THREE.PlaneGeometry(15, 190), {
         clipBias: 0.003,
-        textureWidth: Math.floor(w0 * 0.75),
-        textureHeight: Math.floor(h0 * 0.75),
-        color: 0x555566,
+        textureWidth: Math.floor(w0 * 0.65),
+        textureHeight: Math.floor(h0 * 0.65),
+        color: 0x303644,
       })
       reflector.rotation.x = -Math.PI / 2
       reflector.position.set(0, -0.02, -75)
       scene.add(reflector)
     }
 
+    // Procedural Wet/Dry Asphalt PBR Surface (dry stays dull, wet puddles shine, cracks catch light)
     const roadMaps = makeAsphaltPbrMaps(2, 24, 512)
     const roadGeo = new THREE.PlaneGeometry(15, 190)
     roadGeo.setAttribute('uv2', roadGeo.attributes.uv)
     const roadMat = new THREE.MeshPhysicalMaterial({
       map: roadMaps.map,
       normalMap: roadMaps.normalMap,
-      normalScale: new THREE.Vector2(1.45, 1.45),
+      normalScale: new THREE.Vector2(1.5, 1.5),
       roughnessMap: roadMaps.roughnessMap,
       aoMap: roadMaps.aoMap,
-      aoMapIntensity: 1.1,
-      metalness: 0.28,
+      aoMapIntensity: 1.15,
+      metalness: 0.2,
       roughness: 0.92,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.06,
-      envMapIntensity: 1.75,
+      clearcoat: 0.85,
+      clearcoatRoughness: 0.09,
+      envMapIntensity: 1.1,
       transparent: quality === 'ultra',
-      opacity: quality === 'ultra' ? 0.76 : 1.0,
+      opacity: quality === 'ultra' ? 0.82 : 1.0,
     })
     const road = new THREE.Mesh(roadGeo, roadMat)
     road.rotation.x = -Math.PI / 2
@@ -339,28 +380,88 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
     road.receiveShadow = true
     scene.add(road)
 
-    // Guardrails with warm metallic reflection
-    const railMat = new THREE.MeshStandardMaterial({
-      color: '#1e293b',
-      emissive: '#f43f5e',
-      emissiveIntensity: 1.25,
-      metalness: 0.88,
-      roughness: 0.22,
-    })
-    for (const side of [-7.6, 7.6]) {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.62, 190), railMat)
-      rail.position.set(side, 0.31, -75)
+    // Race-Track Red/White Rumble Kerbs + Metallic Guardrails
+    const kerbTex = makeKerbTexture()
+    const kerbMat = new THREE.MeshStandardMaterial({ map: kerbTex, roughness: 0.65, metalness: 0.15 })
+    const railMat = new THREE.MeshStandardMaterial({ color: '#334155', metalness: 0.85, roughness: 0.28 })
+    for (const side of [-7.85, 7.85]) {
+      const kerb = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.1, 190), kerbMat)
+      kerb.position.set(side, 0.05, -75)
+      kerb.receiveShadow = true
+      scene.add(kerb)
+
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.62, 190), railMat)
+      rail.position.set(side + (side < 0 ? -0.5 : 0.5), 0.31, -75)
       rail.castShadow = true
+      rail.receiveShadow = true
       scene.add(rail)
+    }
+
+    // Roadside Scenery: Buildings & Trees (scrolling along track, casting shadows!)
+    const sceneryGroup = new THREE.Group()
+    scene.add(sceneryGroup)
+    const bTex = makeBuildingTexture()
+    const buildingMat = new THREE.MeshStandardMaterial({
+      map: bTex,
+      roughness: 0.38,
+      metalness: 0.6,
+      emissive: '#1e293b',
+      emissiveMap: bTex,
+      emissiveIntensity: 0.65,
+    })
+    const trunkMat = new THREE.MeshStandardMaterial({ color: '#452c1e', roughness: 0.92, metalness: 0.02 })
+    const leafMat = new THREE.MeshStandardMaterial({ color: '#14532d', roughness: 0.8, metalness: 0.05 })
+
+    const sceneryItems: THREE.Object3D[] = []
+    for (let z = 0; z >= -170; z -= 14) {
+      for (const side of [-1, 1]) {
+        // Tree closer to track
+        const tree = new THREE.Group()
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 2.2, 8), trunkMat)
+        trunk.position.y = 1.1
+        trunk.castShadow = true
+        const crown1 = new THREE.Mesh(new THREE.ConeGeometry(1.5, 3.2, 10), leafMat)
+        crown1.position.y = 3.2
+        crown1.castShadow = true
+        const crown2 = new THREE.Mesh(new THREE.ConeGeometry(1.15, 2.4, 10), leafMat)
+        crown2.position.y = 4.5
+        crown2.castShadow = true
+        tree.add(trunk, crown1, crown2)
+        tree.position.set(side * (10.5 + (Math.abs(z) % 3)), 0, z)
+        sceneryGroup.add(tree)
+        sceneryItems.push(tree)
+
+        // Cyber Building behind trees
+        if (Math.abs(z) % 28 === 0) {
+          const bh = 12 + ((Math.abs(z) * (side > 0 ? 3 : 5)) % 18)
+          const bw = 5 + ((Math.abs(z) + 2) % 4)
+          const bMesh = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bw), buildingMat)
+          bMesh.position.set(side * (18 + (bw * 0.5)), bh / 2, z - 4)
+          bMesh.castShadow = true
+          bMesh.receiveShadow = true
+          sceneryGroup.add(bMesh)
+          sceneryItems.push(bMesh)
+        }
+      }
     }
 
     const { car, wheels, flames, nitroLight } = buildSculptedSupercar(quality)
     scene.add(car)
 
-    // Post-processing: Bloom + Motion Blur (AfterimagePass) + ACES OutputPass
+    // Drift Smoke & Tire Skid Marks Pool
+    const smokeMat = new THREE.MeshBasicMaterial({ color: '#cbd5e1', transparent: true, opacity: 0.38 })
+    const smokeGeo = new THREE.SphereGeometry(0.28, 8, 8)
+    const smokes: { mesh: THREE.Mesh; life: number }[] = []
+
+    const skidMat = new THREE.MeshBasicMaterial({ color: '#090a0f', transparent: true, opacity: 0.55 })
+    const skidGeo = new THREE.PlaneGeometry(0.22, 1.1)
+    skidGeo.rotateX(-Math.PI / 2)
+    const skids: THREE.Mesh[] = []
+
+    // Post-processing: Controlled Bloom (threshold 1.15 prevents road washout) + Motion Blur + ACES
     const composer = new EffectComposer(renderer)
     composer.addPass(new RenderPass(scene, camera))
-    const bloomPass = new UnrealBloomPass(new THREE.Vector2(w0, h0), quality === 'ultra' ? 0.55 : 0.3, 0.55, 0.82)
+    const bloomPass = new UnrealBloomPass(new THREE.Vector2(w0, h0), quality === 'ultra' ? 0.28 : 0.16, 0.45, 1.15)
     composer.addPass(bloomPass)
     const motionBlurPass = new AfterimagePass(0.0)
     composer.addPass(motionBlurPass)
@@ -374,38 +475,36 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
     }
     const props: Prop[] = []
     const blockMat = new THREE.MeshPhysicalMaterial({
-      color: '#fb923c',
-      emissive: '#9a3412',
-      emissiveIntensity: 0.55,
-      metalness: 0.78,
-      roughness: 0.18,
-      clearcoat: 1.0,
+      color: '#ea580c',
+      metalness: 0.7,
+      roughness: 0.25,
+      clearcoat: 0.9,
     })
     const ringMat = new THREE.MeshStandardMaterial({
       color: '#22d3ee',
       emissive: '#06b6d4',
-      emissiveIntensity: 2.6,
+      emissiveIntensity: 2.2,
       metalness: 0.9,
       roughness: 0.1,
     })
     const padMat = new THREE.MeshStandardMaterial({
       color: '#a855f7',
       emissive: '#9333ea',
-      emissiveIntensity: 2.8,
+      emissiveIntensity: 2.4,
       metalness: 0.85,
-      roughness: 0.12,
+      roughness: 0.15,
     })
 
-    const lanes = [-4.5, -1.5, 1.5, 4.5]
+    const lanes = [-4.6, -1.55, 1.55, 4.6]
     const spawnProp = (zPos: number) => {
       const r = Math.random()
       const laneX = lanes[Math.floor(Math.random() * lanes.length)]
-      if (r < 0.22) {
+      if (r < 0.24) {
         const mesh = new THREE.Mesh(new THREE.TorusGeometry(1.02, 0.14, 18, 36), ringMat)
         mesh.position.set(laneX, 1.1, zPos)
         scene.add(mesh)
         props.push({ mesh, kind: 'ring' })
-      } else if (r < 0.36) {
+      } else if (r < 0.38) {
         const mesh = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.08, 3.2), padMat)
         mesh.position.set(laneX, 0.05, zPos)
         scene.add(mesh)
@@ -421,25 +520,31 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
     }
 
     let carX = 0
-    let speed = 35
+    let speed = 32
     let distScore = 0
     let nitroFuel = 100
     let padBoost = 0
+    let smokeAccum = 0
     const keys = new Set<string>()
 
     const resetWorld = () => {
       for (const p of props) scene.remove(p.mesh)
       props.length = 0
+      for (const s of smokes) scene.remove(s.mesh)
+      smokes.length = 0
+      for (const sk of skids) scene.remove(sk)
+      skids.length = 0
       carX = 0
       car.position.set(0, 0, 0)
       car.rotation.set(0, 0, 0)
-      speed = 35
+      speed = 32
       distScore = 0
       nitroFuel = 100
       padBoost = 0
       setScore(0)
       setNitro(100)
-      setSpeedKmh(215)
+      setDrifting(false)
+      setSpeedKmh(195)
       for (let z = -34; z >= -160; z -= 17) spawnProp(z)
     }
 
@@ -456,7 +561,7 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
       if (e.code === 'KeyC') {
         setCamMode((m) => CAM_ORDER[(CAM_ORDER.indexOf(m) + 1) % CAM_ORDER.length])
       }
-      if ((e.code === 'Space' || e.code === 'Enter') && phaseRef.current !== 'playing') {
+      if ((e.code === 'Enter') && phaseRef.current !== 'playing') {
         e.preventDefault()
         startGame()
       }
@@ -486,46 +591,106 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
       const usingNitro =
         isPlaying &&
         nitroFuel > 1 &&
-        (keys.has('ShiftLeft') || keys.has('ShiftRight') || keys.has('ArrowUp') || keys.has('KeyW') || nitroBtnRef.current)
+        (keys.has('ShiftLeft') || keys.has('ShiftRight') || nitroBtnRef.current)
 
       if (isPlaying) {
         const left = keys.has('ArrowLeft') || keys.has('KeyA') || steerRef.current < 0
         const right = keys.has('ArrowRight') || keys.has('KeyD') || steerRef.current > 0
         const dir = (right ? 1 : 0) - (left ? 1 : 0)
+        const accel = keys.has('ArrowUp') || keys.has('KeyW') || throttleRef.current > 0
+        const brake = keys.has('ArrowDown') || keys.has('KeyS') || throttleRef.current < 0
+        const isDrift = (keys.has('Space') || driftBtnRef.current) && Math.abs(dir) > 0
+        setDrifting(isDrift)
 
-        carX = THREE.MathUtils.clamp(carX + dir * 14 * dt, -5.5, 5.5)
-        car.position.x = THREE.MathUtils.lerp(car.position.x, carX, 0.22)
-        car.rotation.z = THREE.MathUtils.lerp(car.rotation.z, -dir * 0.14, 0.16)
-        car.rotation.y = THREE.MathUtils.lerp(car.rotation.y, -dir * 0.08, 0.16)
+        const steerSpeed = isDrift ? 19.5 : 13.5
+        carX = THREE.MathUtils.clamp(carX + dir * steerSpeed * dt, -5.7, 5.7)
+        car.position.x = THREE.MathUtils.lerp(car.position.x, carX, 0.2)
+
+        const targetYaw = isDrift ? -dir * 0.42 : -dir * 0.08
+        const targetRoll = isDrift ? -dir * 0.19 : -dir * 0.12
+        car.rotation.y = THREE.MathUtils.lerp(car.rotation.y, targetYaw, 0.18)
+        car.rotation.z = THREE.MathUtils.lerp(car.rotation.z, targetRoll, 0.16)
 
         if (usingNitro) nitroFuel = Math.max(0, nitroFuel - dt * 34)
-        else nitroFuel = Math.min(100, nitroFuel + dt * 5)
+        else if (isDrift) nitroFuel = Math.min(100, nitroFuel + dt * 22) // Drifting charges Nitro!
+        else nitroFuel = Math.min(100, nitroFuel + dt * 4)
+
         if (padBoost > 0) padBoost -= dt
         setNitro(Math.round(nitroFuel))
 
         const boosting = usingNitro || padBoost > 0
-        const targetSpeed = Math.min(86, 35 + distScore * 0.02 + (usingNitro ? 24 : 0) + (padBoost > 0 ? 18 : 0))
+        let baseSpeed = 32 + distScore * 0.018
+        if (accel) baseSpeed += 9
+        if (brake) baseSpeed -= 14
+        if (isDrift) baseSpeed -= 4
+        const targetSpeed = THREE.MathUtils.clamp(baseSpeed + (usingNitro ? 26 : 0) + (padBoost > 0 ? 18 : 0), 18, 88)
         speed = THREE.MathUtils.lerp(speed, targetSpeed, 0.07)
 
         for (const f of flames) {
           f.visible = boosting
           if (boosting) f.scale.y = 0.8 + Math.random() * 0.55
         }
-        nitroLight.intensity = boosting ? 4.5 : 0
+        nitroLight.intensity = boosting ? 3.8 : 0
 
-        // Motion Blur scales with speed + Nitro
-        motionBlurPass.uniforms['damp'].value = boosting ? 0.68 : THREE.MathUtils.clamp((speed - 34) * 0.011, 0.12, 0.48)
+        // Drift smoke & skid marks
+        if (isDrift) {
+          smokeAccum += dt
+          if (smokeAccum > 0.04) {
+            smokeAccum = 0
+            for (const wx of [-0.9, 0.9]) {
+              const sm = new THREE.Mesh(smokeGeo, smokeMat)
+              sm.position.set(car.position.x + wx, 0.25, 1.45)
+              scene.add(sm)
+              smokes.push({ mesh: sm, life: 0.45 })
 
+              const sk = new THREE.Mesh(skidGeo, skidMat)
+              sk.position.set(car.position.x + wx, 0.02, 1.35)
+              sk.rotation.y = car.rotation.y
+              scene.add(sk)
+              skids.push(sk)
+              if (skids.length > 70) scene.remove(skids.shift()!)
+            }
+          }
+          distScore += dt * 18 // Drift bonus points
+        }
+
+        for (let i = smokes.length - 1; i >= 0; i--) {
+          const s = smokes[i]
+          s.life -= dt
+          s.mesh.position.z += speed * dt
+          s.mesh.position.y += dt * 1.4
+          s.mesh.scale.multiplyScalar(1 + dt * 2.5)
+          if (s.life <= 0) {
+            scene.remove(s.mesh)
+            smokes.splice(i, 1)
+          }
+        }
+        for (let i = skids.length - 1; i >= 0; i--) {
+          skids[i].position.z += speed * dt
+          if (skids[i].position.z > 12) {
+            scene.remove(skids[i])
+            skids.splice(i, 1)
+          }
+        }
+
+        // Scroll scenery (trees & buildings) + kerb + asphalt
+        for (const item of sceneryItems) {
+          item.position.z += speed * dt
+          if (item.position.z > 14) item.position.z -= 182
+        }
+        kerbTex.offset.y -= speed * dt * 0.17
         roadMaps.map.offset.y -= speed * dt * 0.13
         roadMaps.normalMap.offset.y = roadMaps.map.offset.y
         roadMaps.roughnessMap.offset.y = roadMaps.map.offset.y
         roadMaps.aoMap.offset.y = roadMaps.map.offset.y
 
+        motionBlurPass.uniforms['damp'].value = boosting ? 0.65 : THREE.MathUtils.clamp((speed - 34) * 0.01, 0.08, 0.42)
+
         for (const w of wheels) w.rotation.x -= speed * dt * 0.55
 
         distScore += speed * dt * 0.52
         setScore(Math.floor(distScore))
-        setSpeedKmh(Math.round(speed * 6.2))
+        setSpeedKmh(Math.round(speed * 6.1))
 
         for (let i = props.length - 1; i >= 0; i--) {
           const p = props[i]
@@ -548,6 +713,7 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
             } else {
               phaseRef.current = 'over'
               setPhase('over')
+              setDrifting(false)
               setBest(saveBestScore('neon-hyperdrive', distScore))
               if (soundRef.current) playTone(135, 0.28, 'sawtooth', 0.1)
               break
@@ -564,13 +730,17 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
         motionBlurPass.uniforms['damp'].value = 0.0
         for (const f of flames) f.visible = false
         nitroLight.intensity = 0
-        car.position.y = Math.sin(now * 0.003) * 0.04
+        car.position.y = Math.sin(now * 0.003) * 0.03
+        for (const item of sceneryItems) {
+          item.position.z += 7 * dt
+          if (item.position.z > 14) item.position.z -= 182
+        }
+        kerbTex.offset.y -= 7 * dt * 0.17
         roadMaps.map.offset.y -= 7 * dt * 0.13
         roadMaps.normalMap.offset.y = roadMaps.map.offset.y
         roadMaps.roughnessMap.offset.y = roadMaps.map.offset.y
       }
 
-      // Dynamic Camera Angles
       const mode = camModeRef.current
       if (mode === 'chase') {
         camera.position.lerp(new THREE.Vector3(car.position.x * 0.45, 2.75, 6.6), 0.14)
@@ -586,7 +756,7 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
         camera.position.set(car.position.x + Math.sin(ang) * 5.2, 2.35, 5.2 + Math.cos(ang) * 1.8)
         camera.lookAt(car.position.x, 0.7, -4)
       }
-      const targetFov = usingNitro || padBoost > 0 ? 72 : 58
+      const targetFov = usingNitro || padBoost > 0 ? 70 : 58
       if (Math.abs(camera.fov - targetFov) > 0.1) {
         camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 0.09)
         camera.updateProjectionMatrix()
@@ -615,9 +785,16 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
       {/* Top HUD */}
       <div className="pointer-events-none absolute inset-x-4 top-4 flex items-start justify-between gap-2 text-white">
         <div className="flex flex-col gap-2">
-          <div className="rounded-xl border border-white/15 bg-black/55 px-3.5 py-2 backdrop-blur-md">
-            <div className="text-[10px] font-bold uppercase tracking-widest text-amber-300">Score</div>
-            <div className="font-display text-2xl font-black leading-none">{score}</div>
+          <div className="flex items-center gap-2">
+            <div className="rounded-xl border border-white/15 bg-black/55 px-3.5 py-2 backdrop-blur-md">
+              <div className="text-[10px] font-bold uppercase tracking-widest text-amber-300">Score</div>
+              <div className="font-display text-2xl font-black leading-none">{score}</div>
+            </div>
+            {drifting && (
+              <div className="rounded-xl border border-amber-400/40 bg-amber-500/20 px-3 py-1.5 text-xs font-black uppercase tracking-wider text-amber-300 backdrop-blur-md">
+                Drifting +Nitro
+              </div>
+            )}
           </div>
           <div className="w-36 rounded-xl border border-white/15 bg-black/55 px-3 py-1.5 backdrop-blur-md">
             <div className="mb-1 flex justify-between text-[10px] font-bold uppercase tracking-wider text-cyan-300">
@@ -650,49 +827,81 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
         </div>
       </div>
 
-      {/* Touch & Nitro Controls */}
+      {/* Full Usable On-Screen Controls (Desktop + Mobile) */}
       {phase === 'playing' && (
-        <div className="absolute inset-x-4 bottom-4 flex items-center justify-between gap-2 md:hidden">
-          <button
-            type="button"
-            onPointerDown={() => (steerRef.current = -1)}
-            onPointerUp={() => (steerRef.current = 0)}
-            onPointerLeave={() => (steerRef.current = 0)}
-            className="rounded-2xl border border-white/20 bg-black/60 px-6 py-4 text-sm font-bold text-white backdrop-blur active:scale-95"
-          >
-            ◀
-          </button>
-          <button
-            type="button"
-            onPointerDown={() => (nitroBtnRef.current = true)}
-            onPointerUp={() => (nitroBtnRef.current = false)}
-            onPointerLeave={() => (nitroBtnRef.current = false)}
-            className="flex-1 rounded-2xl border border-cyan-400/40 bg-cyan-500/20 py-4 text-sm font-bold text-cyan-200 backdrop-blur active:scale-95"
-          >
-            NITRO BOOST
-          </button>
-          <button
-            type="button"
-            onPointerDown={() => (steerRef.current = 1)}
-            onPointerUp={() => (steerRef.current = 0)}
-            onPointerLeave={() => (steerRef.current = 0)}
-            className="rounded-2xl border border-white/20 bg-black/60 px-6 py-4 text-sm font-bold text-white backdrop-blur active:scale-95"
-          >
-            ▶
-          </button>
+        <div className="absolute inset-x-4 bottom-4 flex items-end justify-between gap-3">
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onPointerDown={() => (steerRef.current = -1)}
+              onPointerUp={() => (steerRef.current = 0)}
+              onPointerLeave={() => (steerRef.current = 0)}
+              className="rounded-xl border border-white/20 bg-black/60 px-4 py-3 text-xs font-bold text-white backdrop-blur active:scale-95"
+            >
+              ◀ Left
+            </button>
+            <button
+              type="button"
+              onPointerDown={() => (steerRef.current = 1)}
+              onPointerUp={() => (steerRef.current = 0)}
+              onPointerLeave={() => (steerRef.current = 0)}
+              className="rounded-xl border border-white/20 bg-black/60 px-4 py-3 text-xs font-bold text-white backdrop-blur active:scale-95"
+            >
+              Right ▶
+            </button>
+          </div>
+
+          <div className="flex flex-wrap justify-end gap-2">
+            <button
+              type="button"
+              onPointerDown={() => (throttleRef.current = -1)}
+              onPointerUp={() => (throttleRef.current = 0)}
+              onPointerLeave={() => (throttleRef.current = 0)}
+              className="rounded-xl border border-rose-400/35 bg-rose-500/20 px-3.5 py-3 text-xs font-bold text-rose-200 backdrop-blur active:scale-95"
+            >
+              Brake
+            </button>
+            <button
+              type="button"
+              onPointerDown={() => (throttleRef.current = 1)}
+              onPointerUp={() => (throttleRef.current = 0)}
+              onPointerLeave={() => (throttleRef.current = 0)}
+              className="rounded-xl border border-emerald-400/35 bg-emerald-500/20 px-3.5 py-3 text-xs font-bold text-emerald-200 backdrop-blur active:scale-95"
+            >
+              Gas
+            </button>
+            <button
+              type="button"
+              onPointerDown={() => (driftBtnRef.current = true)}
+              onPointerUp={() => (driftBtnRef.current = false)}
+              onPointerLeave={() => (driftBtnRef.current = false)}
+              className="rounded-xl border border-amber-400/40 bg-amber-500/25 px-4 py-3 text-xs font-bold text-amber-200 backdrop-blur active:scale-95"
+            >
+              Drift
+            </button>
+            <button
+              type="button"
+              onPointerDown={() => (nitroBtnRef.current = true)}
+              onPointerUp={() => (nitroBtnRef.current = false)}
+              onPointerLeave={() => (nitroBtnRef.current = false)}
+              className="rounded-xl border border-cyan-400/40 bg-cyan-500/25 px-4 py-3 text-xs font-bold text-cyan-200 backdrop-blur active:scale-95"
+            >
+              Nitro
+            </button>
+          </div>
         </div>
       )}
 
       {phase !== 'playing' && (
         <div className="absolute inset-0 grid place-items-center bg-black/55 p-6 text-center backdrop-blur-sm">
           <div className="max-w-md space-y-4">
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-300">PBR Planar Reflections · Bloom · Motion Blur</p>
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-300">PBR Planar Reflections · Drift · Shadows</p>
             <h3 className="font-display text-3xl font-black text-white">
               {phase === 'ready' ? 'NEON HYPERDRIVE' : 'CRASHED'}
             </h3>
             <p className="text-xs text-white/80">
               {phase === 'ready'
-                ? 'Steer: A/D or ←/→ · Nitro Boost: Shift or W/↑ · Camera Angle: C'
+                ? 'Steer: A/D · Gas/Brake: W/S · Drift: Space · Nitro: Shift · Camera: C'
                 : `Final Score: ${score} · Best: ${best}`}
             </p>
             <button
