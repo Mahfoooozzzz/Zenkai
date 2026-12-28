@@ -338,6 +338,104 @@ export function playTone(freq: number, duration = 0.08, type: OscillatorType = '
   } catch {}
 }
 
+/** Real-time Web Audio racing sound engine (continuous engine RPM hum, drift screech, nitro whoosh, crash thud). */
+export class RaceAudioEngine {
+  private ctx: AudioContext | null = null
+  private engOsc: OscillatorNode | null = null
+  private engGain: GainNode | null = null
+  private driftGain: GainNode | null = null
+  private enabled = true
+
+  setEnabled(on: boolean) {
+    this.enabled = on
+    if (!on && this.engGain && this.ctx) {
+      this.engGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.04)
+      this.driftGain?.gain.setTargetAtTime(0, this.ctx.currentTime, 0.04)
+    }
+  }
+
+  start() {
+    if (this.ctx) return
+    try {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
+      if (!AudioCtx) return
+      const ctx = new AudioCtx()
+      this.ctx = ctx
+
+      const osc = ctx.createOscillator()
+      const filter = ctx.createBiquadFilter()
+      const gain = ctx.createGain()
+      osc.type = 'sawtooth'
+      osc.frequency.value = 65
+      filter.type = 'lowpass'
+      filter.frequency.value = 340
+      gain.gain.value = 0
+      osc.connect(filter)
+      filter.connect(gain)
+      gain.connect(ctx.destination)
+      osc.start()
+      this.engOsc = osc
+      this.engGain = gain
+
+      // Filtered white-noise for tire drift screech
+      const bufSize = ctx.sampleRate
+      const noiseBuf = ctx.createBuffer(1, bufSize, ctx.sampleRate)
+      const data = noiseBuf.getChannelData(0)
+      for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1
+      const noise = ctx.createBufferSource()
+      noise.buffer = noiseBuf
+      noise.loop = true
+      const bp = ctx.createBiquadFilter()
+      bp.type = 'bandpass'
+      bp.frequency.value = 1350
+      bp.Q.value = 3.5
+      const dGain = ctx.createGain()
+      dGain.gain.value = 0
+      noise.connect(bp)
+      bp.connect(dGain)
+      dGain.connect(ctx.destination)
+      noise.start()
+      this.driftGain = dGain
+    } catch {}
+  }
+
+  update(playing: boolean, speed: number, boosting: boolean, drifting: boolean) {
+    if (!this.ctx || !this.engOsc || !this.engGain) return
+    if (this.ctx.state === 'suspended' && playing && this.enabled) void this.ctx.resume().catch(() => {})
+    const t = this.ctx.currentTime
+    if (!playing || !this.enabled) {
+      this.engGain.gain.setTargetAtTime(0, t, 0.05)
+      this.driftGain?.gain.setTargetAtTime(0, t, 0.05)
+      return
+    }
+    const freq = 52 + speed * 1.45 + (boosting ? 35 : 0)
+    this.engOsc.frequency.setTargetAtTime(freq, t, 0.06)
+    this.engGain.gain.setTargetAtTime(boosting ? 0.075 : 0.045, t, 0.06)
+    this.driftGain?.gain.setTargetAtTime(drifting ? 0.055 : 0, t, 0.04)
+  }
+
+  crash() {
+    if (!this.enabled) return
+    playTone(95, 0.28, 'sawtooth', 0.14)
+    playTone(58, 0.35, 'square', 0.11)
+  }
+
+  boost() {
+    if (!this.enabled) return
+    playTone(680, 0.1, 'sine', 0.08)
+    setTimeout(() => playTone(980, 0.12, 'triangle', 0.07), 55)
+  }
+
+  dispose() {
+    try { this.engOsc?.stop() } catch {}
+    try { void this.ctx?.close() } catch {}
+    this.ctx = null
+    this.engOsc = null
+    this.engGain = null
+    this.driftGain = null
+  }
+}
+
 export function getBestScore(gameId: string): number {
   try {
     return Number(localStorage.getItem(`zk:game:best:${gameId}`) || 0) || 0
