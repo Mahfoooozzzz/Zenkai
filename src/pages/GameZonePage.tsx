@@ -24,10 +24,10 @@ const GAMES: GameMeta[] = [
     id: 'neon-hyperdrive',
     title: 'Neon Hyperdrive',
     category: 'arcade',
-    tagline: 'High-speed 3D cyber-racer on a wet clearcoat PBR highway with boost rings and articulated hover-chassis.',
+    tagline: '3D road racer with curves, hills, jumps, fuel cans and speed pads.',
     controls: 'A / D or ← / → to steer',
     accent: 'from-cyan-500/25 via-rose-500/15 to-transparent',
-    specs: ['Clearcoat Paint', 'IBL Reflections', 'Normal Maps'],
+    specs: ['Jumps', 'GPU Particles', 'Single Sun Light'],
   },
   {
     id: 'aether-ruins',
@@ -42,10 +42,10 @@ const GAMES: GameMeta[] = [
     id: 'sky-flap-3d',
     title: 'Sky Flap 3D',
     category: 'arcade',
-    tagline: '3D PBR reimagining of Sky Flap with brushed-emerald pillars, cyber-bird model, and reflective water floor.',
+    tagline: '3D reimagining of Sky Flap with brushed-emerald pillars, cyber-bird model, and reflective water floor.',
     controls: 'Click, Tap, or Space to Flap',
     accent: 'from-emerald-500/25 via-sky-500/15 to-transparent',
-    specs: ['Brushed Metal PBR', 'Water Clearcoat', 'Point Lighting'],
+    specs: ['Brushed Metal', 'Water Clearcoat', 'Point Lighting'],
   },
 ]
 
@@ -83,12 +83,12 @@ export default function GameZonePage() {
   return (
     <main className="mx-auto max-w-7xl px-4 pb-28 pt-24 sm:px-6 md:pb-20">
       {/* Header */}
-      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div onContextMenu={(e) => e.preventDefault()} style={{ userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none', WebkitTapHighlightColor: 'transparent' }} className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="mb-1.5 inline-flex items-center gap-1.5 eyebrow text-accent">
             <Gamepad2 className="size-3.5" /> Zenkai Arcade &amp; Adventure
           </p>
-          <h1 className="font-display text-3xl font-black tracking-tight sm:text-4xl">3D PBR Game Zone</h1>
+          <h1 className="font-display text-3xl font-black tracking-tight sm:text-4xl">3D Game Zone</h1>
           <p className="mt-1.5 max-w-2xl text-sm text-muted">
             Real-time WebGL 3D games with Physically Based Rendering, procedural normal &amp; roughness maps, clearcoat reflections, and soft shadows.
           </p>
@@ -119,7 +119,7 @@ export default function GameZonePage() {
         </div>
       </div>
 
-      {/* Main 3D PBR Stage */}
+      {/* Main 3D Stage */}
       <section
         ref={stageRef}
         className="mb-10 overflow-hidden rounded-3xl border border-border bg-card/60 shadow-2xl shadow-black/40 backdrop-blur"
@@ -140,9 +140,9 @@ export default function GameZonePage() {
               type="button"
               onClick={() => setQuality((q) => (q === 'ultra' ? 'balanced' : 'ultra'))}
               className="rounded-full border border-border bg-background/60 px-3 py-1.5 text-xs font-semibold text-foreground/90 transition hover:border-accent"
-              title="Toggle PBR reflections and shadow quality"
+              title="Toggle shadow and resolution quality"
             >
-              PBR: {quality === 'ultra' ? 'Ultra' : 'Balanced'}
+              Graphics: {quality === 'ultra' ? 'High' : 'Low'}
             </button>
             <button
               type="button"
@@ -174,7 +174,7 @@ export default function GameZonePage() {
       <section>
         <div className="mb-4 flex items-center justify-between">
           <h2 className="font-display text-xl font-bold tracking-tight">Choose a Game</h2>
-          <span className="text-xs text-muted">{visibleGames.length} playable 3D PBR titles</span>
+          <span className="text-xs text-muted">{visibleGames.length} playable 3D titles</span>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

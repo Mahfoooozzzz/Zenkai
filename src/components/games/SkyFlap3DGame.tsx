@@ -277,7 +277,7 @@ export function SkyFlap3DGame({ quality, sound }: Props) {
       {phase !== 'playing' && (
         <div className="pointer-events-none absolute inset-0 grid place-items-center bg-black/45 p-6 text-center backdrop-blur-[2px]">
           <div className="max-w-sm space-y-3">
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-emerald-400">3D PBR Arcade Classic</p>
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-emerald-400">3D Arcade Classic</p>
             <h3 className="font-display text-3xl font-black text-white">
               {phase === 'ready' ? 'SKY FLAP 3D' : 'GAME OVER'}
             </h3>

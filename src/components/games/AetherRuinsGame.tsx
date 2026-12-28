@@ -377,7 +377,7 @@ export function AetherRuinsGame({ quality, sound }: Props) {
       {phase !== 'playing' && (
         <div className="absolute inset-0 grid place-items-center bg-black/55 p-6 text-center backdrop-blur-sm">
           <div className="max-w-sm space-y-4">
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-400">3D PBR Adventure Runner</p>
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-400">3D Adventure Runner</p>
             <h3 className="font-display text-3xl font-black text-white">
               {phase === 'ready' ? 'AETHER RUINS' : 'FALLEN IN THE RUINS'}
             </h3>
