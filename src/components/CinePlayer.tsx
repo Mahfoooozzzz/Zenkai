@@ -1323,11 +1323,32 @@ const slider = (label: string, key: 'opacity' | 'lh' | 'width' | 'blur' | 'scale
     let fails = 0
 
     if (!isFileSrc(streamUrl, streamFormat) && Hls.isSupported()) {
-      h = new Hls({ enableWorker: true, backBufferLength: 90, maxBufferLength: 45, startPosition: saved > 10 ? saved : -1 })
+      h = new Hls({
+        enableWorker: true,
+        backBufferLength: 90,
+        maxBufferLength: 45,
+        startPosition: saved > 10 ? saved : -1,
+        renderTextTracksNatively: false,
+        enableWebVTT: false,
+        enableCEA708Captions: false,
+      })
       hls.current = h
+      h.subtitleTrack = -1
+      h.subtitleDisplay = false
+      const disableNativeTracks = () => {
+        try {
+          for (let i = 0; i < v.textTracks.length; i++) {
+            v.textTracks[i].mode = 'disabled'
+          }
+        } catch {}
+      }
+      disableNativeTracks()
+      v.addEventListener('loadedmetadata', disableNativeTracks)
+      v.textTracks?.addEventListener?.('addtrack', disableNativeTracks)
       h.loadSource(noSeg ? streamUrl.replace('&seg=1', '') : streamUrl)
       h.attachMedia(v)
       h.on(Hls.Events.MANIFEST_PARSED, (_: any, d: any) => {
+        disableNativeTracks()
         const all = (d.levels || []).map((l: any, i: number) => ({ i, h: l.height || 0, br: l.bitrate || 0, label: l.height ? `${l.height}p` : `Level ${i + 1}` }))
         // one entry per height (a stream can list several codecs of the same size): keep the richest
         const list = all.filter((l: any) => !l.h || !all.some((o: any) => o.h === l.h && o.br > l.br)).sort((a: any, b: any) => b.h - a.h)

@@ -774,3 +774,12 @@
 .zp-b em,.zp-pi.on,.zp-sh .zp-pi.on,.zp-frow.on,.zp-castic.big,.zp-castcard.on .zp-castic{color:#000 !important}
 .zp-tg.on::after,.zp-tg.on>*{background:#000}
 .zp-sw{border-radius:0}
+
+/* Prevent native browser <video>::cue captions from duplicating CinePlayer's custom subtitle overlay */
+.zp video::cue {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  color: transparent !important;
+  background: transparent !important;
+  text-shadow: none !important;
+}
