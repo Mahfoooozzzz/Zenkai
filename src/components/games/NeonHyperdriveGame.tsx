@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
+import type { PointerEvent as RPointerEvent } from 'react'
 import * as THREE from 'three'
 import { Heart } from 'lucide-react'
+import { Reflector } from 'three/examples/jsm/objects/Reflector.js'
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {
   createPbrContext,
   getBestScore,
@@ -27,14 +35,54 @@ const CAM_LABEL: Record<CamMode, string> = {
 
 
 // Track: everything is placed by distance s along the road
-const roadX = (s: number) => 14 * Math.sin(s / 90) + 7 * Math.sin(s / 41 + 1.7)
-const roadDX = (s: number) => (14 / 90) * Math.cos(s / 90) + (7 / 41) * Math.cos(s / 41 + 1.7)
-const roadCurve = (s: number) => -(14 / 8100) * Math.sin(s / 90) - (7 / 1681) * Math.sin(s / 41 + 1.7)
-const isRamp = (s: number) => s % 220 > 180 && s % 220 < 192
-const roadY = (s: number) =>
-  2.4 * Math.sin(s / 47) + 0.9 * Math.sin(s / 19) +
-  0.07 * Math.sin(s * 1.3) * Math.max(0, Math.sin(s / 31)) + // rough patches
-  (isRamp(s) ? ((s % 220) - 180) * 0.19 : 0)
+// Endless random track: straights, bends and S-curves generated as you drive
+const GAP = 2
+let xs = [0], dxs = [0], ks = [0], left = 30, target = 0, phase0 = 0
+function newTrack() {
+  xs = [0]; dxs = [0]; ks = [0]; left = 30; target = 0
+  phase0 = Math.random() * 6
+}
+function sample(pick: () => number[], s: number) {
+  const i = Math.max(0, s / GAP), n = Math.floor(i)
+  while (xs.length <= n + 1) {
+    const slope = dxs[dxs.length - 1]
+    if (left-- <= 0) {
+      left = 25 + Math.random() * 40
+      target = Math.random() < 0.25 ? 0 : (0.003 + Math.random() * 0.005) * (Math.random() < 0.5 ? -1 : 1)
+      if (Math.abs(slope) > 0.25) target = -Math.sign(slope) * 0.005
+    }
+    let k = ks[ks.length - 1] + (target - ks[ks.length - 1]) * 0.12
+    let d = slope + k * GAP
+    if (Math.abs(d) > 0.5) { d = Math.sign(d) * 0.5; k = 0 }
+    xs.push(xs[xs.length - 1] + d * GAP); dxs.push(d); ks.push(k)
+  }
+  const a = pick()
+  return a[n] + (a[n + 1] - a[n]) * (i - n)
+}
+const roadX = (s: number) => sample(() => xs, s)
+const roadDX = (s: number) => sample(() => dxs, s)
+const roadCurve = (s: number) => sample(() => ks, s)
+const roadY = (s: number) => 1.6 * Math.sin(s / 60 + phase0) + 0.6 * Math.sin(s / 27 + phase0 * 2) // smooth hills, no jumps
+
+const HANDLING = {
+  casual: { label: 'Casual', steer: 11, grip: 9, push: 0.22, top: 40 },
+  sport: { label: 'Sport', steer: 13, grip: 7, push: 0.4, top: 50 },
+  drift: { label: 'Drift', steer: 15, grip: 3.5, push: 0.4, top: 46 },
+}
+type Handling = keyof typeof HANDLING
+const KEYS = [
+  ['W / ↑', 'Gas'], ['S / ↓', 'Brake'], ['A D / ← →', 'Steer'], ['Shift (hold)', 'Boost'],
+  ['Space + steer', 'Drift'], ['C', 'Camera'], ['P / Esc', 'Pause & settings'], ['R', 'Restart'],
+]
+function loadSettings(touch: boolean): { handling: Handling; autoGas: boolean } {
+  const fallback = { handling: 'casual' as Handling, autoGas: touch }
+  try {
+    const v = JSON.parse(localStorage.getItem('zk:game:racer') || '{}')
+    return { handling: v.handling in HANDLING ? v.handling : fallback.handling, autoGas: typeof v.autoGas === 'boolean' ? v.autoGas : touch }
+  } catch {
+    return fallback
+  }
+}
 
 function canvasTex(size: number, draw: (c: CanvasRenderingContext2D, n: number) => void) {
   const c = document.createElement('canvas')
@@ -53,6 +101,48 @@ const speckle = (base: string, n: number, alpha: number) => (c: CanvasRenderingC
     c.fillStyle = `rgba(${i % 2 ? '255,255,255' : '0,0,0'},${Math.random() * alpha})`
     c.fillRect(Math.random() * size, Math.random() * size, 2, 2)
   }
+}
+
+/** Normal map from a texture's brightness (Sobel). */
+function normalFrom(src: THREE.CanvasTexture, strength = 2) {
+  const img = src.image as HTMLCanvasElement, n = img.width
+  const d = img.getContext('2d')!.getImageData(0, 0, n, n).data
+  const h = (x: number, y: number) => d[(((y + n) % n) * n + ((x + n) % n)) * 4] / 255
+  const t = canvasTex(n, (c) => {
+    const out = c.createImageData(n, n)
+    for (let y = 0; y < n; y++)
+      for (let x = 0; x < n; x++) {
+        const dx = (h(x - 1, y) - h(x + 1, y)) * strength, dy = (h(x, y + 1) - h(x, y - 1)) * strength
+        const l = Math.hypot(dx, dy, 1)
+        out.data.set([(dx / l) * 127 + 128, (dy / l) * 127 + 128, (1 / l) * 127 + 128, 255], (y * n + x) * 4)
+      }
+    c.putImageData(out, 0, 0)
+  })
+  t.colorSpace = THREE.NoColorSpace
+  return t
+}
+/** Baked ambient occlusion: darker vertices near the bottom. */
+function bakeAO(geo: THREE.BufferGeometry) {
+  geo.computeBoundingBox()
+  const { min, max } = geo.boundingBox!, p = geo.attributes.position
+  const col = new Float32Array(p.count * 3)
+  for (let i = 0; i < p.count; i++) col.fill(0.45 + 0.55 * ((p.getY(i) - min.y) / (max.y - min.y)), i * 3, i * 3 + 3)
+  return geo.setAttribute('color', new THREE.BufferAttribute(col, 3))
+}
+// Speed blur + colour grade in a single pass
+const GradeShader = {
+  uniforms: { tDiffuse: { value: null }, blur: { value: 0 } },
+  vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float blur; varying vec2 vUv;
+    void main() { vec2 d = vUv - vec2(0.5, 0.55); float edge = smoothstep(0.15, 0.6, length(d)); vec3 c = vec3(0.0);
+      for (int i = 0; i < 8; i++) c += texture2D(tDiffuse, vUv - d * blur * edge * float(i) / 8.0).rgb;
+      c /= 8.0;
+      float l = dot(c, vec3(0.299, 0.587, 0.114));
+      c = mix(vec3(l), c, 1.12);
+      c *= mix(vec3(0.9, 1.0, 1.1), vec3(1.08, 1.0, 0.92), smoothstep(0.15, 0.75, l));
+      c = (c - 0.5) * 1.07 + 0.5;
+      c *= 1.0 - 0.35 * smoothstep(0.35, 0.8, length(vUv - 0.5));
+      gl_FragColor = vec4(c, 1.0); }`,
 }
 
 function makeCarFactory(envMap: THREE.Texture | null) {
@@ -138,17 +228,17 @@ function makeParticles(count = 500) {
   const pos = attr(3), vel = attr(3), col = attr(3), birth = attr(2)
   for (let i = 0; i < count; i++) birth.setXY(i, -99, 1)
   geo.setAttribute('position', pos).setAttribute('vel', vel).setAttribute('tint', col).setAttribute('birth', birth)
-  const uTime = { value: 0 }
+  const uTime = { value: 0 }, uScale = { value: 800 }
   const points = new THREE.Points(geo, new THREE.ShaderMaterial({
-    uniforms: { uTime },
+    uniforms: { uTime, uScale },
     transparent: true,
     depthWrite: false,
-    vertexShader: `uniform float uTime; attribute vec3 vel, tint; attribute vec2 birth; varying vec3 vC; varying float vA;
+    vertexShader: `uniform float uTime, uScale; attribute vec3 vel, tint; attribute vec2 birth; varying vec3 vC; varying float vA;
       void main() { float age = (uTime - birth.x) / birth.y; vA = (age < 0.0 || age > 1.0) ? 0.0 : 1.0 - age; vC = tint;
         vec4 mv = modelViewMatrix * vec4(position + vel * (uTime - birth.x), 1.0);
-        gl_Position = projectionMatrix * mv; gl_PointSize = min(64.0, (90.0 + age * 220.0) / -mv.z); }`,
+        gl_Position = projectionMatrix * mv; gl_PointSize = min(128.0, uScale * (0.3 + age * 0.6) / -mv.z); }`,
     fragmentShader: `varying vec3 vC; varying float vA; void main() { float d = length(gl_PointCoord - 0.5);
-      if (d > 0.5 || vA <= 0.0) discard; gl_FragColor = vec4(vC, vA * (1.0 - d * 2.0)); }`,
+      if (d > 0.5 || vA <= 0.0) discard; gl_FragColor = vec4(vC, vA * smoothstep(0.5, 0.15, d)); }`,
   }))
   points.frustumCulled = false
   let next = 0
@@ -156,6 +246,7 @@ function makeParticles(count = 500) {
   return {
     points,
     uTime,
+    uScale,
     emit(x: number, y: number, z: number, color: string, life: number, vz: number) {
       const i = next++ % count
       c.set(color)
@@ -195,10 +286,22 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
   }, [sound])
 
   const startFnRef = useRef<() => void>(() => {})
-  const steerRef = useRef(0)
-  const throttleRef = useRef(0)
+  const leftRef = useRef(false)
+  const rightRef = useRef(false)
+  const gasRef = useRef(false)
+  const brakeRef = useRef(false)
   const driftBtnRef = useRef(false)
   const nitroBtnRef = useRef(false)
+  const [touch] = useState(() => window.matchMedia('(pointer: coarse)').matches)
+  const [settings, setSettings] = useState(() => loadSettings(touch))
+  const settingsRef = useRef(settings)
+  settingsRef.current = settings
+  useEffect(() => {
+    try { localStorage.setItem('zk:game:racer', JSON.stringify(settings)) } catch {}
+  }, [settings])
+  const [paused, setPaused] = useState(false)
+  const pausedRef = useRef(false)
+  pausedRef.current = paused
 
   useEffect(() => {
     const el = mountRef.current
@@ -213,13 +316,26 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
     scene.environment = null // reflections on car parts only
     renderer.toneMappingExposure = 1
     scene.background = new THREE.Color('#2b1b33')
-    scene.fog = new THREE.Fog('#2b1b33', 60, 175)
+    scene.fog = new THREE.FogExp2('#3a2440', 0.011)
+    const high = quality === 'ultra'
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(240, 24, 12), new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      vertexShader: `varying vec3 v; void main() { v = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `varying vec3 v; void main() { float h = max(normalize(v).y, 0.0);
+        vec3 c = mix(vec3(0.042, 0.018, 0.051), vec3(0.6, 0.18, 0.06), exp(-h * 9.0));
+        gl_FragColor = vec4(mix(c, vec3(0.004, 0.008, 0.03), smoothstep(0.2, 0.8, h)), 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+    }))
+    scene.add(sky)
 
     // One sun, plus a faint ambient fill so shadowed sides are not black
     scene.add(new THREE.AmbientLight('#8c9ccf', 0.55))
     const sun = new THREE.DirectionalLight('#ffd2a1', 2.4)
     sun.position.set(-18, 24, 12)
-    sun.castShadow = quality === 'ultra'
+    sun.castShadow = high
     sun.shadow.mapSize.set(1024, 1024)
     Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 30, bottom: -20 })
     sun.shadow.bias = -0.0005
@@ -233,7 +349,7 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
     let dist = 0
     const tmpColor = new THREE.Color()
     const ribbons: (() => void)[] = []
-    const ribbon = (x0: number, x1: number, y0: number, y1: number, mat: THREE.MeshLambertMaterial, tint: (s: number) => string) => {
+    const ribbon = (x0: number, x1: number, y0: number, y1: number, mat: THREE.MeshStandardMaterial, tint: (s: number) => string) => {
       const geo = new THREE.BufferGeometry()
       const p = new THREE.BufferAttribute(new Float32Array(ROWS * 6), 3)
       const uv = new THREE.BufferAttribute(new Float32Array(ROWS * 4), 2)
@@ -277,17 +393,30 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
       c.fillRect(6, 0, 4, n)
       c.fillRect(n - 10, 0, 4, n)
     })
-    const lambert = (map?: THREE.Texture) => new THREE.MeshLambertMaterial(map ? { map } : {})
-    ribbon(-7.5, 7.5, 0, 0, lambert(asphalt), (s) => (isRamp(s) ? '#ffb347' : '#ffffff'))
+    const surface = (map?: THREE.Texture, roughness = 0.9, bump = 0) => new THREE.MeshStandardMaterial({
+      map: map ?? null,
+      normalMap: map && bump ? normalFrom(map as THREE.CanvasTexture, bump) : null,
+      roughness,
+    })
+    ribbon(-7.5, 7.5, 0, 0, surface(asphalt, 0.72, 2.5), () => '#ffffff')
     const kerbTint = (s: number) => (Math.floor(s / 3.4) % 2 ? '#dc2626' : '#e2e8f0')
-    ribbon(-8.2, -7.5, 0.06, 0.06, lambert(), kerbTint)
-    ribbon(7.5, 8.2, 0.06, 0.06, lambert(), kerbTint)
-    ribbon(-8.4, -8.4, 0, 0.7, lambert(), () => '#64748b')
-    ribbon(8.4, 8.4, 0, 0.7, lambert(), () => '#64748b')
+    ribbon(-8.2, -7.5, 0.06, 0.06, surface(undefined, 0.6), kerbTint)
+    ribbon(7.5, 8.2, 0.06, 0.06, surface(undefined, 0.6), kerbTint)
+    ribbon(-8.4, -8.4, 0, 0.7, surface(undefined, 0.45), () => '#64748b')
+    ribbon(8.4, 8.4, 0, 0.7, surface(undefined, 0.45), () => '#64748b')
     const grass = canvasTex(128, speckle('#2f4a37', 2500, 0.3))
     grass.repeat.set(6, 1)
-    ribbon(-60, -8.4, -0.05, -0.05, lambert(grass), () => '#ffffff')
-    ribbon(8.4, 60, -0.05, -0.05, lambert(grass.clone()), () => '#ffffff')
+    ribbon(-26, -8.4, -9, -0.05, surface(grass, 1, 3), () => '#ffffff') // bank down to the lake
+    ribbon(8.4, 60, -0.05, -0.05, surface(grass.clone(), 1, 3), () => '#ffffff')
+
+    // Lake: a real planar reflection needs a flat surface, so it is water, not the hilly road
+    const waterGeo = new THREE.PlaneGeometry(130, 260)
+    const water: THREE.Mesh = high
+      ? new Reflector(waterGeo, { textureWidth: 512, textureHeight: 256, color: 0x5f6f80, clipBias: 0.003 })
+      : new THREE.Mesh(waterGeo, new THREE.MeshStandardMaterial({ color: '#14283a', roughness: 0.35 }))
+    water.rotation.x = -Math.PI / 2
+    water.position.set(-80, 0, -100)
+    scene.add(water)
 
     // Place any object on the track
     const place = (o: THREE.Object3D, s: number, x: number, lift = 0) => {
@@ -295,45 +424,86 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
       o.position.set(roadX(s) - roadX(dist) - roadDX(dist) * d + x, roadY(s) - roadY(dist) + lift, -d)
     }
 
-    // Scenery: instanced, 3 draw calls in total
+    // Procedural scenery, all GPU instanced
     const COUNT = 28
     const dummy = new THREE.Object3D()
     const windows = canvasTex(128, (c) => {
-      c.fillStyle = '#242c3f'
+      c.fillStyle = '#000'
       c.fillRect(0, 0, 128, 128)
       for (let y = 8; y < 120; y += 16)
-        for (let x = 8; x < 120; x += 16) {
-          c.fillStyle = (x * 7 + y * 3) % 5 > 2 ? '#fbbf24' : '#0b1322'
-          c.fillRect(x, y, 9, 9)
-        }
+        for (let x = 8; x < 120; x += 16)
+          if ((x * 7 + y * 3) % 5 > 2) {
+            c.fillStyle = (x + y) % 3 ? '#fbbf24' : '#38bdf8'
+            c.fillRect(x, y, 9, 9)
+          }
     })
-    const instanced = (geo: THREE.BufferGeometry, mat: THREE.Material, n: number) => {
+    const instanced = (geo: THREE.BufferGeometry, mat: THREE.MeshStandardMaterial, n: number) => {
       const m = new THREE.InstancedMesh(geo, mat, n)
       m.frustumCulled = false
       m.castShadow = true
       scene.add(m)
       return m
     }
-    const trunks = instanced(new THREE.CylinderGeometry(0.2, 0.34, 2.4, 7).translate(0, 1.2, 0), new THREE.MeshLambertMaterial({ color: '#6b4630' }), COUNT)
-    const crowns = instanced(new THREE.ConeGeometry(1.7, 4.2, 9).translate(0, 4.2, 0), new THREE.MeshLambertMaterial({ map: canvasTex(64, speckle('#2c6b42', 600, 0.4)) }), COUNT)
-    const towers = instanced(new THREE.BoxGeometry(6, 1, 6).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ map: windows }), COUNT / 2)
-    const setInstance = (m: THREE.InstancedMesh, i: number, s: number, x: number, sy: number) => {
+    // Pine: stacked cones with jagged branch tips
+    const tiers = [0, 1, 2, 3].map((t) => {
+      const cone = new THREE.ConeGeometry(1.8 - t * 0.36, 1.9, 11)
+      const p = cone.attributes.position
+      for (let i = 0; i < p.count; i++)
+        if (p.getY(i) < 0) {
+          const k = 1 + 0.22 * Math.sin(Math.atan2(p.getZ(i), p.getX(i)) * 5 + t)
+          p.setXYZ(i, p.getX(i) * k, p.getY(i), p.getZ(i) * k)
+        }
+      cone.computeVertexNormals()
+      return cone.translate(0, 2.7 + t * 0.95, 0)
+    })
+    const rockGeo = new THREE.IcosahedronGeometry(0.8, 1)
+    const rp = rockGeo.attributes.position
+    for (let i = 0; i < rp.count; i++) {
+      const k = 1 + 0.3 * Math.sin(rp.getX(i) * 9 + rp.getY(i) * 7 + rp.getZ(i) * 5)
+      rp.setXYZ(i, rp.getX(i) * k, rp.getY(i) * k * 0.7, rp.getZ(i) * k)
+    }
+    rockGeo.computeVertexNormals()
+    const bark = canvasTex(64, speckle('#6b4630', 700, 0.4))
+    const leaves = canvasTex(64, speckle('#2c6b42', 900, 0.45))
+    const concrete = canvasTex(128, speckle('#39435c', 1800, 0.25))
+    const trunks = instanced(new THREE.CylinderGeometry(0.2, 0.36, 2.4, 8).translate(0, 1.2, 0), surface(bark, 1, 4), COUNT)
+    const crowns = instanced(bakeAO(mergeGeometries(tiers)), Object.assign(surface(leaves, 0.95, 3), { vertexColors: true }), COUNT)
+    const rocks = instanced(rockGeo, surface(concrete, 0.95, 5), COUNT)
+    const towers = instanced(bakeAO(new THREE.BoxGeometry(6, 1, 6).translate(0, 0.5, 0)), Object.assign(surface(concrete, 0.8, 2), {
+      vertexColors: true, emissive: new THREE.Color('#ffffff'), emissiveMap: windows, emissiveIntensity: 1.4,
+    }), COUNT)
+    const poles = instanced(mergeGeometries([
+      new THREE.CylinderGeometry(0.08, 0.12, 5, 6).translate(0, 2.5, 0),
+      new THREE.BoxGeometry(1.4, 0.1, 0.1).translate(-0.65, 5, 0),
+    ]), surface(undefined, 0.5), COUNT / 2)
+    const lamps = instanced(new THREE.BoxGeometry(0.5, 0.14, 0.28).translate(-1.3, 4.92, 0),
+      new THREE.MeshStandardMaterial({ emissive: '#ffd9a0', emissiveIntensity: 3 }), COUNT / 2)
+    const setInstance = (m: THREE.InstancedMesh, i: number, s: number, x: number, sy: number, y?: number) => {
       place(dummy, s, x)
+      if (y !== undefined) dummy.position.y = y
       dummy.scale.set(1, sy, 1)
+      dummy.rotation.y = m === rocks ? s + i : 0
       dummy.updateMatrix()
       m.setMatrixAt(i, dummy.matrix)
     }
+    const all = [trunks, crowns, rocks, towers, poles, lamps]
     const updateScenery = () => {
+      water.position.y = -5 - roadY(dist)
       const first = Math.floor((dist - BACK) / 13)
-      for (let i = 0; i < COUNT; i++) {
-        const k = first + Math.floor(i / 2), side = i % 2 ? 1 : -1, slot = ((k % (COUNT / 2)) + COUNT / 2) % (COUNT / 2)
-        const id = slot * 2 + (i % 2)
-        const x = side * (11 + (Math.abs(k * 7) % 3)), sy = 0.85 + (Math.abs(k) % 4) * 0.12
-        setInstance(trunks, id, k * 13, x, sy)
-        setInstance(crowns, id, k * 13, x, sy)
-        if (i % 2 === 0) setInstance(towers, slot, k * 13 + 6, (slot % 2 ? 1 : -1) * 22, 8 + (Math.abs(k * 5) % 14))
+      for (let j = 0; j < COUNT; j++) {
+        const k = first + j, id = ((k % COUNT) + COUNT) % COUNT, a = Math.abs(k)
+        const sy = 0.85 + (a % 4) * 0.13
+        setInstance(trunks, id, k * 13, 11 + (a % 3), sy)
+        setInstance(crowns, id, k * 13, 11 + (a % 3), sy)
+        setInstance(rocks, id, k * 13 + 6, 15 + (a % 5), sy)
+        const left = id % 2 === 0
+        setInstance(towers, id, k * 13, left ? -48 - (a % 7) : 27, 9 + ((a * 5) % 17), left ? water.position.y : undefined)
+        if (left) {
+          setInstance(poles, id / 2, k * 13, 9, 1)
+          setInstance(lamps, id / 2, k * 13, 9, 1)
+        }
       }
-      trunks.instanceMatrix.needsUpdate = crowns.instanceMatrix.needsUpdate = towers.instanceMatrix.needsUpdate = true
+      for (const m of all) m.instanceMatrix.needsUpdate = true
     }
 
     const buildCar = makeCarFactory(envMap)
@@ -393,7 +563,7 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
     }
 
     let carX = 0, speed = 34, score = 0, fuel = 100, limit = 100, empty = false
-    let pad = 0, lifeCount = 3, invuln = 0, shake = 0, y = roadY(0), vy = 0, hudAt = 0
+    let pad = 0, lifeCount = 3, invuln = 0, shake = 0, vx = 0, hudAt = 0
     const keys = new Set<string>()
 
     const reset = () => {
@@ -401,10 +571,12 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
       pickups.forEach((b) => scene.remove(b.obj))
       traffic = []
       pickups = []
+      newTrack()
       dist = 0
       nextSpawn = 45
       carX = 0; speed = 34; score = 0; fuel = 100; limit = 100; empty = false
-      pad = 0; lifeCount = 3; invuln = 0; shake = 0; y = roadY(0); vy = 0
+      pad = 0; lifeCount = 3; invuln = 0; shake = 0; vx = 0
+      setPaused(false)
       setScore(0); setLives(3); setNitro(100); setNitroCap(100); setDrifting(false)
     }
     startFnRef.current = () => {
@@ -417,12 +589,13 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
 
     const release = () => {
       keys.clear()
-      steerRef.current = throttleRef.current = 0
-      nitroBtnRef.current = driftBtnRef.current = false
+      for (const r of [leftRef, rightRef, gasRef, brakeRef, nitroBtnRef, driftBtnRef]) r.current = false
     }
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault()
       keys.add(e.code)
+      if ((e.code === 'KeyP' || e.code === 'Escape') && !e.repeat && phaseRef.current === 'playing') setPaused((v) => !v)
+      if (e.code === 'KeyR' && !e.repeat) startFnRef.current()
       if (e.code === 'KeyC' && !e.repeat) setCamMode((m) => CAM_ORDER[(CAM_ORDER.indexOf(m) + 1) % CAM_ORDER.length])
       if (e.code === 'Enter' && phaseRef.current !== 'playing') startFnRef.current()
     }
@@ -436,8 +609,21 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
       camera.aspect = w / h
       camera.updateProjectionMatrix()
       renderer.setSize(w, h)
+      composer?.setSize(w, h)
     })
     ro.observe(el)
+
+    // High only: bloom, speed blur and colour grade
+    const size = renderer.getSize(new THREE.Vector2())
+    const composer = high ? new EffectComposer(renderer, new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 2 })) : null
+    const grade = new ShaderPass(GradeShader)
+    const bloom = new UnrealBloomPass(size.clone().multiplyScalar(0.5), 0.45, 0.4, 0.85)
+    if (composer) {
+      composer.addPass(new RenderPass(scene, camera))
+      composer.addPass(bloom)
+      composer.addPass(new OutputPass())
+      composer.addPass(grade)
+    }
 
     const camTarget = new THREE.Vector3()
     let last = performance.now(), raf = 0
@@ -445,13 +631,18 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
       raf = requestAnimationFrame(tick)
       const dt = Math.min((now - last) / 1000, 0.05)
       last = now
+      if (pausedRef.current) {
+        audio.update(false, 0, false, false)
+        return
+      }
+      fx.uScale.value = renderer.domElement.height
       fx.uTime.value += dt
       const playing = phaseRef.current === 'playing'
       const down = (...k: string[]) => k.some((c) => keys.has(c))
       const dir = !playing ? 0 :
-        (down('ArrowRight', 'KeyD') || steerRef.current > 0 ? 1 : 0) - (down('ArrowLeft', 'KeyA') || steerRef.current < 0 ? 1 : 0)
-      const air = y - roadY(dist)
-      const drift = playing && dir !== 0 && air < 0.1 && (down('Space') || driftBtnRef.current)
+        (down('ArrowRight', 'KeyD') || rightRef.current ? 1 : 0) - (down('ArrowLeft', 'KeyA') || leftRef.current ? 1 : 0)
+      const car_ = HANDLING[settingsRef.current.handling]
+      const drift = playing && dir !== 0 && speed > 12 && (down('Space') || driftBtnRef.current)
 
       // Boost: hold to burn gas; an empty tank must reach 20 before it fires again
       const held = playing && (down('ShiftLeft', 'ShiftRight') || nitroBtnRef.current)
@@ -468,44 +659,46 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
       const boosting = burning || pad > 0
       pad = Math.max(0, pad - dt)
 
-      let target = playing ? 32 + Math.min(16, score / 100) : 8
-      if (playing && (down('ArrowUp', 'KeyW') || throttleRef.current > 0)) target += 10
-      if (playing && (down('ArrowDown', 'KeyS') || throttleRef.current < 0)) target -= 16
-      if (boosting) target += 24
-      speed += (target - speed) * Math.min(1, dt * 3)
-      dist += speed * dt
-
-      // Jumps: the car follows the road until the road drops away
-      const ground = roadY(dist)
-      vy -= 28 * dt
-      y += vy * dt
-      if (y <= ground) {
-        const climb = (ground - roadY(dist - speed * dt)) / Math.max(dt, 0.001)
-        if (vy < -12) shake = 0.25
-        y = ground
-        vy = climb
+      // Physics: engine, drag, brakes, gravity on slopes, tyre grip and rails
+      const braking = playing && (down('ArrowDown', 'KeyS') || brakeRef.current)
+      const gas = playing && !braking && (settingsRef.current.autoGas || down('ArrowUp', 'KeyW') || gasRef.current)
+      const slope = (roadY(dist + 1) - roadY(dist - 1)) / 2
+      if (!playing) speed = 10
+      else {
+        if (gas || boosting) speed += (boosting ? 30 : 20) * (1 - speed / (car_.top + (boosting ? 20 : 0))) * dt
+        else speed -= (3 + speed * 0.08) * dt
+        if (braking) speed -= 28 * dt
+        speed = Math.max(0, speed - 9.8 * slope * dt)
       }
-
-      // Curves push the car outward, so it has to be steered
+      dist += speed * dt
+      const ground = roadY(dist)
       const curve = roadCurve(dist)
-      const push = playing ? curve * speed * speed * 0.4 : 0
-      carX = THREE.MathUtils.clamp(carX + (dir * (drift ? 17 : 12) - push) * dt, -6.3, 6.3)
+      const want = dir * car_.steer * Math.min(1, speed / 12) * (drift ? 1.25 : 1)
+      vx += (want - vx) * Math.min(1, car_.grip * (drift ? 0.5 : 1) * dt)
+      carX += (vx - (playing ? curve * speed * speed * car_.push : 0)) * dt
+      if (Math.abs(carX) > 6.3) {
+        const side = Math.sign(carX)
+        carX = side * 6.3
+        vx = -side * 3
+        speed -= speed * 0.5 * dt
+        fx.emit(side * 7.4, 0.5, 0, '#fbbf24', 0.35, 10)
+      }
       if (!playing) carX *= 0.95
-      const lift = y - ground
+      const lift = 0
       car.position.set(carX, lift, 0)
-      car.rotation.y += (-dir * (drift ? 0.4 : 0.1) - curve * 25 - car.rotation.y) * 0.15
-      car.rotation.z += (-dir * (drift ? 0.14 : 0.07) - car.rotation.z) * 0.12
-      const pitch = lift > 0.1 ? vy * 0.02 : Math.atan((roadY(dist + 2) - roadY(dist - 2)) / 4)
-      car.rotation.x += (pitch - car.rotation.x) * 0.2
+      car.rotation.y += (-vx * (drift ? 0.035 : 0.012) - car.rotation.y) * 0.2
+      car.rotation.z += (vx * 0.008 + curve * speed * speed * 0.004 - car.rotation.z) * 0.1 // body roll
+      car.rotation.x += (Math.atan(slope) - car.rotation.x) * 0.2
       for (const w of wheels) w.rotation.x -= speed * dt * 2
 
       invuln = Math.max(0, invuln - dt)
       shake = Math.max(0, shake - dt)
       car.visible = invuln <= 0 || Math.floor(now / 80) % 2 === 0
 
+      if (playing && gas && Math.random() < 0.5) fx.emit(carX - 0.5, 0.4, 2.3, '#9ca3af', 0.45, 6)
       if (boosting)
         for (const x of [-0.45, 0.45])
-          fx.emit(carX + x, lift + 0.45, 2.3, Math.random() < 0.5 ? '#38bdf8' : '#e0f2fe', 0.25, 14)
+          fx.emit(carX + x, lift + 0.45, 2.3, Math.random() < 0.5 ? '#38bdf8' : '#e0f2fe', 0.3, 7)
       if (drift)
         for (const x of [-0.9, 0.9]) fx.emit(carX + x, lift + 0.2, 1.5, '#cbd5e1', 0.6, 8)
 
@@ -514,7 +707,9 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
         nextSpawn += Math.max(20, 32 - score / 150)
       }
       traffic = traffic.filter((t) => {
-        t.s += t.speed * dt
+        const behind = dist - t.s
+        const v = behind > 0 && behind < 9 && Math.abs(LANES[t.lane] - carX) < 1.9 ? Math.min(t.speed, speed) : t.speed
+        t.s += v * dt
         place(t.obj, t.s, LANES[t.lane])
         t.obj.rotation.y = -Math.atan(roadDX(t.s) - roadDX(dist))
         t.obj.rotation.x = Math.atan((roadY(t.s + 2) - roadY(t.s - 2)) / 4)
@@ -526,7 +721,9 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
           setLives(--lifeCount)
           invuln = 1.6
           shake = 0.4
-          speed *= 0.6
+          speed *= 0.5
+          vx = Math.sign(carX - LANES[t.lane] || 1) * 9
+          for (let i = 0; i < 40; i++) fx.emit((carX + LANES[t.lane]) / 2, 0.7, -1, i % 2 ? '#fbbf24' : '#f97316', 0.5, 4 + Math.random() * 12)
           if (lifeCount <= 0) {
             phaseRef.current = 'over'
             setPhase('over')
@@ -535,7 +732,7 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
             setBest(saveBestScore('neon-hyperdrive', score))
           }
         }
-        if (t.s - dist > -14) return true
+        if (t.s - dist > -14 && t.s - dist < 230) return true
         scene.remove(t.obj)
         return false
       })
@@ -562,7 +759,7 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
         if (now - hudAt > 100) { // React updates 10x/s, not every frame
           hudAt = now
           setScore(Math.floor(score))
-          setSpeedKmh(Math.round(speed * 4))
+          setSpeedKmh(Math.round(speed * 3.6))
           setNitro(Math.round(fuel))
           setNitroCap(Math.round(limit))
           setDrifting(drift)
@@ -584,7 +781,11 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
       camera.lookAt(carX + (roadX(dist + ahead) - roadX(dist) - roadDX(dist) * ahead) * 0.6, lift * 0.5 + 0.8 + (roadY(dist + ahead) - ground) * 0.6, -ahead)
       camera.fov += ((boosting ? 72 : 60) - camera.fov) * 0.08
       camera.updateProjectionMatrix()
-      renderer.render(scene, camera)
+      if (composer) {
+        const want = playing ? (boosting ? 0.11 : Math.max(0, speed - 36) * 0.002) : 0
+        grade.uniforms.blur.value += (want - grade.uniforms.blur.value) * 0.1
+        composer.render()
+      } else renderer.render(scene, camera)
     }
 
     reset()
@@ -598,9 +799,24 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
       audio.dispose()
       fx.points.geometry.dispose()
       ;(fx.points.material as THREE.Material).dispose()
+      bloom.dispose()
+      grade.dispose()
+      composer?.dispose()
+      if (water instanceof Reflector) water.dispose()
       ctx.dispose()
     }
   }, [quality])
+
+  const hold = (ref: { current: boolean }) => ({
+    onPointerDown: (e: RPointerEvent<HTMLButtonElement>) => {
+      e.currentTarget.setPointerCapture(e.pointerId)
+      ref.current = true
+    },
+    onPointerUp: () => (ref.current = false),
+    onPointerCancel: () => (ref.current = false),
+    onLostPointerCapture: () => (ref.current = false),
+  })
+  const pad = 'rounded-2xl border border-white/25 bg-black/55 font-bold text-white active:scale-95'
 
   return (
     <div style={{ touchAction: 'none' }} className="relative h-full w-full select-none overflow-hidden rounded-2xl bg-black">
@@ -669,95 +885,59 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
         </div>
       </div>
 
-      {/* Usable On-Screen Controls */}
       {phase === 'playing' && (
-        <div className="absolute inset-x-4 bottom-4 flex items-end justify-between gap-3">
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); steerRef.current = -1 }}
-              onPointerUp={() => (steerRef.current = 0)}
-              onPointerCancel={() => (steerRef.current = 0)}
-              onLostPointerCapture={() => (steerRef.current = 0)}
-              className="rounded-xl border border-white/20 bg-black/60 px-4 py-3 text-xs font-bold text-white backdrop-blur active:scale-95"
-            >
-              ◀ Left
-            </button>
-            <button
-              type="button"
-              onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); steerRef.current = 1 }}
-              onPointerUp={() => (steerRef.current = 0)}
-              onPointerCancel={() => (steerRef.current = 0)}
-              onLostPointerCapture={() => (steerRef.current = 0)}
-              className="rounded-xl border border-white/20 bg-black/60 px-4 py-3 text-xs font-bold text-white backdrop-blur active:scale-95"
-            >
-              Right ▶
-            </button>
-          </div>
+        <button type="button" onClick={() => setPaused(true)} className="absolute left-1/2 top-4 -translate-x-1/2 rounded-xl border border-white/15 bg-black/55 px-3 py-2 text-xs font-semibold text-white backdrop-blur-md">
+          ⚙ Settings
+        </button>
+      )}
 
-          <div className="flex flex-wrap justify-end gap-2">
-            <button
-              type="button"
-              onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); throttleRef.current = -1 }}
-              onPointerUp={() => (throttleRef.current = 0)}
-              onPointerCancel={() => (throttleRef.current = 0)}
-              onLostPointerCapture={() => (throttleRef.current = 0)}
-              className="rounded-xl border border-rose-400/35 bg-rose-500/20 px-3.5 py-3 text-xs font-bold text-rose-200 backdrop-blur active:scale-95"
-            >
-              Brake
-            </button>
-            <button
-              type="button"
-              onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); throttleRef.current = 1 }}
-              onPointerUp={() => (throttleRef.current = 0)}
-              onPointerCancel={() => (throttleRef.current = 0)}
-              onLostPointerCapture={() => (throttleRef.current = 0)}
-              className="rounded-xl border border-emerald-400/35 bg-emerald-500/20 px-3.5 py-3 text-xs font-bold text-emerald-200 backdrop-blur active:scale-95"
-            >
-              Gas
-            </button>
-            <button
-              type="button"
-              onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); driftBtnRef.current = true }}
-              onPointerUp={() => (driftBtnRef.current = false)}
-              onPointerCancel={() => (driftBtnRef.current = false)}
-              onLostPointerCapture={() => (driftBtnRef.current = false)}
-              className="rounded-xl border border-amber-400/40 bg-amber-500/25 px-4 py-3 text-xs font-bold text-amber-200 backdrop-blur active:scale-95"
-            >
-              Drift
-            </button>
-            <button
-              type="button"
-              onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); nitroBtnRef.current = true }}
-              onPointerUp={() => (nitroBtnRef.current = false)}
-              onPointerCancel={() => (nitroBtnRef.current = false)}
-              onLostPointerCapture={() => (nitroBtnRef.current = false)}
-              className="rounded-xl border border-cyan-400/40 bg-cyan-500/25 px-4 py-3 text-xs font-bold text-cyan-200 backdrop-blur active:scale-95"
-            >
-              {nitro > 0 ? 'Boost' : 'Empty'}
-            </button>
+      {phase === 'playing' && !touch && (
+        <div className="pointer-events-none absolute inset-x-4 bottom-3 text-center text-[11px] text-white/70">
+          W gas · S brake · A/D steer · Shift boost · Space drift · C camera · P pause · R restart
+        </div>
+      )}
+
+      {phase === 'playing' && touch && (
+        <div className="absolute inset-x-3 bottom-3 flex items-end justify-between">
+          <div className="flex gap-3">
+            <button type="button" {...hold(leftRef)} className={cn(pad, 'size-20 text-2xl')}>◀</button>
+            <button type="button" {...hold(rightRef)} className={cn(pad, 'size-20 text-2xl')}>▶</button>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" {...hold(driftBtnRef)} className={cn(pad, 'size-16 text-xs')}>Drift</button>
+            <button type="button" {...hold(nitroBtnRef)} className={cn(pad, 'size-16 bg-cyan-500/40 text-xs')}>{nitro > 0 ? 'Boost' : 'Empty'}</button>
+            <button type="button" {...hold(brakeRef)} className={cn(pad, 'size-16 bg-rose-500/35 text-xs', settings.autoGas && 'col-span-2 w-full')}>Brake</button>
+            {!settings.autoGas && <button type="button" {...hold(gasRef)} className={cn(pad, 'size-16 bg-emerald-500/35 text-xs')}>Gas</button>}
           </div>
         </div>
       )}
 
-      {phase !== 'playing' && (
-        <div className="absolute inset-0 grid place-items-center bg-black/55 p-6 text-center backdrop-blur-sm">
-          <div className="max-w-md space-y-4">
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-300">Curves · Jumps · Boost</p>
-            <h3 className="font-display text-3xl font-black text-white">
-              {phase === 'ready' ? 'NEON HYPERDRIVE' : 'RACE OVER'}
-            </h3>
-            <p className="text-xs text-white/80">
-              {phase === 'ready'
-                ? 'Steer: A/D · Gas/Brake: W/S · Drift: Space · Boost: hold Shift · Camera: C'
-                : `Final Score: ${score} · Best: ${best}`}
-            </p>
-            <button
-              type="button"
-              onClick={() => startFnRef.current()}
-              className="rounded-full bg-white px-7 py-2.5 text-sm font-bold text-black transition hover:brightness-90 active:scale-95"
-            >
-              {phase === 'ready' ? 'Start Race' : 'Race Again'}
+      {(phase !== 'playing' || paused) && (
+        <div className="absolute inset-0 overflow-y-auto bg-black/65 p-4 text-center text-white backdrop-blur-sm">
+          <div className="mx-auto max-w-md space-y-3">
+            <h3 className="font-display text-2xl font-black">{paused ? 'PAUSED' : phase === 'ready' ? 'NEON HYPERDRIVE' : 'RACE OVER'}</h3>
+            {phase === 'over' && <p className="text-xs">Score: {score} · Best: {best}</p>}
+            <div className="flex justify-center gap-2">
+              {(Object.keys(HANDLING) as Handling[]).map((h) => (
+                <button key={h} type="button" onClick={() => setSettings({ ...settings, handling: h })} className={cn(pad, 'px-4 py-2 text-xs', settings.handling === h && 'bg-amber-500/60')}>
+                  {HANDLING[h].label}
+                </button>
+              ))}
+            </div>
+            <button type="button" onClick={() => setSettings({ ...settings, autoGas: !settings.autoGas })} className={cn(pad, 'px-4 py-2 text-xs')}>
+              Auto gas: {settings.autoGas ? 'On' : 'Off'}
+            </button>
+            {touch ? (
+              <p className="text-xs text-white/80">Left thumb: steer. Right thumb: brake, drift (with steering), hold Boost. Red cans refill boost.</p>
+            ) : (
+              <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-left text-xs">
+                {KEYS.map(([k, what]) => (
+                  <div key={k} className="flex justify-between gap-2"><kbd className="font-mono text-amber-300">{k}</kbd><span>{what}</span></div>
+                ))}
+              </div>
+            )}
+            <button type="button" onClick={() => (paused ? setPaused(false) : startFnRef.current())} className="rounded-full bg-white px-7 py-2.5 text-sm font-bold text-black">
+              {paused ? 'Resume' : phase === 'ready' ? 'Start Race' : 'Race Again'}
             </button>
           </div>
         </div>

@@ -24,10 +24,10 @@ const GAMES: GameMeta[] = [
     id: 'neon-hyperdrive',
     title: 'Neon Hyperdrive',
     category: 'arcade',
-    tagline: '3D road racer with curves, hills, jumps, fuel cans and speed pads.',
+    tagline: 'Endless 3D road racer with random curves, hills, fuel cans and speed pads.',
     controls: 'A / D or ← / → to steer',
     accent: 'from-cyan-500/25 via-rose-500/15 to-transparent',
-    specs: ['Jumps', 'GPU Particles', 'Single Sun Light'],
+    specs: ['Endless Track', 'GPU Particles', 'Single Sun Light'],
   },
   {
     id: 'aether-ruins',
