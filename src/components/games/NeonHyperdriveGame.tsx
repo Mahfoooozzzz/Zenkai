@@ -74,11 +74,11 @@ const KEYS = [
   ['W / ↑', 'Gas'], ['S / ↓', 'Brake'], ['A D / ← →', 'Steer'], ['Shift (hold)', 'Boost'],
   ['Space + steer', 'Drift'], ['C', 'Camera'], ['P / Esc', 'Pause & settings'], ['R', 'Restart'],
 ]
-function loadSettings(touch: boolean): { handling: Handling; autoGas: boolean } {
-  const fallback = { handling: 'casual' as Handling, autoGas: touch }
+function loadSettings(_touch: boolean): { handling: Handling; autoGas: boolean } {
+  const fallback = { handling: 'casual' as Handling, autoGas: true }
   try {
     const v = JSON.parse(localStorage.getItem('zk:game:racer') || '{}')
-    return { handling: v.handling in HANDLING ? v.handling : fallback.handling, autoGas: typeof v.autoGas === 'boolean' ? v.autoGas : touch }
+    return { handling: v.handling in HANDLING ? v.handling : fallback.handling, autoGas: typeof v.autoGas === 'boolean' ? v.autoGas : true }
   } catch {
     return fallback
   }
@@ -875,67 +875,68 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
       <div ref={mountRef} className="h-full w-full" />
 
       {/* Top HUD */}
-      <div className="pointer-events-none absolute inset-x-4 top-4 flex items-start justify-between gap-2 text-white">
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center gap-2">
-            <div className="rounded-xl border border-white/15 bg-black/55 px-3.5 py-2 backdrop-blur-md">
-              <div className="text-[10px] font-bold uppercase tracking-widest text-amber-300">Score</div>
-              <div className="font-display text-2xl font-black leading-none">{score}</div>
-            </div>
-            {/* 3 Animated Lives */}
-            <div className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-black/55 px-3 py-2.5 backdrop-blur-md">
-              {[0, 1, 2].map((i) => {
-                const alive = i < lives
-                return (
-                  <Heart
-                    key={i}
-                    className={cn(
-                      'size-4 transition-all duration-300',
-                      alive ? 'fill-rose-500 text-rose-400 scale-100 animate-pulse' : 'text-white/20 scale-75',
-                    )}
-                  />
-                )
-              })}
-            </div>
-            {drifting && (
-              <div className="rounded-xl border border-amber-400/40 bg-amber-500/20 px-3 py-1.5 text-xs font-black uppercase tracking-wider text-amber-300 backdrop-blur-md">
-                Drifting
-              </div>
-            )}
+      <div className="pointer-events-none absolute inset-x-2.5 top-2.5 flex flex-wrap items-start justify-between gap-1.5 text-white sm:inset-x-4 sm:top-4 sm:gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="rounded-xl border border-white/15 bg-black/55 px-2.5 py-1.5 backdrop-blur-md sm:px-3.5 sm:py-2">
+            <div className="text-[9px] font-bold uppercase tracking-widest text-amber-300 sm:text-[10px]">Score</div>
+            <div className="font-display text-lg font-black leading-none sm:text-2xl">{score}</div>
           </div>
-
+          {/* 3 Animated Lives */}
+          <div className="flex items-center gap-1 rounded-xl border border-white/15 bg-black/55 px-2 py-2 backdrop-blur-md sm:gap-1.5 sm:px-3 sm:py-2.5">
+            {[0, 1, 2].map((i) => {
+              const alive = i < lives
+              return (
+                <Heart
+                  key={i}
+                  className={cn(
+                    'size-3.5 transition-all duration-300 sm:size-4',
+                    alive ? 'fill-rose-500 text-rose-400 scale-100 animate-pulse' : 'text-white/20 scale-75',
+                  )}
+                />
+              )
+            })}
+          </div>
+          {drifting && (
+            <div className="rounded-xl border border-amber-400/40 bg-amber-500/20 px-2 py-1 text-[10px] font-black uppercase tracking-wider text-amber-300 backdrop-blur-md sm:px-3 sm:py-1.5 sm:text-xs">
+              Drifting
+            </div>
+          )}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          {phase === 'playing' && (
+            <button
+              type="button"
+              onClick={() => setPaused(true)}
+              className="pointer-events-auto rounded-xl border border-white/15 bg-black/55 px-2.5 py-1.5 text-[11px] font-semibold text-white backdrop-blur-md sm:px-3 sm:py-2 sm:text-xs"
+            >
+              ⚙
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setCamMode((m) => CAM_ORDER[(CAM_ORDER.indexOf(m) + 1) % CAM_ORDER.length])}
-            className="pointer-events-auto rounded-xl border border-white/15 bg-black/55 px-3 py-2 text-xs font-semibold text-white/90 backdrop-blur-md transition hover:border-amber-400"
+            className="pointer-events-auto rounded-xl border border-white/15 bg-black/55 px-2.5 py-1.5 text-[11px] font-semibold text-white/90 backdrop-blur-md transition hover:border-amber-400 sm:px-3 sm:py-2 sm:text-xs"
             title="Switch camera angle (C)"
           >
-            Cam: {CAM_LABEL[camMode]}
+            {CAM_LABEL[camMode]}
           </button>
-          <div className="rounded-xl border border-white/15 bg-black/55 px-3.5 py-2 text-right backdrop-blur-md">
-            <div className="text-[10px] font-bold uppercase tracking-widest text-rose-400">Speed</div>
-            <div className="font-mono text-sm font-bold">{speedKmh} km/h</div>
+          <div className="rounded-xl border border-white/15 bg-black/55 px-2.5 py-1.5 text-right backdrop-blur-md sm:px-3.5 sm:py-2">
+            <div className="text-[9px] font-bold uppercase tracking-widest text-rose-400 sm:text-[10px]">Speed</div>
+            <div className="font-mono text-xs font-bold sm:text-sm">{speedKmh} <span className="hidden sm:inline">km/h</span></div>
           </div>
-          <div className="rounded-xl border border-white/15 bg-black/55 px-3.5 py-2 text-right backdrop-blur-md">
+          <div className="hidden rounded-xl border border-white/15 bg-black/55 px-3.5 py-2 text-right backdrop-blur-md sm:block">
             <div className="text-[10px] font-bold uppercase tracking-widest text-white/60">Best</div>
             <div className="font-mono text-sm font-bold">{best}</div>
           </div>
         </div>
       </div>
 
-      {phase === 'playing' && (
-        <button type="button" onClick={() => setPaused(true)} className="absolute left-1/2 top-4 -translate-x-1/2 rounded-xl border border-white/15 bg-black/55 px-3 py-2 text-xs font-semibold text-white backdrop-blur-md">
-          ⚙ Settings
-        </button>
-      )}
-
-      {phase === 'playing' && (
-        <div className={cn('pointer-events-none absolute left-1/2 -translate-x-1/2 text-center', touch ? 'top-16 w-44' : 'bottom-9 w-72')}>
+      {/* Centered Booster Gauge (Desktop bottom-center; Mobile above center Boost button) */}
+      {phase === 'playing' && !touch && (
+        <div className="pointer-events-none absolute bottom-9 left-1/2 w-72 -translate-x-1/2 text-center">
           <div className={cn('mb-1 text-[11px] font-black uppercase tracking-widest drop-shadow', boostState === 'empty' ? 'text-rose-400' : boostState === 'active' ? 'text-white' : 'text-cyan-300')}>
-            {boostState === 'empty' ? 'Recharging' : boostState === 'active' ? 'Boosting' : touch ? 'Boost ready' : 'Hold Shift to boost'} · {nitro}%
+            {boostState === 'empty' ? 'Recharging' : boostState === 'active' ? 'Boosting' : 'Hold Shift to boost'} · {nitro}%
           </div>
           <div className="flex gap-1">
             {Array.from({ length: 10 }, (_, i) => (
@@ -947,21 +948,42 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
 
       {phase === 'playing' && !touch && (
         <div className="pointer-events-none absolute inset-x-4 bottom-3 text-center text-[11px] text-white/70">
-          W gas · S brake · A/D steer · Shift boost · Space drift · C camera · P pause · R restart
+          Auto gas {settings.autoGas ? 'ON' : 'OFF'} · W gas · S brake · A/D steer · Shift boost · Space drift · C camera · P pause · R restart
         </div>
       )}
 
+      {/* Mobile Controls: Left steer on left, Booster in center, Right steer on right (works in landscape & portrait) */}
       {phase === 'playing' && touch && (
-        <div className="absolute inset-x-3 bottom-3 flex items-end justify-between">
-          <div className="flex gap-3">
-            <button type="button" {...hold(leftRef)} className={cn(pad, 'size-20 text-2xl')}>◀</button>
-            <button type="button" {...hold(rightRef)} className={cn(pad, 'size-20 text-2xl')}>▶</button>
+        <div className="pointer-events-none absolute inset-x-2.5 bottom-2.5 flex items-end justify-between gap-2 sm:inset-x-4 sm:bottom-3">
+          <div className="pointer-events-auto flex items-end gap-2">
+            <button type="button" {...hold(leftRef)} className={cn(pad, 'size-14 text-xl sm:size-16 sm:text-2xl')}>◀</button>
+            <button type="button" {...hold(driftBtnRef)} className={cn(pad, 'h-12 px-3 text-[11px] sm:h-14 sm:px-3.5 sm:text-xs')}>Drift</button>
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            <button type="button" {...hold(driftBtnRef)} className={cn(pad, 'size-16 text-xs')}>Drift</button>
-            <button type="button" {...hold(nitroBtnRef)} className={cn(pad, 'size-16 bg-cyan-500/40 text-xs')}>{nitro > 0 ? 'Boost' : 'Empty'}</button>
-            <button type="button" {...hold(brakeRef)} className={cn(pad, 'size-16 bg-rose-500/35 text-xs', settings.autoGas && 'col-span-2 w-full')}>Brake</button>
-            {!settings.autoGas && <button type="button" {...hold(gasRef)} className={cn(pad, 'size-16 bg-emerald-500/35 text-xs')}>Gas</button>}
+
+          <div className="pointer-events-auto flex flex-col items-center gap-1.5">
+            <div className="w-28 text-center sm:w-36">
+              <div className={cn('mb-0.5 text-[9px] font-black uppercase tracking-wider drop-shadow', boostState === 'empty' ? 'text-rose-400' : boostState === 'active' ? 'text-white' : 'text-cyan-300')}>
+                {boostState === 'empty' ? 'Recharge' : boostState === 'active' ? 'Boosting' : 'Boost'} · {nitro}%
+              </div>
+              <div className="flex gap-0.5">
+                {Array.from({ length: 10 }, (_, i) => (
+                  <div key={i} className={cn('h-1.5 flex-1 -skew-x-12 rounded-sm', nitro <= i * 10 ? 'bg-black/55' : boostState === 'empty' ? 'bg-rose-500' : boostState === 'active' ? 'bg-white shadow-[0_0_8px_#22d3ee]' : 'bg-cyan-400')} />
+                ))}
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button type="button" {...hold(nitroBtnRef)} className={cn(pad, 'h-12 min-w-[84px] bg-cyan-500/40 px-4 text-xs sm:h-14 sm:min-w-[96px]')}>
+                {nitro > 0 ? '⚡ Boost' : 'Empty'}
+              </button>
+              {!settings.autoGas && (
+                <button type="button" {...hold(gasRef)} className={cn(pad, 'h-12 bg-emerald-500/35 px-3 text-xs sm:h-14')}>Gas</button>
+              )}
+            </div>
+          </div>
+
+          <div className="pointer-events-auto flex items-end gap-2">
+            <button type="button" {...hold(brakeRef)} className={cn(pad, 'h-12 bg-rose-500/35 px-3 text-[11px] sm:h-14 sm:px-3.5 sm:text-xs')}>Brake</button>
+            <button type="button" {...hold(rightRef)} className={cn(pad, 'size-14 text-xl sm:size-16 sm:text-2xl')}>▶</button>
           </div>
         </div>
       )}

@@ -74,7 +74,13 @@ export default function GameZonePage() {
   }, [])
 
   useEffect(() => {
-    const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement))
+    const onFs = () => {
+      const fs = Boolean(document.fullscreenElement)
+      setIsFullscreen(fs)
+      if (!fs) {
+        try { (screen.orientation as unknown as { unlock?: () => void })?.unlock?.() } catch {}
+      }
+    }
     document.addEventListener('fullscreenchange', onFs)
     return () => document.removeEventListener('fullscreenchange', onFs)
   }, [])
@@ -86,6 +92,9 @@ export default function GameZonePage() {
       await document.exitFullscreen().catch(() => {})
     } else {
       await el.requestFullscreen?.().catch(() => {})
+      try {
+        await (screen.orientation as unknown as { lock?: (o: string) => Promise<void> })?.lock?.('landscape')
+      } catch {}
     }
   }
 
@@ -134,24 +143,29 @@ export default function GameZonePage() {
       {/* Main 3D Stage */}
       <section
         ref={stageRef}
-        className="mb-10 overflow-hidden rounded-3xl border border-border bg-card/60 shadow-2xl shadow-black/40 backdrop-blur"
+        className={cn(
+          'overflow-hidden border border-border bg-card/60 shadow-2xl shadow-black/40 backdrop-blur',
+          isFullscreen
+            ? 'flex h-[100dvh] w-screen flex-col rounded-none border-0 bg-black'
+            : 'mb-10 rounded-3xl',
+        )}
       >
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-4 py-3 sm:px-6">
+        <div className={cn('flex flex-wrap items-center justify-between gap-2 border-b border-border/70 px-3 sm:px-6', isFullscreen ? 'py-1.5' : 'py-3')}>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="rounded-full bg-accent/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-accent">
                 {activeGame.category}
               </span>
-              <h2 className="truncate font-display text-lg font-bold">{activeGame.title}</h2>
+              <h2 className="truncate font-display text-sm font-bold sm:text-lg">{activeGame.title}</h2>
             </div>
-            <p className="mt-0.5 truncate text-xs text-muted">{activeGame.controls}</p>
+            {!isFullscreen && <p className="mt-0.5 truncate text-xs text-muted">{activeGame.controls}</p>}
           </div>
 
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setQuality((q) => (q === 'ultra' ? 'balanced' : 'ultra'))}
-              className="rounded-full border border-border bg-background/60 px-3 py-1.5 text-xs font-semibold text-foreground/90 transition hover:border-accent"
+              className="rounded-full border border-border bg-background/60 px-2.5 py-1 text-[11px] font-semibold text-foreground/90 transition hover:border-accent sm:px-3 sm:py-1.5 sm:text-xs"
               title="Toggle shadow and resolution quality"
             >
               Graphics: {quality === 'ultra' ? 'High' : 'Low'}
@@ -175,7 +189,7 @@ export default function GameZonePage() {
           </div>
         </div>
 
-        <div onContextMenu={(e) => e.preventDefault()} style={{ userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none', WebkitTapHighlightColor: 'transparent' }} className={cn('w-full bg-black', isFullscreen ? 'h-[calc(100vh-58px)]' : 'aspect-[16/10] min-h-[360px] max-h-[640px]')}>
+        <div onContextMenu={(e) => e.preventDefault()} style={{ userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none', WebkitTapHighlightColor: 'transparent' }} className={cn('w-full bg-black', isFullscreen ? 'min-h-0 flex-1' : 'aspect-[16/10] min-h-[340px] max-h-[640px]')}>
           <GameBoundary key={`${selected}-${quality}`}>
             {selected === 'neon-hyperdrive' && <NeonHyperdriveGame key={`nh-${quality}`} quality={quality} sound={sound} />}
             {selected === 'aether-ruins' && <AetherRuinsGame key={`ar-${quality}`} quality={quality} sound={sound} />}
