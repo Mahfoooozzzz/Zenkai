@@ -608,10 +608,15 @@ export function getLovableBaseUrl(): string {
   }
 }
 
+export function getAwsResolverBaseUrl(): string {
+  const raw = (import.meta.env.VITE_AWS_RESOLVER_URL as string | undefined) || 'https://gh7n4xohf6qaj4awhe62dzuge40blner.lambda-url.ap-south-1.on.aws'
+  return raw.replace(/\/+$/, '')
+}
+
 const DEFAULT_WEB_SERVERS = [
-  { id: 'vidrock', name: 'VidRock', tags: ['HLS', 'Fast'] },
-  { id: 'fmftp', name: 'FM FTP', tags: ['Direct', 'MP4/MKV'] },
-  { id: 'hdplay4u', name: 'HDPlay4u', tags: ['HLS', 'Multi-Audio'] },
+  { id: 'vidrock', name: 'VidRock', tags: ['HLS', 'Fast'], provider: 'lovable' as const },
+  { id: 'fmftp', name: 'FM FTP', tags: ['Direct', 'MP4/MKV'], provider: 'lovable' as const },
+  { id: 'hdplay4u', name: 'HDPlay4u', tags: ['HLS', 'Multi-Audio'], provider: 'aws' as const },
 ]
 
 export async function scanWebMovieServers(p: {
@@ -625,13 +630,18 @@ export async function scanWebMovieServers(p: {
   onServerAvailable?: (srv: WebScannedServer) => void
 }): Promise<WebScannedServer[]> {
   const base = getLovableBaseUrl()
-  let serverDefs = DEFAULT_WEB_SERVERS
+  const awsBase = getAwsResolverBaseUrl()
+  const serverDefs: Array<{ id: string; name: string; tags: string[]; provider: 'lovable' | 'aws' }> = [...DEFAULT_WEB_SERVERS]
   try {
     const srvRes = await fetch(`${base}/api/public/movie-servers`, { signal: p.signal })
     if (srvRes.ok) {
       const srvJson = await srvRes.json()
-      if (Array.isArray(srvJson.servers) && srvJson.servers.length > 0) {
-        serverDefs = srvJson.servers
+      if (Array.isArray(srvJson.servers)) {
+        for (const s of srvJson.servers) {
+          if (s?.id && s.id !== 'hdplay4u' && !serverDefs.some((d) => d.id === s.id)) {
+            serverDefs.push({ id: s.id, name: s.name || s.id, tags: s.tags || [], provider: 'lovable' })
+          }
+        }
       }
     }
   } catch {}
@@ -650,7 +660,10 @@ export async function scanWebMovieServers(p: {
         if (p.imdbId) qs.set('imdbId', p.imdbId)
         if (p.title) qs.set('title', p.title)
 
-        const res = await fetch(`${base}/api/public/movie-resolve?${qs}`, { signal: p.signal })
+        const endpoint = srv.provider === 'aws' && awsBase
+          ? `${awsBase}/?${qs}`
+          : `${base}/api/public/movie-resolve?${qs}`
+        const res = await fetch(endpoint, { signal: p.signal })
         if (!res.ok) return
         const data = await res.json()
         if (!data?.ok || !Array.isArray(data.streams) || data.streams.length === 0) return
