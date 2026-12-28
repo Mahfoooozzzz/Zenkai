@@ -12,6 +12,8 @@ import {
   getBestScore,
   makeAsphaltPbrMaps,
   makeBrushedMetalTextures,
+  makeBuildingPbrMaps,
+  makeOrganicPbrMaps,
   playTone,
   RaceAudioEngine,
   saveBestScore,
@@ -31,26 +33,6 @@ const CAM_LABEL: Record<CamMode, string> = {
   bumper: 'Low Bumper',
   hood: 'Hood Cam',
   cinematic: 'Cinematic',
-}
-
-function makeBuildingTexture() {
-  const c = document.createElement('canvas')
-  c.width = 256
-  c.height = 512
-  const ctx = c.getContext('2d')!
-  ctx.fillStyle = '#111622'
-  ctx.fillRect(0, 0, 256, 512)
-  for (let y = 16; y < 496; y += 22) {
-    for (let x = 14; x < 242; x += 24) {
-      const lit = ((x * 13 + y * 7) % 11) > 4
-      ctx.fillStyle = lit ? (((x + y) % 5 === 0) ? '#fb923c' : '#38bdf8') : '#1c2436'
-      ctx.fillRect(x, y, 14, 12)
-    }
-  }
-  const tex = new THREE.CanvasTexture(c)
-  tex.colorSpace = THREE.SRGBColorSpace
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping
-  return tex
 }
 
 function makeKerbTexture() {
@@ -257,9 +239,9 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
 
     const ctx = createPbrContext(el, quality, 58)
     const { scene, camera, renderer } = ctx
-    renderer.toneMappingExposure = 0.94
+    renderer.toneMappingExposure = 0.86
     scene.background = new THREE.Color('#140d18')
-    scene.fog = new THREE.FogExp2('#1b1120', 0.012)
+    scene.fog = new THREE.FogExp2('#1b1120', 0.0115)
 
     const skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
@@ -283,8 +265,8 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
     })
     scene.add(new THREE.Mesh(new THREE.SphereGeometry(220, 32, 20), skyMat))
 
-    scene.add(new THREE.HemisphereLight('#fdba74', '#111827', 0.52))
-    const sun = new THREE.DirectionalLight('#ffb36b', 1.95)
+    scene.add(new THREE.HemisphereLight('#fdba74', '#111827', 0.42))
+    const sun = new THREE.DirectionalLight('#ffb36b', 1.48)
     sun.position.set(-22, 11, -26)
     if (quality === 'ultra') {
       sun.castShadow = true
@@ -306,9 +288,16 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
     sunDisc.position.set(-34, 14, -155)
     scene.add(sunDisc)
 
+    const soilMaps = makeOrganicPbrMaps([14, 18, 26], [24, 30, 42], 225, 24)
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(240, 240),
-      new THREE.MeshStandardMaterial({ color: '#0e131e', roughness: 0.94, metalness: 0.05 }),
+      new THREE.MeshStandardMaterial({
+        map: soilMaps.map,
+        normalMap: soilMaps.normalMap,
+        roughnessMap: soilMaps.roughnessMap,
+        roughness: 0.95,
+        metalness: 0.04,
+      }),
     )
     ground.rotation.x = -Math.PI / 2
     ground.position.set(0, -0.06, -80)
@@ -320,9 +309,9 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
     if (quality === 'ultra') {
       const reflector = new Reflector(new THREE.PlaneGeometry(15, 190), {
         clipBias: 0.003,
-        textureWidth: Math.floor(w0 * 0.65),
-        textureHeight: Math.floor(h0 * 0.65),
-        color: 0x303644,
+        textureWidth: Math.floor(w0 * 0.55),
+        textureHeight: Math.floor(h0 * 0.55),
+        color: 0x222630,
       })
       reflector.rotation.x = -Math.PI / 2
       reflector.position.set(0, -0.02, -75)
@@ -335,17 +324,18 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
     const roadMat = new THREE.MeshPhysicalMaterial({
       map: roadMaps.map,
       normalMap: roadMaps.normalMap,
-      normalScale: new THREE.Vector2(1.5, 1.5),
+      normalScale: new THREE.Vector2(1.75, 1.75),
       roughnessMap: roadMaps.roughnessMap,
       aoMap: roadMaps.aoMap,
-      aoMapIntensity: 1.15,
-      metalness: 0.2,
-      roughness: 0.92,
-      clearcoat: 0.85,
-      clearcoatRoughness: 0.09,
-      envMapIntensity: 1.1,
+      aoMapIntensity: 1.2,
+      clearcoat: 1.0,
+      clearcoatMap: roadMaps.clearcoatMap,
+      clearcoatRoughness: 0.06,
+      metalness: 0.06,
+      roughness: 0.96,
+      envMapIntensity: 0.45,
       transparent: quality === 'ultra',
-      opacity: quality === 'ultra' ? 0.82 : 1.0,
+      opacity: quality === 'ultra' ? 0.9 : 1.0,
     })
     const road = new THREE.Mesh(roadGeo, roadMat)
     road.rotation.x = -Math.PI / 2
@@ -369,30 +359,46 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
       scene.add(rail)
     }
 
-    // Scenery: Roadside Buildings & Trees
-    const bTex = makeBuildingTexture()
+    // Scenery: PBR Buildings & Trees (procedural noise, normal maps, roughness maps)
+    const bMaps = makeBuildingPbrMaps(256)
     const buildingMat = new THREE.MeshStandardMaterial({
-      map: bTex,
-      roughness: 0.38,
-      metalness: 0.6,
-      emissive: '#1e293b',
-      emissiveMap: bTex,
-      emissiveIntensity: 0.65,
+      map: bMaps.map,
+      normalMap: bMaps.normalMap,
+      roughnessMap: bMaps.roughnessMap,
+      roughness: 0.85,
+      metalness: 0.35,
+      emissive: '#ffffff',
+      emissiveMap: bMaps.emissiveMap,
+      emissiveIntensity: 0.75,
     })
-    const trunkMat = new THREE.MeshStandardMaterial({ color: '#452c1e', roughness: 0.92, metalness: 0.02 })
-    const leafMat = new THREE.MeshStandardMaterial({ color: '#14532d', roughness: 0.8, metalness: 0.05 })
+    const barkMaps = makeOrganicPbrMaps([58, 38, 26], [82, 56, 38], 210, 2)
+    const trunkMat = new THREE.MeshStandardMaterial({
+      map: barkMaps.map,
+      normalMap: barkMaps.normalMap,
+      roughnessMap: barkMaps.roughnessMap,
+      roughness: 0.94,
+      metalness: 0.02,
+    })
+    const leafMaps = makeOrganicPbrMaps([16, 68, 36], [30, 102, 52], 185, 2)
+    const leafMat = new THREE.MeshStandardMaterial({
+      map: leafMaps.map,
+      normalMap: leafMaps.normalMap,
+      roughnessMap: leafMaps.roughnessMap,
+      roughness: 0.86,
+      metalness: 0.04,
+    })
     const sceneryItems: THREE.Object3D[] = []
 
     for (let z = 0; z >= -170; z -= 14) {
       for (const side of [-1, 1]) {
         const tree = new THREE.Group()
-        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 2.2, 8), trunkMat)
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 2.2, 12), trunkMat)
         trunk.position.y = 1.1
         trunk.castShadow = true
-        const crown1 = new THREE.Mesh(new THREE.ConeGeometry(1.5, 3.2, 10), leafMat)
+        const crown1 = new THREE.Mesh(new THREE.ConeGeometry(1.5, 3.2, 16), leafMat)
         crown1.position.y = 3.2
         crown1.castShadow = true
-        const crown2 = new THREE.Mesh(new THREE.ConeGeometry(1.15, 2.4, 10), leafMat)
+        const crown2 = new THREE.Mesh(new THREE.ConeGeometry(1.15, 2.4, 16), leafMat)
         crown2.position.y = 4.5
         crown2.castShadow = true
         tree.add(trunk, crown1, crown2)
@@ -684,11 +690,15 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
           item.position.z += speed * dt
           if (item.position.z > 14) item.position.z -= 182
         }
+        soilMaps.map.offset.y -= speed * dt * 0.06
+        soilMaps.normalMap.offset.y = soilMaps.map.offset.y
+        soilMaps.roughnessMap.offset.y = soilMaps.map.offset.y
         kerbTex.offset.y -= speed * dt * 0.17
         roadMaps.map.offset.y -= speed * dt * 0.13
         roadMaps.normalMap.offset.y = roadMaps.map.offset.y
         roadMaps.roughnessMap.offset.y = roadMaps.map.offset.y
         roadMaps.aoMap.offset.y = roadMaps.map.offset.y
+        roadMaps.clearcoatMap.offset.y = roadMaps.map.offset.y
         motionBlurPass.uniforms['damp'].value = boosting ? 0.62 : THREE.MathUtils.clamp((speed - 34) * 0.01, 0.08, 0.4)
         for (const w of wheels) w.rotation.x -= speed * dt * 0.55
 
@@ -974,9 +984,9 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
       {phase !== 'playing' && (
         <div className="absolute inset-0 grid place-items-center bg-black/55 p-6 text-center backdrop-blur-sm">
           <div className="max-w-md space-y-4">
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-300">PBR Traffic · Drift · 3 Lives · Real SFX</p>
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-300">PBR Traffic · Drift · Nitro</p>
             <h3 className="font-display text-3xl font-black text-white">
-              {phase === 'ready' ? 'NEON HYPERDRIVE' : 'OUT OF LIVES'}
+              {phase === 'ready' ? 'NEON HYPERDRIVE' : 'RACE OVER'}
             </h3>
             <p className="text-xs text-white/80">
               {phase === 'ready'

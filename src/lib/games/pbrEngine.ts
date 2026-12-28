@@ -227,9 +227,9 @@ export function makeAsphaltPbrMaps(repeatX = 2, repeatY = 22, size = 512) {
       if (ridge < 0.075) val -= (0.075 - ridge) * 5.2
       hMap[y * size + x] = val
 
-      // Wet puddle mask (smooth low-frequency patches)
+    // Wet puddle mask (localized ~15% puddles so dry road stays matte!)
       const p = fbm(nx * 0.75 + 11.4, ny * 0.75 + 3.8)
-      puddle[y * size + x] = p > 0.56 ? Math.min(1, (p - 0.56) * 4.5) : 0
+      puddle[y * size + x] = p > 0.64 ? Math.min(1, (p - 0.64) * 5.0) : 0
     }
   }
 
@@ -237,18 +237,21 @@ export function makeAsphaltPbrMaps(repeatX = 2, repeatY = 22, size = 512) {
   const rCanvas = document.createElement('canvas')
   const nCanvas = document.createElement('canvas')
   const aoCanvas = document.createElement('canvas')
-  aCanvas.width = rCanvas.width = nCanvas.width = aoCanvas.width = size
-  aCanvas.height = rCanvas.height = nCanvas.height = aoCanvas.height = size
+  const cCanvas = document.createElement('canvas')
+  aCanvas.width = rCanvas.width = nCanvas.width = aoCanvas.width = cCanvas.width = size
+  aCanvas.height = rCanvas.height = nCanvas.height = aoCanvas.height = cCanvas.height = size
 
   const aCtx = aCanvas.getContext('2d')!
   const rCtx = rCanvas.getContext('2d')!
   const nCtx = nCanvas.getContext('2d')!
   const aoCtx = aoCanvas.getContext('2d')!
+  const cCtx = cCanvas.getContext('2d')!
 
   const aImg = aCtx.createImageData(size, size)
   const rImg = rCtx.createImageData(size, size)
   const nImg = nCtx.createImageData(size, size)
   const aoImg = aoCtx.createImageData(size, size)
+  const cImg = cCtx.createImageData(size, size)
 
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
@@ -257,18 +260,24 @@ export function makeAsphaltPbrMaps(repeatX = 2, repeatY = 22, size = 512) {
       const h = hMap[idx]
       const wet = puddle[idx]
 
-      // Albedo: dark stone aggregate, darker where wet
-      const base = Math.max(12, Math.min(68, Math.round((26 + h * 36) * (1 - wet * 0.42))))
+      // Albedo: gritty charcoal dry asphalt, darker where wet
+      const grain = ((hash(x, y) - 0.5) * 14) * (1 - wet * 0.8)
+      const base = Math.max(10, Math.min(62, Math.round((24 + h * 30 + grain) * (1 - wet * 0.45))))
       aImg.data[p4] = base
-      aImg.data[p4 + 1] = Math.round(base * 1.03)
-      aImg.data[p4 + 2] = Math.round(base * 1.12)
+      aImg.data[p4 + 1] = Math.round(base * 1.02)
+      aImg.data[p4 + 2] = Math.round(base * 1.07)
       aImg.data[p4 + 3] = 255
 
-      // Roughness: dry stays dull (~215), wet puddles shine (~18)
-      const rough = Math.round(215 * (1 - wet) + 18 * wet - (h - 0.5) * 28)
-      const rc = Math.max(14, Math.min(242, rough))
+      // Roughness: dry stays DULL (~238), wet puddles SHINE (~14)
+      const rough = Math.round(238 * (1 - wet) + 14 * wet - (h - 0.5) * 18)
+      const rc = Math.max(12, Math.min(248, rough))
       rImg.data[p4] = rImg.data[p4 + 1] = rImg.data[p4 + 2] = rc
       rImg.data[p4 + 3] = 255
+
+      // Clearcoat mask: 0 on dry asphalt, 255 only on wet puddles
+      const cc = Math.round(wet * 255)
+      cImg.data[p4] = cImg.data[p4 + 1] = cImg.data[p4 + 2] = cc
+      cImg.data[p4 + 3] = 255
 
       // Ambient Occlusion: darker in cracks
       const ao = Math.max(55, Math.min(255, Math.round(185 + h * 95)))
@@ -280,8 +289,8 @@ export function makeAsphaltPbrMaps(repeatX = 2, repeatY = 22, size = 512) {
       const xp = (x + 1) % size
       const ym = (y - 1 + size) % size
       const yp = (y + 1) % size
-      const dx = (hMap[y * size + xp] - hMap[y * size + xm]) * (3.6 * (1 - wet * 0.75))
-      const dy = (hMap[yp * size + x] - hMap[ym * size + x]) * (3.6 * (1 - wet * 0.75))
+      const dx = (hMap[y * size + xp] - hMap[y * size + xm]) * (4.2 * (1 - wet * 0.85))
+      const dy = (hMap[yp * size + x] - hMap[ym * size + x]) * (4.2 * (1 - wet * 0.85))
       const len = Math.hypot(dx, dy, 1)
       nImg.data[p4] = Math.round(((-dx / len) * 0.5 + 0.5) * 255)
       nImg.data[p4 + 1] = Math.round(((-dy / len) * 0.5 + 0.5) * 255)
@@ -294,9 +303,10 @@ export function makeAsphaltPbrMaps(repeatX = 2, repeatY = 22, size = 512) {
   rCtx.putImageData(rImg, 0, 0)
   nCtx.putImageData(nImg, 0, 0)
   aoCtx.putImageData(aoImg, 0, 0)
+  cCtx.putImageData(cImg, 0, 0)
 
   // Subtle dashed lane markings
-  aCtx.fillStyle = 'rgba(255, 220, 150, 0.42)'
+  aCtx.fillStyle = 'rgba(235, 200, 140, 0.36)'
   for (let laneX of [size * 0.33, size * 0.67]) {
     aCtx.fillRect(laneX - 3, 24, 6, size * 0.42)
   }
@@ -315,7 +325,113 @@ export function makeAsphaltPbrMaps(repeatX = 2, repeatY = 22, size = 512) {
     roughnessMap: wrap(rCanvas, false),
     normalMap: wrap(nCanvas, false),
     aoMap: wrap(aoCanvas, false),
+    clearcoatMap: wrap(cCanvas, false),
   }
+}
+
+/** Procedural PBR maps for buildings (concrete mullions + glossy glass windows + normal bevels + AO). */
+export function makeBuildingPbrMaps(size = 256) {
+  const aC = document.createElement('canvas')
+  const rC = document.createElement('canvas')
+  const nC = document.createElement('canvas')
+  const eC = document.createElement('canvas')
+  aC.width = rC.width = nC.width = eC.width = size
+  aC.height = rC.height = nC.height = eC.height = size
+  const a = aC.getContext('2d')!
+  const r = rC.getContext('2d')!
+  const n = nC.getContext('2d')!
+  const e = eC.getContext('2d')!
+
+  a.fillStyle = '#19202e'
+  a.fillRect(0, 0, size, size)
+  r.fillStyle = '#d8d8d8' // rough concrete
+  r.fillRect(0, 0, size, size)
+  n.fillStyle = 'rgb(128,128,255)'
+  n.fillRect(0, 0, size, size)
+  e.fillStyle = '#000000'
+  e.fillRect(0, 0, size, size)
+
+  for (let y = 10; y < size - 10; y += 22) {
+    for (let x = 10; x < size - 10; x += 22) {
+      const lit = ((x * 13 + y * 7) % 11) > 5
+      a.fillStyle = '#0b1322'
+      a.fillRect(x, y, 14, 14)
+      r.fillStyle = '#202020' // glossy window glass
+      r.fillRect(x, y, 14, 14)
+      // Recessed window normal bevel
+      n.fillStyle = 'rgb(128,175,255)'
+      n.fillRect(x, y, 14, 2)
+      n.fillStyle = 'rgb(175,128,255)'
+      n.fillRect(x, y, 2, 14)
+      if (lit) {
+        e.fillStyle = ((x + y) % 5 === 0) ? '#d97706' : '#0284c7'
+        e.fillRect(x + 1, y + 1, 12, 12)
+      }
+    }
+  }
+  const tex = (c: HTMLCanvasElement, col = false) => {
+    const t = new THREE.CanvasTexture(c)
+    t.wrapS = t.wrapT = THREE.RepeatWrapping
+    if (col) t.colorSpace = THREE.SRGBColorSpace
+    return t
+  }
+  return { map: tex(aC, true), roughnessMap: tex(rC), normalMap: tex(nC), emissiveMap: tex(eC, true) }
+}
+
+/** Procedural PBR maps for organic surfaces (bark, foliage, terrain soil) with noise + normal map. */
+export function makeOrganicPbrMaps(baseRgb: [number, number, number], detailRgb: [number, number, number], roughMin = 175, repeat = 3, size = 256) {
+  const aC = document.createElement('canvas')
+  const rC = document.createElement('canvas')
+  const nC = document.createElement('canvas')
+  aC.width = rC.width = nC.width = size
+  aC.height = rC.height = nC.height = size
+  const a = aC.getContext('2d')!
+  const r = rC.getContext('2d')!
+  const n = nC.getContext('2d')!
+  const aImg = a.createImageData(size, size)
+  const rImg = r.createImageData(size, size)
+  const nImg = n.createImageData(size, size)
+  const hArr = new Float32Array(size * size)
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const v = (Math.sin(x * 0.28 + Math.cos(y * 0.19) * 2.1) * 0.5 + 0.5) * 0.6 + ((Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1 + 1) % 1 * 0.4
+      hArr[y * size + x] = v
+      const p4 = (y * size + x) * 4
+      aImg.data[p4] = Math.round(baseRgb[0] * (1 - v) + detailRgb[0] * v)
+      aImg.data[p4 + 1] = Math.round(baseRgb[1] * (1 - v) + detailRgb[1] * v)
+      aImg.data[p4 + 2] = Math.round(baseRgb[2] * (1 - v) + detailRgb[2] * v)
+      aImg.data[p4 + 3] = 255
+      const rv = Math.min(250, Math.round(roughMin + (1 - v) * (250 - roughMin)))
+      rImg.data[p4] = rImg.data[p4 + 1] = rImg.data[p4 + 2] = rv
+      rImg.data[p4 + 3] = 255
+    }
+  }
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const xm = (x - 1 + size) % size, xp = (x + 1) % size
+      const ym = (y - 1 + size) % size, yp = (y + 1) % size
+      const dx = (hArr[y * size + xp] - hArr[y * size + xm]) * 2.6
+      const dy = (hArr[yp * size + x] - hArr[ym * size + x]) * 2.6
+      const len = Math.hypot(dx, dy, 1)
+      const p4 = (y * size + x) * 4
+      nImg.data[p4] = Math.round(((-dx / len) * 0.5 + 0.5) * 255)
+      nImg.data[p4 + 1] = Math.round(((-dy / len) * 0.5 + 0.5) * 255)
+      nImg.data[p4 + 2] = Math.round(((1 / len) * 0.5 + 0.5) * 255)
+      nImg.data[p4 + 3] = 255
+    }
+  }
+  a.putImageData(aImg, 0, 0)
+  r.putImageData(rImg, 0, 0)
+  n.putImageData(nImg, 0, 0)
+  const tex = (c: HTMLCanvasElement, col = false) => {
+    const t = new THREE.CanvasTexture(c)
+    t.wrapS = t.wrapT = THREE.RepeatWrapping
+    t.repeat.set(repeat, repeat)
+    if (col) t.colorSpace = THREE.SRGBColorSpace
+    return t
+  }
+  return { map: tex(aC, true), roughnessMap: tex(rC), normalMap: tex(nC) }
 }
 
 /** Tiny Web Audio synth for crisp arcade feedback without external audio files. */
@@ -365,10 +481,10 @@ export class RaceAudioEngine {
       const osc = ctx.createOscillator()
       const filter = ctx.createBiquadFilter()
       const gain = ctx.createGain()
-      osc.type = 'sawtooth'
-      osc.frequency.value = 65
+      osc.type = 'triangle'
+      osc.frequency.value = 55
       filter.type = 'lowpass'
-      filter.frequency.value = 340
+      filter.frequency.value = 210
       gain.gain.value = 0
       osc.connect(filter)
       filter.connect(gain)
@@ -377,7 +493,7 @@ export class RaceAudioEngine {
       this.engOsc = osc
       this.engGain = gain
 
-      // Filtered white-noise for tire drift screech
+      // Soft filtered white-noise for tire drift hiss
       const bufSize = ctx.sampleRate
       const noiseBuf = ctx.createBuffer(1, bufSize, ctx.sampleRate)
       const data = noiseBuf.getChannelData(0)
@@ -387,8 +503,8 @@ export class RaceAudioEngine {
       noise.loop = true
       const bp = ctx.createBiquadFilter()
       bp.type = 'bandpass'
-      bp.frequency.value = 1350
-      bp.Q.value = 3.5
+      bp.frequency.value = 1100
+      bp.Q.value = 2.8
       const dGain = ctx.createGain()
       dGain.gain.value = 0
       noise.connect(bp)
@@ -408,10 +524,10 @@ export class RaceAudioEngine {
       this.driftGain?.gain.setTargetAtTime(0, t, 0.05)
       return
     }
-    const freq = 52 + speed * 1.45 + (boosting ? 35 : 0)
-    this.engOsc.frequency.setTargetAtTime(freq, t, 0.06)
-    this.engGain.gain.setTargetAtTime(boosting ? 0.075 : 0.045, t, 0.06)
-    this.driftGain?.gain.setTargetAtTime(drifting ? 0.055 : 0, t, 0.04)
+    const freq = 46 + speed * 1.15 + (boosting ? 26 : 0)
+    this.engOsc.frequency.setTargetAtTime(freq, t, 0.08)
+    this.engGain.gain.setTargetAtTime(boosting ? 0.042 : 0.024, t, 0.08)
+    this.driftGain?.gain.setTargetAtTime(drifting ? 0.028 : 0, t, 0.05)
   }
 
   crash() {
