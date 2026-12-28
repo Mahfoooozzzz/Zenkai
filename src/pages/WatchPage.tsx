@@ -30,7 +30,6 @@ import { useProfile } from '../lib/profile'
 import { submitStreamReport } from '../lib/supabase'
 import { fetchAnimeLite, fetchRecommendations } from '../services/anilist'
 import { acdnMapped, fetchAnimeSalt, fetchStream, fetchEpisodeServers, type ServerAudioMap, tmdbImg } from '../services/api'
-import { useCompanion, LATEST_EXTENSION_VERSION } from '../lib/useCompanion'
 import { useAsync } from '../hooks/useAsync'
 import { useTmdb } from '../hooks/useTmdb'
 import { useEpisodes } from '../hooks/useEpisodes'
@@ -107,7 +106,6 @@ export default function WatchPage() {
   const [autoNext, setAutoNext] = useFlag('zk:autonext', true)
   const [autoSkip, setAutoSkip] = useFlag('zk:autoskip', false)
   const [skipFiller, setSkipFiller] = useFlag('zk:skipfiller', false)
-  const companion = useCompanion()
 
   // Watch Together State (WebRTC + Supabase Broadcast Signaling)
   const { user } = useAuth()
@@ -1085,50 +1083,6 @@ export default function WatchPage() {
               )}
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              {companion.apkConnected ? (
-                <Link
-                  to="/extension"
-                  className="group inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300 transition-all hover:border-emerald-500/40 hover:text-white"
-                  title={`Zenkai Helper APK v${companion.apkVersion || '1.0.0'} active.`}
-                >
-                  <span className="size-1.5 rounded-full bg-emerald-400" />
-                  <span>Helper APK Active</span>
-                  {companion.apkVersion && (
-                    <span className="text-[10px] text-muted font-mono">v{companion.apkVersion}</span>
-                  )}
-                </Link>
-              ) : companion.installed ? (
-                companion.isOutdated ? (
-                  <Link
-                    to="/extension"
-                    className="group inline-flex items-center gap-2 rounded-full border border-white/10 bg-transparent px-3 py-1 text-xs font-semibold text-white/70 transition-all hover:border-white/20 hover:text-white"
-                    title={`Your extension is v${companion.version || '1.0.0'}. Click to update to v${LATEST_EXTENSION_VERSION}.`}
-                  >
-                    <span className="size-1.5 rounded-full bg-accent animate-pulse" />
-                    <span>Update Extension</span>
-                    <span className="text-[10px] font-mono text-white/40">v{LATEST_EXTENSION_VERSION}</span>
-                  </Link>
-                ) : (
-                  <Link
-                    to="/extension"
-                    className="group inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-transparent px-3 py-1 text-xs font-semibold text-white/70 transition-all hover:border-white/20 hover:bg-transparent hover:text-white"
-                    title={`Zenkai Extension v${companion.version || LATEST_EXTENSION_VERSION} active.`}
-                  >
-                    <span className="size-1.5 rounded-full bg-white/80" />
-                    <span>Extension Active</span>
-                    {companion.version && (
-                      <span className="text-[10px] text-white/35 font-mono">v{companion.version}</span>
-                    )}
-                  </Link>
-                )
-              ) : (
-                <Link
-                  to="/extension"
-                  className="group inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-transparent px-3 py-1 text-xs font-semibold text-white/60 transition-all hover:border-white/20 hover:bg-transparent hover:text-white"
-                >
-                  <span>Get Helper / Extension</span>
-                </Link>
-              )}
               <button
                 type="button"
                 onClick={() => setWatchModalOpen((o) => !o)}

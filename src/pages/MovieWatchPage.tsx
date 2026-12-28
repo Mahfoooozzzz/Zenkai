@@ -1,19 +1,16 @@
 import { toast } from '../lib/toast'
 import { recordProgressionActivity } from '../lib/ascension/ascensionStore'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useBackToDetails } from '../lib/backToDetails'
-import { ChevronLeft, ChevronRight, Loader2, Lock, MessageSquare, TriangleAlert, Download, Users, Zap } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Loader2, Lock, MessageSquare, TriangleAlert, Users } from 'lucide-react'
 import { ErrorState } from '../components/ErrorState'
 import { ServerPopup } from '../components/ServerPopup'
 import { EpisodeList } from '../components/EpisodeList'
 import { CommentsSection } from '../components/CommentsSection'
-import { InstallHelp } from '../components/InstallHelp'
 import { Skeleton } from '../components/Skeleton'
 import { Tabs } from '../components/Tabs'
 import { useAsync } from '../hooks/useAsync'
-import { useCompanion, LATEST_EXTENSION_VERSION } from '../lib/useCompanion'
-import { HELPER_APK_DOWNLOAD_URL, launchHelperApp, probeHelperApk } from '../lib/helperClient'
 import { cn } from '../lib/utils'
 import {
   DIRECT_MOVIE_SERVER_IDS,
@@ -149,9 +146,7 @@ export default function MovieWatchPage() {
     return () => window.clearInterval(t)
   }, [sessionVerified])
 
-  const companion = useCompanion()
   const [mbReload, setMbReload] = useState(0)
-  const autoRetriedKeyRef = useRef<string | null>(null)
   const [playerAudio, setPlayerAudio] = useState<{ tracks: { i: number; label: string; lang: string }[]; active: number }>({
     tracks: [],
     active: 0,
@@ -159,7 +154,7 @@ export default function MovieWatchPage() {
   const [audioSel, setAudioSel] = useState<{ i: number } | null>(null)
 
   // Direct stream extraction (MovieBox only; scanned web servers use effectiveWebServer.result directly)
-  const canResolveDirect = isWebDirect || sessionVerified || companion.apkConnected
+  const canResolveDirect = isWebDirect || sessionVerified
   const mbStream = useAsync(
     () =>
       !effectiveWebServer && !scanningWeb && isMovieBoxVariant && canResolveDirect && details.data?.title
@@ -177,24 +172,9 @@ export default function MovieWatchPage() {
             fresh: mbReload > 0,
           })
         : Promise.resolve(null),
-    [effectiveWebServer?.id, scanningWeb, canResolveDirect, isMovieBoxVariant, type, id, season, episode, details.data?.title, details.data?.year, selectedDub, details.data?.imdbId, companion.apkConnected, companion.extensionInstalled, providerId, mbReload]
+    [effectiveWebServer?.id, scanningWeb, canResolveDirect, isMovieBoxVariant, type, id, season, episode, details.data?.title, details.data?.year, selectedDub, details.data?.imdbId, providerId, mbReload]
   )
   const activeResult = effectiveWebServer ? effectiveWebServer.result : mbStream.data
-
-  // Automatically retry once when Helper APK is active and hits a transient empty/error response
-  useEffect(() => {
-    if (!isMovieBox || !companion.apkConnected || mbStream.loading) return
-    const failed = Boolean(mbStream.error) || Boolean(mbStream.data && (!mbStream.data.success || !mbStream.data.streams?.length))
-    if (!failed) return
-    const reqKey = `${providerId}:${type}:${id}:${season}:${episode}:${selectedDub || ''}`
-    if (autoRetriedKeyRef.current === reqKey) return
-    autoRetriedKeyRef.current = reqKey
-    const t = window.setTimeout(() => {
-      void probeHelperApk(true)
-      setMbReload((n) => n + 1)
-    }, 650)
-    return () => window.clearTimeout(t)
-  }, [isMovieBox, companion.apkConnected, mbStream.loading, mbStream.error, mbStream.data, providerId, type, id, season, episode, selectedDub])
 
   const [dubCache, setDubCache] = useState<{ id: number; dubs: MovieDub[] } | null>(null)
   useEffect(() => {
@@ -250,11 +230,7 @@ export default function MovieWatchPage() {
   // real intro / credits times (TheIntroDB); asked once the stream's length is known so the right release matches
   const skipTimes = useMovieSkipTimes({ tmdbId: id, type, season, episode, duration: activeStream?.duration, on: isMovieBox && !!activeResult })
 
-  const activeStreamUrl = companion.apkConnected
-    ? (activeStream?.streamUrl || activeStream?.proxyStreamUrl || activeResult?.streamUrl || '')
-    : companion.extensionInstalled
-      ? (activeStream?.rawStreamUrl || activeStream?.url || activeStream?.streamUrl || '')
-      : (activeStream?.proxyStreamUrl || activeStream?.streamUrl || activeResult?.streamUrl || '')
+  const activeStreamUrl = activeStream?.proxyStreamUrl || activeStream?.streamUrl || activeResult?.streamUrl || ''
   const fallbackStreamUrl = activeStream?.proxyStreamUrl || activeResult?.proxyStreamUrl || ''
   
   const isMovie = type === 'movie'
@@ -444,7 +420,7 @@ export default function MovieWatchPage() {
             </div>
             <h3 className="font-display text-lg font-bold text-foreground">Media Playback Locked</h3>
             <p className="mt-1.5 max-w-sm text-xs text-muted leading-relaxed">
-              Verification challenge in progress. Start Zenkai Helper APK for instant direct playback without waiting, or wait for verification.
+              Verification challenge in progress. Please wait a moment for playback to unlock.
             </p>
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
               {shieldFailed && (
@@ -452,9 +428,6 @@ export default function MovieWatchPage() {
                   Retry
                 </button>
               )}
-              <button onClick={() => launchHelperApp()} className="rounded-full border border-white/20  px-3.5 py-1.5 text-xs font-semibold text-white active:scale-95">
-                Launch Helper APK
-              </button>
             </div>
           </div>
         ) : isMovieBox ? (
@@ -483,11 +456,7 @@ export default function MovieWatchPage() {
                 }))}
                 qualities={availableStreams.map((s) => ({
                   label: s.quality,
-                  url: (companion.apkConnected
-                    ? (s.streamUrl || s.proxyStreamUrl)
-                    : companion.extensionInstalled
-                      ? (s.rawStreamUrl || s.url || s.streamUrl)
-                      : (s.proxyStreamUrl || s.streamUrl)) || '',
+                  url: (s.proxyStreamUrl || s.streamUrl) || '',
                   size: s.size,
                   sizeLabel: s.sizeLabel,
                   downloadUrl: s.downloadUrl,
@@ -566,35 +535,13 @@ export default function MovieWatchPage() {
             )}
             {!effectiveWebServer && !providerId?.startsWith('web:') && (mbStream.error || (mbStream.data && (!mbStream.data.success || !mbStream.data.streams?.length))) && !mbStream.loading && (() => {
               const rawMsg = mbStream.error?.message || mbStream.data?.error || `${provider?.label ?? 'Server'} stream not available for this title.`
-              const needsHelper = rawMsg.startsWith('HELPER_APK_REQUIRED:')
-              const cleanMsg = needsHelper ? rawMsg.replace('HELPER_APK_REQUIRED:', '') : rawMsg
+              const cleanMsg = rawMsg.replace(/^HELPER_APK_REQUIRED:/, '')
               return (
                 <div role="alert" className="absolute inset-0 grid place-items-center bg-black p-6 text-center text-white">
                   <div className="flex max-w-md flex-col items-center gap-3">
                     <TriangleAlert className="size-7 text-accent" />
                     <p className="text-sm text-white/80">{cleanMsg}</p>
                     <div className="flex flex-wrap items-center justify-center gap-2">
-                      {needsHelper && (
-                        <>
-                          <a
-                            href={HELPER_APK_DOWNLOAD_URL}
-                            download="ZenkaiHelper.apk"
-                            className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-bold text-accent-fg transition active:scale-95"
-                          >
-                            <Download className="size-3.5" /> Download Helper APK
-                          </a>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              launchHelperApp()
-                              window.setTimeout(() => { void probeHelperApk(true); mbStream.reload() }, 1400)
-                            }}
-                            className="rounded-full border border-white/25 bg-white/10 px-4 py-2 text-xs font-semibold text-white transition active:scale-95"
-                          >
-                            Launch Helper &amp; Retry
-                          </button>
-                        </>
-                      )}
                       {nextServer && nextServer.id !== providerId ? (
                         <button type="button" onClick={() => pick(nextServer.id)} className="rounded-full bg-white px-5 py-2 text-xs font-semibold text-black transition active:scale-95">
                           Try {nextServer.label}
@@ -602,10 +549,7 @@ export default function MovieWatchPage() {
                       ) : (
                         <button
                           type="button"
-                          onClick={() => {
-                            void probeHelperApk(true)
-                            setMbReload((n) => n + 1)
-                          }}
+                          onClick={() => setMbReload((n) => n + 1)}
                           className="rounded-full bg-white px-5 py-2 text-xs font-semibold text-black transition active:scale-95"
                         >
                           Try again
@@ -684,52 +628,6 @@ export default function MovieWatchPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {companion.apkConnected ? (
-            <Link
-              to="/extension"
-              className="group inline-flex items-center gap-2 rounded-full border border-border px-3 py-1 text-xs font-medium text-foreground/80 transition-colors hover:text-foreground"
-              title={`Zenkai Helper APK v${companion.apkVersion || '1.0.0'} running at ${companion.helperUrl}`}
-            >
-              <span className="size-1.5 rounded-full bg-accent" />
-              <span>Helper APK Active</span>
-              {companion.apkVersion && (
-                <span className="text-[10px] text-muted font-mono">v{companion.apkVersion}</span>
-              )}
-            </Link>
-          ) : companion.installed ? (
-            companion.isOutdated ? (
-              <Link
-                to="/extension"
-                className="group inline-flex items-center gap-2 rounded-full border border-accent/40 px-3 py-1 text-xs font-medium text-accent transition-colors hover:text-foreground"
-                title={`Your extension is v${companion.version || '1.0.0'}. Click to update to v${LATEST_EXTENSION_VERSION}.`}
-              >
-                <span className="size-1.5 rounded-full bg-accent animate-pulse" />
-                <span>Update Extension</span>
-                <span className="rounded bg-amber-500/20 px-1 py-0.5 text-[10px] font-mono text-accent">v{LATEST_EXTENSION_VERSION}</span>
-              </Link>
-            ) : (
-              <Link
-                to="/extension"
-                className="group inline-flex items-center gap-2 rounded-full border border-border px-3 py-1 text-xs font-medium text-foreground/70 transition-colors hover:text-foreground"
-                title={`Zenkai Extension v${companion.version || LATEST_EXTENSION_VERSION} active.`}
-              >
-                <span className="size-1.5 rounded-full bg-accent" />
-                <span>Extension Active</span>
-                {companion.version && (
-                  <span className="font-mono text-[10px] text-muted">v{companion.version}</span>
-                )}
-              </Link>
-            )
-          ) : (
-            <Link
-              to="/extension"
-              className="group inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1 text-xs font-medium text-foreground/70 transition-colors hover:text-foreground"
-            >
-              <Zap className="size-3 text-white/40 transition-colors group-hover:text-white" />
-              <span>Get Helper APK</span>
-            </Link>
-          )}
-          {!companion.installed && <InstallHelp />}
           <button type="button" onClick={() => setPartyOpen((o) => !o)} className={cn(pill, 'inline-flex items-center gap-1.5 border-border bg-card/60', party.room && 'text-accent')}>
             <Users className="size-4" /> {party.room ? `Party · ${party.peers.length}` : 'Watch Together'}
           </button>

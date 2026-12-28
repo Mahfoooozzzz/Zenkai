@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { BookOpen, Film, Puzzle, Users, X } from 'lucide-react'
-import { isCompanionActive } from '../lib/useCompanion'
+import { BookOpen, Film, Users, X } from 'lucide-react'
 
 const KEY = 'zk:tour:welcome-notes'
 const SHOW_MS = 6000
@@ -10,7 +9,6 @@ const SHOW_MS = 6000
 /** `wait` = pause before this note, counted from the previous note vanishing, so each one lands at a different time. */
 const NOTES = [
   { wait: 3000, icon: Film, title: 'Watch movies & TV directly', text: 'Open Movies, pick a title and hit play. No sign-up needed.', to: '/movies', cta: 'Browse movies' },
-  { wait: 6000, icon: Puzzle, title: 'Get the Stream Companion', text: 'A free desktop Chrome extension for direct, faster streaming.', to: '/extension', cta: 'See how', skipIfInstalled: true },
   { wait: 9000, icon: BookOpen, title: 'Anime, manga & novels too', text: 'Switch sections any time from the menu.', to: '/home', cta: 'Explore' },
   { wait: 12000, icon: Users, title: 'Watch together', text: 'Start a watch party and chat by voice with friends.', to: '/watchparty', cta: 'Start a party' },
 ]
@@ -31,7 +29,6 @@ export function WelcomeNotes({ enabled }: { enabled: boolean }) {
     const run = (n: number) => {
       const note = NOTES[n]
       if (!note) return
-      if (note.skipIfInstalled && isCompanionActive()) return run(n + 1)
       t = window.setTimeout(function show() {
         if (document.querySelector('[role="dialog"]')) {
           t = window.setTimeout(show, 1500) // wait out release notes / promos

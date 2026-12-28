@@ -20,10 +20,7 @@ import { SECURITY_DISABLED } from '../lib/securityToggle'
 import {
   airplayPicker, airplaySupported, castLoad, castRequest, castSeek, castSetVolume, castStop, castToggleMute, castTogglePlay, castUrl, getCast, initCast, onCastFinished, useCast,
 } from '../lib/cast'
-import { isCompanionActive, isExtensionActive } from '../lib/useCompanion'
-import { isHelperApkActive, helperProxyUrl, isLocalHelperUrl } from '../lib/helperClient'
 import { downloadMedia } from '../lib/download'
-import { forFetch } from '../lib/acdnClient'
 import { ACCESS_CLASS, ACCESS_TEXT, type ServerAccess } from '../lib/servers'
 import './cineplayer.css'
 
@@ -1411,44 +1408,6 @@ const slider = (label: string, key: 'opacity' | 'lh' | 'width' | 'blur' | 'scale
         v.play().catch(() => {});
         return;
       }
-      if (v.src && v.src.includes('url=')) {
-        try {
-          const u = new URL(v.src, window.location.href)
-          const targetUrl = u.searchParams.get('url')
-          if (targetUrl) {
-            const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
-            // If on localhost and not already on localhost /proxy:
-            if (isLocal && !v.src.startsWith(window.location.origin + '/proxy')) {
-              const localUrl = `/proxy?url=${encodeURIComponent(targetUrl)}&referer=${encodeURIComponent('https://123moviesfree.club/')}`
-              v.src = localUrl
-              v.load()
-              v.play().catch(() => {})
-              return
-            }
-            // If on production zenkai.cfd, test if user has localhost running on 5174 or 5173 (desktop dev/helper)
-            if (!isLocal && !v.src.includes('localhost:')) {
-              const candidate = `http://localhost:5174/proxy?url=${encodeURIComponent(targetUrl)}&referer=${encodeURIComponent('https://123moviesfree.club/')}`
-              fetch(`http://localhost:5174/proxy?url=test`, { method: 'OPTIONS', signal: AbortSignal.timeout(800) })
-                .then(r => {
-                  if (r.ok || r.status === 204) {
-                    console.log('[CinePlayer] Local domestic helper detected on port 5174! Seamlessly switching stream.')
-                    v.src = candidate
-                    v.load()
-                    v.play().catch(() => {})
-                  } else {
-                    setErr(true)
-                    setBusy(false)
-                  }
-                })
-                .catch(() => {
-                  setErr(true)
-                  setBusy(false)
-                })
-              return
-            }
-          }
-        } catch {}
-      }
       setErr(true)
       setBusy(false)
       onStreamError?.()
@@ -1604,15 +1563,6 @@ const slider = (label: string, key: 'opacity' | 'lh' | 'width' | 'blur' | 'scale
     } else {
       const proxied = `${proxyBase}?url=${encodeURIComponent(url)}${referer ? `&referer=${encodeURIComponent(referer)}` : ''}`
       candidates.push(proxied, url)
-    }
-    if (isLocalHelperUrl(url)) {
-      candidates.unshift(url)
-    } else if (isExtensionActive()) {
-      const raw = candidates.find((c) => /^https?:/i.test(c) && !c.includes('/proxy?'))
-      if (raw) candidates.unshift(forFetch(raw))
-    } else if (isHelperApkActive()) {
-      const raw = candidates.find((c) => /^https?:/i.test(c) && !c.includes('/proxy?'))
-      if (raw) candidates.unshift(helperProxyUrl(raw, referer))
     }
     for (const u of candidates) {
       try {
@@ -3272,22 +3222,6 @@ const slider = (label: string, key: 'opacity' | 'lh' | 'width' | 'blur' | 'scale
                 <button className="zp-b pill" onClick={(e) => setPop('srv', e.currentTarget)}>
                   All Servers ({servers.length})
                 </button>
-              )}
-              {!isCompanionActive() && (
-                <a
-                  href="/extension"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="zp-b pill"
-                  style={{ background: 'rgba(255,255,255,0.12)', color: '#fff' }}
-                >
-                  ⚡ Get Helper APK
-                </a>
-              )}
-              {!isCompanionActive() && (
-                <a href="/extension/how-to" target="_blank" rel="noreferrer" className="zp-b pill" title="How to install the extension" aria-label="How to install the extension" style={{ background: 'rgba(255,255,255,0.12)', color: '#fff' }}>
-                  ?
-                </a>
               )}
               <button
                 className="zp-b pill"

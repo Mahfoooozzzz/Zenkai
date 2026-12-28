@@ -41,7 +41,6 @@ const SchedulePage = lazy(() => import('./pages/SchedulePage'))
 const WatchPage = lazy(() => import('./pages/WatchPage'))
 const ListPage = lazy(() => import('./pages/ListPage'))
 const AppPage = lazy(() => import('./pages/AppPage'))
-const ExtensionPage = lazy(() => import('./pages/ExtensionPage'))
 const NovelHomePage = lazy(() => import('./pages/NovelHomePage'))
 const NovelDetailsPage = lazy(() => import('./pages/NovelDetailsPage'))
 const NovelReaderPage = lazy(() => import('./pages/NovelReaderPage'))
@@ -67,7 +66,6 @@ const BustedPage = lazy(() => import('./pages/BustedPage'))
 const EmbedPage = lazy(() => import('./pages/EmbedPage'))
 const DocsPage = lazy(() => import('./pages/DocsPage'))
 const CallPage = lazy(() => import('./pages/CallPage'))
-const ExtensionGuidePage = lazy(() => import('./pages/ExtensionGuidePage'))
 const SupportPage = lazy(() => import('./pages/SupportPage'))
 const AscensionPage = lazy(() => import('./pages/AscensionPage'))
 const WalletPage = lazy(() => import('./pages/WalletPage'))
@@ -177,9 +175,6 @@ export default function App() {
               <Route path="/ranking" element={<RankingPage />} />
               <Route path="/schedule" element={<SchedulePage />} />
               <Route path="/app" element={<AppPage />} />
-              <Route path="/extension" element={<ExtensionPage />} />
-              <Route path="/extension/how-to" element={<ExtensionGuidePage />} />
-              <Route path="/companion" element={<ExtensionPage />} />
               <Route path="/profile" element={<ProfilePage />} />
               <Route path="/u/:username" element={<PublicProfilePage />} />
               <Route path="/user/:username" element={<PublicProfilePage />} />

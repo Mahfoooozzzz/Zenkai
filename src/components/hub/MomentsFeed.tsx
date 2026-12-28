@@ -31,7 +31,6 @@ import {
   type HubMoment,
 } from '../../lib/hub'
 import { fetchStream } from '../../services/api'
-import { companionHas, isCompanionActive } from '../../lib/useCompanion'
 import { canViewNsfw } from '../../lib/ageGate'
 import { useAuth } from '../../context/AuthContext'
 import { toast } from '../../lib/toast'
@@ -40,7 +39,6 @@ import { ago } from './PostCard'
 
 type WebServerStatus =
   | { mode: 'web'; serverId: 'megaplay' | 'vidstream' | 'flixcloud' | 'acdn' }
-  | { mode: 'needs-extension' }
   | { mode: 'apk-only' }
 
 function resolveWebMomentServer(rawId: string): WebServerStatus {
@@ -48,11 +46,6 @@ function resolveWebMomentServer(rawId: string): WebServerStatus {
   if (norm.includes('flixcloud') || norm === 'hd-1') return { mode: 'web', serverId: 'flixcloud' }
   if (norm.includes('vidstream') || norm === 'hd-3') return { mode: 'web', serverId: 'vidstream' }
   if (norm.includes('megaplay') || norm === 'hd-2') return { mode: 'web', serverId: 'megaplay' }
-  if (norm.includes('acdn')) {
-    return isCompanionActive() && companionHas('acdn-client')
-      ? { mode: 'web', serverId: 'acdn' }
-      : { mode: 'needs-extension' }
-  }
   return { mode: 'apk-only' }
 }
 
@@ -311,31 +304,18 @@ function MomentCard({
             <div className="relative z-10 max-w-xs space-y-3 rounded-2xl border border-white/15 bg-black/70 p-5 backdrop-blur-md">
               <Film className="mx-auto size-8 text-accent" />
               <p className="text-sm font-bold text-white">
-                {serverStatus.mode === 'needs-extension'
-                  ? 'Download extension to play'
-                  : 'Available in Zenkai APK'}
+                Available in Zenkai APK
               </p>
               <p className="text-xs text-white/70">
-                {serverStatus.mode === 'needs-extension'
-                  ? 'This moment uses an extension-based anime server. Install the Zenkai extension to stream it here.'
-                  : `Recorded on ${moment.server_id}. Watch in the Zenkai Android app or open the episode on Web.`}
+                {`Recorded on ${moment.server_id}. Watch in the Zenkai Android app or open the episode on Web.`}
               </p>
               <div className="flex flex-wrap justify-center gap-2 pt-1">
-                {serverStatus.mode === 'needs-extension' ? (
-                  <Link
-                    to="/extension"
-                    className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3.5 py-1.5 text-xs font-bold text-white"
-                  >
-                    <Download className="size-3.5" /> Get Extension
-                  </Link>
-                ) : (
-                  <Link
-                    to="/app"
-                    className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-white/25"
-                  >
-                    <Download className="size-3.5" /> Get APK
-                  </Link>
-                )}
+                <Link
+                  to="/app"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-white/25"
+                >
+                  <Download className="size-3.5" /> Get APK
+                </Link>
                 <Link
                   to={`/watch/${moment.anime_id}?ep=${moment.episode}`}
                   className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3.5 py-1.5 text-xs font-bold text-white"
