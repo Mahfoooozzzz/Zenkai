@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { ArrowRight, Send, Settings, Sparkles, Trash2 } from 'lucide-react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { ArrowLeft, ArrowRight, Send, Settings, Sparkles, Trash2 } from 'lucide-react'
 import { toast } from '../lib/toast'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
@@ -84,16 +84,38 @@ interface AiImageResult {
 }
 
 interface AiVideoResult {
+  videoId?: string
   title: string
   url: string
+  thumbnailUrl?: string | null
   thumbnail?: string | null
+  duration?: string | null
   source?: string | null
   isShort?: boolean
 }
 
+interface AiEntityCard {
+  kind: 'character' | 'cast' | 'episode' | 'anime'
+  title: string
+  subtitle?: string | null
+  image?: string | null
+  description?: string | null
+  source?: string | null
+  url?: string | null
+}
+
 interface AiVsComparison {
-  fighterA: { name: string; image?: string | null; probability: number }
-  fighterB: { name: string; image?: string | null; probability: number }
+  nameA?: string
+  imageA?: string | null
+  nameB?: string
+  imageB?: string | null
+  winProbA?: number
+  winnerName?: string
+  statsA?: Record<string, number>
+  statsB?: Record<string, number>
+  summary?: string | null
+  fighterA?: { name: string; image?: string | null; probability: number }
+  fighterB?: { name: string; image?: string | null; probability: number }
   verdict?: string | null
 }
 
@@ -104,25 +126,86 @@ interface ChatMsg {
   animeCards?: AiAnimeCard[]
   images?: AiImageResult[]
   videos?: AiVideoResult[]
+  entityCards?: AiEntityCard[]
   vsComparison?: AiVsComparison | null
 }
 
-function formatChaiText(text: string) {
+function formatInlineMarkdown(text: string) {
   const cleaned = text.replace(/\|\|([^|]+)\|\|/g, '$1')
-  const parts = cleaned.split(/(\*\*[^*]+\*\*|\*[^*\n]+\*)/g)
-  return parts.map((part, idx) =>
-    part.startsWith('**') && part.endsWith('**') && part.length > 4 ? (
-      <strong key={idx} className="font-semibold text-foreground">
-        {part.slice(2, -2)}
-      </strong>
-    ) : part.startsWith('*') && part.endsWith('*') && part.length > 2 ? (
-      <em key={idx} className="text-muted italic">
-        {part.slice(1, -1)}
-      </em>
-    ) : (
-      <span key={idx}>{part}</span>
-    ),
-  )
+  const parts = cleaned.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*\n]+\*)/g)
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong key={idx} className="font-semibold text-foreground">
+          {part.slice(2, -2)}
+        </strong>
+      )
+    }
+    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
+      return (
+        <code key={idx} className="rounded bg-card-2 px-1.5 py-0.5 font-mono text-[13px] text-foreground">
+          {part.slice(1, -1)}
+        </code>
+      )
+    }
+    if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
+      return (
+        <em key={idx} className="text-muted italic">
+          {part.slice(1, -1)}
+        </em>
+      )
+    }
+    return <span key={idx}>{part}</span>
+  })
+}
+
+function formatChaiText(text: string) {
+  const lines = text.split('\n')
+  const nodes: ReactNode[] = []
+  lines.forEach((rawLine, i) => {
+    const line = rawLine.trimEnd()
+    const trimmed = line.trim()
+    if (!trimmed) {
+      nodes.push(<div key={`sp_${i}`} className="h-1.5" />)
+      return
+    }
+    const hMatch = trimmed.match(/^(#{1,4})\s+(.+)$/)
+    if (hMatch) {
+      const level = hMatch[1].length
+      nodes.push(
+        <div
+          key={`h_${i}`}
+          className={cn(
+            'font-bold tracking-tight text-foreground',
+            level <= 2 ? 'mt-2 text-[17px]' : 'mt-1.5 text-[15.5px]',
+          )}
+        >
+          {formatInlineMarkdown(hMatch[2])}
+        </div>,
+      )
+      return
+    }
+    if (/^[-*_]{3,}$/.test(trimmed)) {
+      nodes.push(<hr key={`hr_${i}`} className="my-2 border-border/50" />)
+      return
+    }
+    const bulletMatch = trimmed.match(/^(?:[-*•]|(\d+)\.)\s+(.+)$/)
+    if (bulletMatch) {
+      nodes.push(
+        <div key={`li_${i}`} className="flex items-start gap-2.5 pl-1 text-[15px] leading-relaxed text-foreground">
+          <span className="mt-2 size-1.5 shrink-0 rounded-full bg-rose-400" />
+          <span className="min-w-0 flex-1">{formatInlineMarkdown(bulletMatch[2])}</span>
+        </div>,
+      )
+      return
+    }
+    nodes.push(
+      <p key={`p_${i}`} className="text-[15px] leading-relaxed text-foreground">
+        {formatInlineMarkdown(trimmed)}
+      </p>,
+    )
+  })
+  return <div className="space-y-1">{nodes}</div>
 }
 
 async function fetchClientAnimeContext(
@@ -329,6 +412,7 @@ const bgListeners = new Set<() => void>()
 const notifyBgAi = () => bgListeners.forEach((fn) => fn())
 
 export default function ZenkaAiPage() {
+  const navigate = useNavigate()
   const { user, loading: authLoading } = useAuth()
   const me = useProfile()
   const myList = useList()
@@ -509,6 +593,7 @@ export default function ZenkaAiPage() {
         animeCards: Array.isArray(data.animeCards) ? data.animeCards : [],
         images: Array.isArray(data.images) ? data.images : [],
         videos: Array.isArray(data.videos) ? data.videos : [],
+        entityCards: Array.isArray(data.entityCards) ? data.entityCards : [],
         vsComparison: data.vsComparison ?? null,
       }
       bgAi.messages = [...bgAi.messages, aiMsg].slice(-40)
@@ -544,7 +629,7 @@ export default function ZenkaAiPage() {
   const aiName = settings.aiName || 'Haru'
 
   return (
-    <main className="mx-auto flex h-[calc(100dvh-3.5rem)] w-full max-w-3xl flex-col bg-background md:h-dvh">
+    <main className="mx-auto flex h-dvh w-full max-w-4xl flex-col bg-background">
       {/* Header with optional custom banner */}
       <header className="relative overflow-hidden border-b border-border px-4 py-3 sm:px-6">
         {settings.bannerUrl && (
@@ -554,7 +639,15 @@ export default function ZenkaAiPage() {
           </>
         )}
         <div className="relative z-10 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/home'))}
+              className="grid size-9 place-items-center rounded-full text-muted hover:bg-card-2 hover:text-foreground"
+              title="Back"
+            >
+              <ArrowLeft className="size-4" />
+            </button>
             {settings.avatarUrl ? (
               <img src={settings.avatarUrl} alt={aiName} className="size-9 rounded-full border border-border object-cover" />
             ) : (
@@ -652,10 +745,39 @@ export default function ZenkaAiPage() {
                 </div>
               ) : (
                 <div key={m.id} className="space-y-3">
+                  {m.entityCards && m.entityCards.length > 0 && (
+                    <div className="flex gap-3 overflow-x-auto pb-1">
+                      {m.entityCards.map((ent, eIdx) => (
+                        <div
+                          key={`ent_${eIdx}`}
+                          className="flex min-w-[260px] max-w-sm shrink-0 items-center gap-3 overflow-hidden rounded-xl border border-border bg-card p-2.5"
+                        >
+                          {ent.image && (
+                            <img
+                              src={ent.image.replace(/^http:\/\//i, 'https://')}
+                              alt={ent.title}
+                              className="h-16 w-12 shrink-0 rounded-lg object-cover object-top"
+                              referrerPolicy="no-referrer"
+                            />
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-rose-400">
+                              {ent.kind} {ent.source ? `• ${ent.source}` : ''}
+                            </p>
+                            <p className="truncate text-sm font-bold text-foreground">{ent.title}</p>
+                            {ent.subtitle && <p className="truncate text-xs text-muted">{ent.subtitle}</p>}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                   {(() => {
                     const imgs = m.images || []
+                    const vids = m.videos || []
                     const usedImgIdx = new Set<number>()
-                    const blocks = m.content.split(/\n{2,}/)
+                    const usedVidIdx = new Set<number>()
+                    let renderedVsInline = false
+
                     const renderInlineImg = (img: AiImageResult, key: string) => (
                       <a
                         key={key}
@@ -685,97 +807,181 @@ export default function ZenkaAiPage() {
                         />
                       </a>
                     )
-                    const hasMarkers = /\[\[IMG:\d+\]\]/.test(m.content)
-                    if (hasMarkers) {
-                      const parts = m.content.split(/(\[\[IMG:\d+\]\])/g)
-                      return parts.map((part, idx) => {
-                        const match = part.match(/^\[\[IMG:(\d+)\]\]$/)
-                        if (match) {
-                          const i = Number(match[1])
-                          if (imgs[i] && !usedImgIdx.has(i)) {
-                            usedImgIdx.add(i)
-                            return renderInlineImg(imgs[i], `img_${idx}_${i}`)
-                          }
-                          return null
-                        }
-                        const txt = part.trim()
-                        if (!txt) return null
-                        return (
-                          <p key={`txt_${idx}`} className="whitespace-pre-wrap text-[15px] leading-relaxed text-foreground">
-                            {formatChaiText(txt)}
-                          </p>
-                        )
-                      })
-                    }
-                    // Interleave retrieved images between paragraphs instead of dumping in one end gallery
-                    return blocks.map((para, pIdx) => (
-                      <div key={`p_${pIdx}`} className="space-y-3">
-                        <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-foreground">
-                          {formatChaiText(para)}
-                        </p>
-                        {imgs[pIdx] && renderInlineImg(imgs[pIdx], `auto_img_${pIdx}`)}
-                      </div>
-                    ))
-                  })()}
-                  {m.vsComparison && (
-                    <div className="max-w-md overflow-hidden rounded-xl border border-border bg-card p-3.5">
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                          {m.vsComparison.fighterA.image && (
-                            <img src={m.vsComparison.fighterA.image} alt={m.vsComparison.fighterA.name} className="size-12 shrink-0 rounded-lg object-cover object-top" referrerPolicy="no-referrer" />
+
+                    const renderVideoCard = (v: AiVideoResult, key: string) => {
+                      const ytMatch = v.url.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/)
+                      const embedUrl = ytMatch ? `https://www.youtube.com/embed/${ytMatch[1]}?rel=0` : null
+                      const thumb = (v.thumbnailUrl || v.thumbnail || '').replace(/^http:\/\//i, 'https://')
+                      const isPortrait = Boolean(v.isShort || v.url.includes('/shorts/') || v.url.includes('instagram.com/reel'))
+                      return (
+                        <div key={key} className={cn('shrink-0 overflow-hidden rounded-xl border border-border bg-card', isPortrait ? 'w-52' : 'w-72')}>
+                          {embedUrl ? (
+                            <iframe
+                              src={embedUrl}
+                              title={v.title}
+                              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                              allowFullScreen
+                              className={cn('w-full border-0', isPortrait ? 'aspect-[9/16]' : 'aspect-video')}
+                            />
+                          ) : (
+                            <a href={v.url} target="_blank" rel="noreferrer" className="block">
+                              {thumb && <img src={thumb} alt={v.title} className={cn('w-full object-cover', isPortrait ? 'aspect-[9/16]' : 'h-40')} referrerPolicy="no-referrer" />}
+                            </a>
                           )}
-                          <div className="min-w-0">
-                            <p className="truncate text-xs font-bold text-foreground">{m.vsComparison.fighterA.name}</p>
-                            <p className="text-xs font-semibold text-rose-400">{m.vsComparison.fighterA.probability}%</p>
-                          </div>
-                        </div>
-                        <span className="shrink-0 rounded-md bg-rose-500/20 px-2 py-0.5 text-xs font-black text-rose-400">VS</span>
-                        <div className="flex min-w-0 flex-1 items-center justify-end gap-2.5 text-right">
-                          <div className="min-w-0">
-                            <p className="truncate text-xs font-bold text-foreground">{m.vsComparison.fighterB.name}</p>
-                            <p className="text-xs font-semibold text-sky-400">{m.vsComparison.fighterB.probability}%</p>
-                          </div>
-                          {m.vsComparison.fighterB.image && (
-                            <img src={m.vsComparison.fighterB.image} alt={m.vsComparison.fighterB.name} className="size-12 shrink-0 rounded-lg object-cover object-top" referrerPolicy="no-referrer" />
-                          )}
-                        </div>
-                      </div>
-                      <div className="mt-2.5 flex h-2 w-full overflow-hidden rounded-full bg-card-2">
-                        <div className="bg-rose-500 transition-all" style={{ width: `${m.vsComparison.fighterA.probability}%` }} />
-                        <div className="bg-sky-500 transition-all" style={{ width: `${m.vsComparison.fighterB.probability}%` }} />
-                      </div>
-                      {m.vsComparison.verdict && <p className="mt-2 text-xs leading-relaxed text-muted">{m.vsComparison.verdict}</p>}
-                    </div>
-                  )}
-                  {m.videos && m.videos.length > 0 && (
-                    <div className="flex gap-3 overflow-x-auto pb-1">
-                      {m.videos.map((v, vIdx) => {
-                        const ytMatch = v.url.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/)
-                        const embedUrl = ytMatch ? `https://www.youtube.com/embed/${ytMatch[1]}?rel=0` : null
-                        return (
-                          <div key={`vid_${vIdx}`} className={cn('shrink-0 overflow-hidden rounded-xl border border-border bg-card', v.isShort || v.url.includes('/shorts/') ? 'w-52' : 'w-72')}>
-                            {embedUrl ? (
-                              <iframe
-                                src={embedUrl}
-                                title={v.title}
-                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                                allowFullScreen
-                                className={cn('w-full border-0', v.isShort || v.url.includes('/shorts/') ? 'aspect-[9/16]' : 'aspect-video')}
-                              />
-                            ) : (
-                              <a href={v.url} target="_blank" rel="noreferrer" className="block">
-                                {v.thumbnail && <img src={v.thumbnail} alt={v.title} className="h-40 w-full object-cover" referrerPolicy="no-referrer" />}
-                              </a>
+                          <div className="border-t border-border/60 bg-card-2/60 px-2.5 py-1.5">
+                            <p className="truncate text-[11.5px] font-semibold text-foreground">{v.title}</p>
+                            {v.source && (
+                              <p className="truncate text-[10px] text-muted">
+                                {v.source}{v.duration ? ` • ${v.duration}` : ''}
+                              </p>
                             )}
-                            <div className="border-t border-border/60 bg-card-2/60 px-2.5 py-1.5">
-                              <p className="truncate text-[11.5px] font-semibold text-foreground">{v.title}</p>
-                              {v.source && <p className="truncate text-[10px] text-muted">{v.source}</p>}
+                          </div>
+                        </div>
+                      )
+                    }
+
+                    const renderVsCard = (vs: AiVsComparison, key: string) => {
+                      const nameA = vs.nameA || vs.fighterA?.name || 'Fighter A'
+                      const nameB = vs.nameB || vs.fighterB?.name || 'Fighter B'
+                      const imgA = (vs.imageA || vs.fighterA?.image || '').replace(/^http:\/\//i, 'https://')
+                      const imgB = (vs.imageB || vs.fighterB?.image || '').replace(/^http:\/\//i, 'https://')
+                      const probA = Math.max(5, Math.min(95, Math.round(vs.winProbA ?? vs.fighterA?.probability ?? 50)))
+                      const probB = 100 - probA
+                      const verdictText = vs.summary || vs.verdict || ''
+                      const statKeys = vs.statsA ? Object.keys(vs.statsA) : []
+                      return (
+                        <div key={key} className="max-w-lg overflow-hidden rounded-2xl border border-border bg-card p-4 shadow-sm">
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                              {imgA && (
+                                <img src={imgA} alt={nameA} className="size-14 shrink-0 rounded-xl object-cover object-top" referrerPolicy="no-referrer" />
+                              )}
+                              <div className="min-w-0">
+                                <p className="truncate text-sm font-bold text-foreground">{nameA}</p>
+                                <p className="text-xs font-bold text-rose-400">{probA}%</p>
+                              </div>
+                            </div>
+                            <span className="shrink-0 rounded-lg bg-rose-500/20 px-2.5 py-1 text-xs font-black tracking-wider text-rose-400">VS</span>
+                            <div className="flex min-w-0 flex-1 items-center justify-end gap-2.5 text-right">
+                              <div className="min-w-0">
+                                <p className="truncate text-sm font-bold text-foreground">{nameB}</p>
+                                <p className="text-xs font-bold text-sky-400">{probB}%</p>
+                              </div>
+                              {imgB && (
+                                <img src={imgB} alt={nameB} className="size-14 shrink-0 rounded-xl object-cover object-top" referrerPolicy="no-referrer" />
+                              )}
                             </div>
                           </div>
-                        )
-                      })}
-                    </div>
-                  )}
+                          <div className="mt-3 flex h-2.5 w-full overflow-hidden rounded-full bg-card-2">
+                            <div className="bg-rose-500 transition-all duration-700" style={{ width: `${probA}%` }} />
+                            <div className="bg-sky-500 transition-all duration-700" style={{ width: `${probB}%` }} />
+                          </div>
+                          {statKeys.length > 0 && vs.statsA && vs.statsB && (
+                            <div className="mt-3.5 space-y-2 border-t border-border/50 pt-3">
+                              {statKeys.map((sk) => {
+                                const aVal = Math.max(0, Math.min(100, Number(vs.statsA?.[sk] ?? 50)))
+                                const bVal = Math.max(0, Math.min(100, Number(vs.statsB?.[sk] ?? 50)))
+                                return (
+                                  <div key={sk} className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-[11px]">
+                                    <div className="flex items-center justify-end gap-1.5">
+                                      <span className="font-mono font-semibold text-rose-400">{aVal}</span>
+                                      <div className="h-1.5 w-full max-w-[110px] overflow-hidden rounded-full bg-card-2">
+                                        <div className="ml-auto h-full bg-rose-500 transition-all duration-700" style={{ width: `${aVal}%` }} />
+                                      </div>
+                                    </div>
+                                    <span className="w-9 text-center font-bold uppercase tracking-wider text-muted">{sk}</span>
+                                    <div className="flex items-center gap-1.5">
+                                      <div className="h-1.5 w-full max-w-[110px] overflow-hidden rounded-full bg-card-2">
+                                        <div className="h-full bg-sky-500 transition-all duration-700" style={{ width: `${bVal}%` }} />
+                                      </div>
+                                      <span className="font-mono font-semibold text-sky-400">{bVal}</span>
+                                    </div>
+                                  </div>
+                                )
+                              })}
+                            </div>
+                          )}
+                          {(vs.winnerName || verdictText) && (
+                            <div className="mt-3 border-t border-border/50 pt-2.5">
+                              {vs.winnerName && (
+                                <p className="mb-1 text-[11px] font-bold uppercase tracking-wider text-emerald-400">
+                                  Winner: {vs.winnerName}
+                                </p>
+                              )}
+                              {verdictText && <p className="text-xs leading-relaxed text-muted">{verdictText}</p>}
+                            </div>
+                          )}
+                        </div>
+                      )
+                    }
+
+                    const hasMarkers = /\[\[(?:IMG|VIDEO):\d+\]\]|\[\[VS_CARD\]\]/.test(m.content)
+                    const contentNodes = (() => {
+                      if (hasMarkers) {
+                        const parts = m.content.split(/(\[\[(?:IMG|VIDEO):\d+\]\]|\[\[VS_CARD\]\])/g)
+                        return parts.map((part, idx) => {
+                          const imgMatch = part.match(/^\[\[IMG:(\d+)\]\]$/)
+                          if (imgMatch) {
+                            const i = Number(imgMatch[1])
+                            if (imgs[i] && !usedImgIdx.has(i)) {
+                              usedImgIdx.add(i)
+                              return renderInlineImg(imgs[i], `img_${idx}_${i}`)
+                            }
+                            return null
+                          }
+                          const vidMatch = part.match(/^\[\[VIDEO:(\d+)\]\]$/)
+                          if (vidMatch) {
+                            const vi = Number(vidMatch[1])
+                            if (vids[vi] && !usedVidIdx.has(vi)) {
+                              usedVidIdx.add(vi)
+                              return (
+                                <div key={`vid_inline_${idx}_${vi}`} className="flex gap-3 overflow-x-auto pb-1">
+                                  {renderVideoCard(vids[vi], `vid_${idx}_${vi}`)}
+                                </div>
+                              )
+                            }
+                            return null
+                          }
+                          if (part === '[[VS_CARD]]' && m.vsComparison && !renderedVsInline) {
+                            renderedVsInline = true
+                            return renderVsCard(m.vsComparison, `vs_inline_${idx}`)
+                          }
+                          const txt = part.trim()
+                          if (!txt) return null
+                          return <div key={`txt_${idx}`}>{formatChaiText(txt)}</div>
+                        })
+                      }
+                      const blocks = m.content.split(/\n{2,}/)
+                      return blocks.map((para, pIdx) => (
+                        <div key={`p_${pIdx}`} className="space-y-3">
+                          {formatChaiText(para)}
+                          {imgs[pIdx] && (() => {
+                            usedImgIdx.add(pIdx)
+                            return renderInlineImg(imgs[pIdx], `auto_img_${pIdx}`)
+                          })()}
+                        </div>
+                      ))
+                    })()
+
+                    const remainingImgs = imgs.filter((_, i) => !usedImgIdx.has(i))
+                    const remainingVids = vids.filter((_, i) => !usedVidIdx.has(i))
+                    return (
+                      <>
+                        {contentNodes}
+                        {remainingImgs.length > 0 && (
+                          <div className="flex gap-3 overflow-x-auto pb-1">
+                            {remainingImgs.map((img, i) => renderInlineImg(img, `rem_img_${i}`))}
+                          </div>
+                        )}
+                        {m.vsComparison && !renderedVsInline && renderVsCard(m.vsComparison, 'vs_tail')}
+                        {remainingVids.length > 0 && (
+                          <div className="flex gap-3 overflow-x-auto pb-1">
+                            {remainingVids.map((v, vIdx) => renderVideoCard(v, `rem_vid_${vIdx}`))}
+                          </div>
+                        )}
+                      </>
+                    )
+                  })()}
                   {m.animeCards && m.animeCards.length > 0 && (
                     <div className="flex gap-3 overflow-x-auto pb-1">
                       {m.animeCards.map((c) => {

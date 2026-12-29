@@ -113,11 +113,12 @@ export default function App() {
   const isEmbed = pathname === '/embed' || pathname.startsWith('/embed/')
   const isApi = pathname === '/api' || pathname.startsWith('/api') || pathname === '/docs'
   const isMessages = pathname.startsWith('/messages')
+  const isAiChat = pathname === '/ai' || pathname === '/ai/settings'
   const isCommunity = pathname.startsWith('/hub') && new URLSearchParams(search).get('tab') === 'community' // full-screen chat: no footer, no bottom dock
   const isCall = pathname === '/call'
   const isAuth = pathname.startsWith('/auth/') || pathname === '/login'
   const gate = pathname === '/' // opening picker: full-screen, no sidebar / header / dock
-  const bare = gate || pathname === '/busted' || isEmbed || reader || isWatchPath(pathname) || isCall || isMessages || isAuth
+  const bare = gate || pathname === '/busted' || isEmbed || reader || isWatchPath(pathname) || isCall || isMessages || isAiChat || isAuth
   const section = sectionOf(pathname)
 
   const showNav = !bare && !isDetailsPath(pathname) && !isApi
@@ -146,7 +147,7 @@ export default function App() {
       <ScrollToTop />
       {!bare && !isApi && <AniListDownBanner />}
 
-      {(showNav || isMessages) && <AppShell top={!isMessages} bottom={!isMessages && !isCommunity} />}
+      {(showNav || isMessages) && <AppShell top={!isMessages && !isAiChat} bottom={!isMessages && !isCommunity && !isAiChat} />}
 
       {/* Main Content Area with Left Padding for Desktop Sidebar & Top Padding for Mobile Header */}
       <div
@@ -233,7 +234,7 @@ export default function App() {
           </Suspense>
         </ErrorBoundary>
 
-        {!bare && !isApi && !isMessages && !isCommunity && <Footer />}
+        {!bare && !isApi && !isMessages && !isCommunity && !isAiChat && <Footer />}
       </div>
 
       {!bare && !isApi && section === 'movies' ? <MovieSearchModal /> : <SearchModal />}
