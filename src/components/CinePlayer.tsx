@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import Hls from 'hls.js'
 import {
-  Airplay, AudioLines, Cast, Check, CheckCircle2, ChevronDown, Download, FastForward, Flag, Languages, List, Loader2, Maximize, MessageSquare, Minimize, Music, Pause, PictureInPicture2, Play, RotateCcw, RotateCw,
+  Airplay, AudioLines, Cast, Check, CheckCircle2, ChevronDown, FastForward, Flag, Languages, List, Loader2, Maximize, MessageSquare, Minimize, Music, Pause, PictureInPicture2, Play, RotateCcw, RotateCw,
   Search, Server, Settings, SkipBack, SkipForward, TriangleAlert, Upload, Users, Volume1, Volume2, VolumeX, X,
 } from 'lucide-react'
 import { apiUrl, fetchStream, type EpInfo, type EpKind } from '../services/api'
@@ -20,7 +20,6 @@ import { SECURITY_DISABLED } from '../lib/securityToggle'
 import {
   airplayPicker, airplaySupported, castLoad, castRequest, castSeek, castSetVolume, castStop, castToggleMute, castTogglePlay, castUrl, getCast, initCast, onCastFinished, useCast,
 } from '../lib/cast'
-import { downloadMedia } from '../lib/download'
 import { ACCESS_CLASS, ACCESS_TEXT, type ServerAccess } from '../lib/servers'
 import './cineplayer.css'
 
@@ -830,7 +829,7 @@ export default function CinePlayer({
   onVideoRef, onPlayerAction, externalControl, onWatchTogetherClick, watchPartyActive, watchPartyPeersCount, onChatClick, chatOpen = false, chatUnread = 0, chatPanel,
   isPartyGuest = false,
   partyOwnAv = false,
-  qualities, currentQuality, onQualityChange, downloadUrl, downloadFileName, rawDownloadUrl, onDownload, fallbackStreamUrl, isTmdb = false, onStreamError,
+  qualities, currentQuality, onQualityChange, fallbackStreamUrl, isTmdb = false, onStreamError,
 }: CinePlayerProps) {
   const isMovie = format === 'MOVIE' || (totalEpisodes <= 1 && format !== 'TV')
   const cleanEpTitle = episodeTitle?.trim()
@@ -2740,28 +2739,6 @@ const slider = (label: string, key: 'opacity' | 'lh' | 'width' | 'blur' | 'scale
                   )}
                 </button>
               )}
-              {(downloadUrl || onDownload) && (
-                <button
-                  type="button"
-                  className="zp-b zp-x"
-                  aria-label="Download MP4"
-                  title="Download video file"
-                  onClick={() => {
-                    if (onDownload) {
-                      onDownload()
-                    } else if (downloadUrl) {
-                      downloadMedia({
-                        url: downloadUrl,
-                        rawUrl: rawDownloadUrl,
-                        filename: downloadFileName || `${title || 'video'}.mp4`,
-                      })
-                    }
-                    flash('ok', 'Download started')
-                  }}
-                >
-                  <Download />
-                </button>
-              )}
               <button className="zp-b" data-tour="p-set" onClick={() => (closePop(), setSheet('set'))} aria-label="Settings" title="Settings">
                 <Settings />
               </button>
@@ -2866,31 +2843,6 @@ const slider = (label: string, key: 'opacity' | 'lh' | 'width' | 'blur' | 'scale
                         {lvl === l.i && <Check className="size-3.5 shrink-0 text-accent text-[var(--a,#fff)]" />}
                       </motion.button>
                     ))}
-                    {(downloadUrl || onDownload) && (
-                      <div className="mt-2 pt-2 border-t border-white/10">
-                        <button
-                          type="button"
-                          className="zp-row flex w-full items-center justify-between text-accent font-semibold hover:bg-white/10 rounded-lg px-2 py-1.5 transition text-xs"
-                          onClick={() => {
-                            if (onDownload) {
-                              onDownload()
-                            } else if (downloadUrl) {
-                              downloadMedia({
-                                url: downloadUrl,
-                                rawUrl: rawDownloadUrl,
-                                filename: downloadFileName || `${title || 'video'}.mp4`,
-                              })
-                            }
-                            flash('ok', 'Download started')
-                            closePop()
-                          }}
-                        >
-                          <span className="flex items-center gap-2">
-                            <Download className="size-3.5" /> Download MP4
-                          </span>
-                        </button>
-                      </div>
-                    )}
                   </div>
                 </>
               )}
