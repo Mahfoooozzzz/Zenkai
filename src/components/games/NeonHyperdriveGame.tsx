@@ -688,7 +688,7 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
         const baseSpeed = kind === 'truck' ? 13 + Math.random() * 4 : kind === 'bike' ? 17 + Math.random() * 8 : 17 + Math.random() * 10
         traffic.push({
           obj, wheels, s, lane, x: LANES[lane], open,
-          timer: 0.9 + Math.random() * 1.8,
+          timer: 3.2 + Math.random() * 2.5,
           baseSpeed,
           phase: Math.random() * Math.PI * 2,
           halfW,
@@ -843,7 +843,7 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
       if (drift)
         for (const x of [-0.9, 0.9]) fx.emit(carX + x, lift + 0.2, 1.5, '#cbd5e1', 0.6, 8)
 
-      const intensity = Math.min(1, score / 4000)
+      const intensity = Math.min(1, score / 4500)
       while (playing && dist + 165 > nextSpawn) {
         spawn(nextSpawn, Math.min(0.45, intensity))
         // Keep a consistent spawn spacing (locked max density) so cars never form clutters
@@ -851,24 +851,24 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
       }
       traffic = traffic.filter((t) => {
         const aheadCar = traffic.find((o) => o !== t && o.lane === t.lane && o.s > t.s && o.s - t.s < 16)
-        const dynSpeed = Math.max(10, t.baseSpeed + intensity * 8 + Math.sin(now * 0.0024 + t.phase) * (3.5 + intensity * 3))
+        const dynSpeed = Math.max(10, t.baseSpeed + intensity * 8 + Math.sin(now * 0.002 + t.phase) * (1.2 + intensity * 4))
         const behind = dist - t.s
         const cappedSpeed = aheadCar ? Math.min(dynSpeed, aheadCar.baseSpeed) : dynSpeed
         const v = behind > 0 && behind < 9 && Math.abs(t.x - carX) < 1.9 ? Math.min(cappedSpeed, speed) : cappedSpeed
         t.s += v * dt
         t.timer -= dt
-        // Dynamic car movement: lane switches and overtakes scale with intensity instead of cluttering the road
-        if ((t.timer <= 0 || aheadCar) && t.s - dist > 26) {
-          t.timer = Math.max(0.55, 1.5 - intensity * 0.75) + Math.random() * 1.4
+        // Calm at start; lane switches and overtakes ramp up smoothly with intensity
+        if ((t.timer <= 0 || (aheadCar && intensity > 0.25)) && t.s - dist > 28) {
+          t.timer = Math.max(0.85, 3.6 - intensity * 2.4) + Math.random() * 1.8
           const dirChoices = [t.lane - 1, t.lane + 1].filter((c) => c >= 0 && c <= 3)
           const clearLane = dirChoices
             .sort(() => Math.random() - 0.5)
             .find((c) => !traffic.some((o) => o !== t && o.lane === c && Math.abs(o.s - t.s) < 18))
           if (clearLane !== undefined) t.lane = clearLane
         }
-        // Snappier, more active lateral movement as intensity climbs
-        const weave = Math.sin(now * (0.0022 + intensity * 0.0014) + t.phase) * (0.42 + intensity * 0.34)
-        const maxShift = (3.8 + intensity * 2.8) * dt
+        // Subtle weave at start, snappier lateral movement as intensity climbs
+        const weave = Math.sin(now * (0.0014 + intensity * 0.0016) + t.phase) * (0.12 + intensity * 0.42)
+        const maxShift = (2.0 + intensity * 3.8) * dt
         const shift = THREE.MathUtils.clamp(LANES[t.lane] + weave - t.x, -maxShift, maxShift)
         t.x += shift
         place(t.obj, t.s, t.x)
