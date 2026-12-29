@@ -667,23 +667,28 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
     let pickups: Pickup[] = []
     let nextSpawn = 0
     let free = 1 // the lane guaranteed to stay open
+    const MAX_TRAFFIC = 10
     const VEHICLE_POOL: ('sport' | 'sedan' | 'truck' | 'bike')[] = ['sport', 'sedan', 'truck', 'bike', 'sedan', 'sport']
     const spawn = (s: number, hardness: number) => {
+      if (traffic.length >= MAX_TRAFFIC) return
       const prev = free
       if (Math.random() < 0.65) free = THREE.MathUtils.clamp(free + (Math.random() < 0.5 ? -1 : 1), 0, 3)
       const open = [prev, free]
-      const lanes = [0, 1, 2, 3].filter((l) => !open.includes(l)).sort(() => Math.random() - 0.5)
-      // Gentle difficulty curve: never flood all lanes
-      const n = 1 + (Math.random() < hardness * 0.7 ? 1 : 0)
+      const lanes = [0, 1, 2, 3]
+        .filter((l) => !open.includes(l) && !traffic.some((t) => t.lane === l && Math.abs(t.s - s) < 22))
+        .sort(() => Math.random() - 0.5)
+      // Lock max car density: never clutter/flood lanes; difficulty comes from car movement instead
+      const n = Math.min(lanes.length, 1 + (Math.random() < Math.min(0.42, hardness * 0.45) ? 1 : 0))
       for (const lane of lanes.slice(0, n)) {
+        if (traffic.length >= MAX_TRAFFIC) break
         const kind = VEHICLE_POOL[Math.floor(Math.random() * VEHICLE_POOL.length)]
         const col = TRAFFIC_COLORS[Math.floor(Math.random() * TRAFFIC_COLORS.length)]
         const { car: obj, wheels, halfW, halfL } = buildCar(kind, col)
         scene.add(obj)
-        const baseSpeed = kind === 'truck' ? 12 + Math.random() * 4 : kind === 'bike' ? 15 + Math.random() * 7 : 15 + Math.random() * 9
+        const baseSpeed = kind === 'truck' ? 13 + Math.random() * 4 : kind === 'bike' ? 17 + Math.random() * 8 : 17 + Math.random() * 10
         traffic.push({
           obj, wheels, s, lane, x: LANES[lane], open,
-          timer: 1.1 + Math.random() * 2.5,
+          timer: 0.9 + Math.random() * 1.8,
           baseSpeed,
           phase: Math.random() * Math.PI * 2,
           halfW,
@@ -838,24 +843,33 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
       if (drift)
         for (const x of [-0.9, 0.9]) fx.emit(carX + x, lift + 0.2, 1.5, '#cbd5e1', 0.6, 8)
 
+      const intensity = Math.min(1, score / 4000)
       while (playing && dist + 165 > nextSpawn) {
-        spawn(nextSpawn, Math.min(0.62, score / 4500))
-        nextSpawn += Math.max(27, 36 - score / 280)
+        spawn(nextSpawn, Math.min(0.45, intensity))
+        // Keep a consistent spawn spacing (locked max density) so cars never form clutters
+        nextSpawn += 36
       }
       traffic = traffic.filter((t) => {
-        const dynSpeed = Math.max(9, t.baseSpeed + Math.sin(now * 0.0018 + t.phase) * 3.5)
+        const aheadCar = traffic.find((o) => o !== t && o.lane === t.lane && o.s > t.s && o.s - t.s < 16)
+        const dynSpeed = Math.max(10, t.baseSpeed + intensity * 8 + Math.sin(now * 0.0024 + t.phase) * (3.5 + intensity * 3))
         const behind = dist - t.s
-        const v = behind > 0 && behind < 9 && Math.abs(t.x - carX) < 1.9 ? Math.min(dynSpeed, speed) : dynSpeed
+        const cappedSpeed = aheadCar ? Math.min(dynSpeed, aheadCar.baseSpeed) : dynSpeed
+        const v = behind > 0 && behind < 9 && Math.abs(t.x - carX) < 1.9 ? Math.min(cappedSpeed, speed) : cappedSpeed
         t.s += v * dt
         t.timer -= dt
-        if (t.timer <= 0 && t.s - dist > 30) {
-          t.timer = 1.4 + Math.random() * 2.6
-          const c = t.lane + (Math.random() < 0.5 ? -1 : 1)
-          if (c >= 0 && c <= 3 && !t.open.includes(c) && !traffic.some((o) => o !== t && o.lane === c && Math.abs(o.s - t.s) < 14)) t.lane = c
+        // Dynamic car movement: lane switches and overtakes scale with intensity instead of cluttering the road
+        if ((t.timer <= 0 || aheadCar) && t.s - dist > 26) {
+          t.timer = Math.max(0.55, 1.5 - intensity * 0.75) + Math.random() * 1.4
+          const dirChoices = [t.lane - 1, t.lane + 1].filter((c) => c >= 0 && c <= 3)
+          const clearLane = dirChoices
+            .sort(() => Math.random() - 0.5)
+            .find((c) => !traffic.some((o) => o !== t && o.lane === c && Math.abs(o.s - t.s) < 18))
+          if (clearLane !== undefined) t.lane = clearLane
         }
-        // Uneven organic weave inside the lane
-        const weave = Math.sin(now * 0.0022 + t.phase) * 0.38
-        const shift = THREE.MathUtils.clamp(LANES[t.lane] + weave - t.x, -3.4 * dt, 3.4 * dt)
+        // Snappier, more active lateral movement as intensity climbs
+        const weave = Math.sin(now * (0.0022 + intensity * 0.0014) + t.phase) * (0.42 + intensity * 0.34)
+        const maxShift = (3.8 + intensity * 2.8) * dt
+        const shift = THREE.MathUtils.clamp(LANES[t.lane] + weave - t.x, -maxShift, maxShift)
         t.x += shift
         place(t.obj, t.s, t.x)
         t.obj.rotation.y = -Math.atan(roadDX(t.s) - roadDX(dist)) - (dt ? shift / dt : 0) * 0.08
