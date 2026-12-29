@@ -261,16 +261,49 @@ function RichText({ text }: { text: string }) {
   )
 }
 
-/** Text, spoilers, links, GIFs, images and videos in one message. */
+/** Text, spoilers, links, GIFs, images, videos and AI embed cards in one message. */
 function MessageBody({ text, onMedia }: { text: string; onMedia?: () => void }) {
+  const [playingVideo, setPlayingVideo] = useState<string | null>(null)
   const cardRe = /\[ZENKA_CARD\|([^|]*)\|([^|]*)\|([^|]*)\|([^\]]*)\]/g
+  const videoRe = /\[ZENKA_VIDEO\|([^|]*)\|([^|]*)\|([^|]*)\|([^\]]*)\]/g
+  const vsRe = /\[ZENKA_VS\|([^|]*)\|([^|]*)\|([^|]*)\|([^|]*)\|([^|]*)\|([^|]*)\|([^\]]*)\]/g
   const cards: Array<{ title: string; subtitle: string; image: string; link: string }> = []
+  const videos: Array<{ title: string; source: string; thumbnail: string; url: string }> = []
+  const vsCards: Array<{ nameA: string; imgA: string; nameB: string; imgB: string; probA: number; probB: number; verdict: string }> = []
+
   const cleanedText = text
     .replace(cardRe, (_m, title, subtitle, image, link) => {
       if (image) cards.push({ title, subtitle, image, link })
       return ''
     })
+    .replace(videoRe, (_m, title, source, thumbnail, url) => {
+      if (url) videos.push({ title, source, thumbnail, url })
+      return ''
+    })
+    .replace(vsRe, (_m, nameA, imgA, nameB, imgB, probA, probB, verdict) => {
+      if (nameA && nameB) {
+        vsCards.push({
+          nameA,
+          imgA,
+          nameB,
+          imgB,
+          probA: Math.max(5, Math.min(95, Number(probA) || 50)),
+          probB: Math.max(5, Math.min(95, Number(probB) || 50)),
+          verdict,
+        })
+      }
+      return ''
+    })
     .trim()
+
+  const toEmbedUrl = (rawUrl: string) => {
+    const ytMatch = rawUrl.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/)
+    if (ytMatch) return `https://www.youtube.com/embed/${ytMatch[1]}?autoplay=1&rel=0`
+    const igMatch = rawUrl.match(/instagram\.com\/(?:reel|p)\/([A-Za-z0-9_-]+)/)
+    if (igMatch) return `https://www.instagram.com/reel/${igMatch[1]}/embed/`
+    return null
+  }
+
   return (
     <div className="space-y-2">
       {cleanedText &&
@@ -281,7 +314,7 @@ function MessageBody({ text, onMedia }: { text: string; onMedia?: () => void }) 
         )}
       {cards.map((c, idx) => (
         <a
-          key={idx}
+          key={`c_${idx}`}
           href={c.link || c.image}
           target="_blank"
           rel="noopener noreferrer"
@@ -301,6 +334,72 @@ function MessageBody({ text, onMedia }: { text: string; onMedia?: () => void }) 
             className="h-36 w-full object-cover transition duration-300 group-hover:scale-[1.02]"
           />
         </a>
+      ))}
+      {videos.map((v, idx) => {
+        const embed = toEmbedUrl(v.url)
+        const isPlaying = playingVideo === v.url
+        const isShort = v.url.includes('/shorts/') || v.url.includes('instagram.com/reel/')
+        return (
+          <div key={`v_${idx}`} className="max-w-xs overflow-hidden rounded-xl border border-border/80 bg-card" onClick={(e) => e.stopPropagation()}>
+            {isPlaying && embed ? (
+              <iframe
+                src={embed}
+                title={v.title}
+                allow="autoplay; encrypted-media; picture-in-picture"
+                allowFullScreen
+                className={cn('w-full border-0', isShort ? 'aspect-[9/16] max-h-96' : 'aspect-video')}
+              />
+            ) : (
+              <button
+                type="button"
+                onClick={() => (embed ? setPlayingVideo(v.url) : window.open(v.url, '_blank', 'noopener,noreferrer'))}
+                className="group relative block w-full text-left"
+              >
+                {v.thumbnail ? (
+                  <img src={v.thumbnail.replace(/^http:\/\//i, 'https://')} alt={v.title} loading="lazy" referrerPolicy="no-referrer" onLoad={onMedia} className="h-44 w-full object-cover" />
+                ) : (
+                  <div className="flex h-36 w-full items-center justify-center bg-card-2 text-xs text-muted">Play {v.source}</div>
+                )}
+                <div className="absolute inset-0 flex items-center justify-center bg-black/30 transition group-hover:bg-black/45">
+                  <span className="flex size-11 items-center justify-center rounded-full bg-white/90 text-black shadow-lg">▶</span>
+                </div>
+                <span className="absolute right-2 top-2 rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                  {isShort ? 'Short' : v.source || 'Video'}
+                </span>
+              </button>
+            )}
+            <div className="border-t border-border/60 bg-card-2/60 px-3 py-1.5">
+              <p className="truncate text-xs font-semibold text-foreground">{v.title || 'Watch Video'}</p>
+              {v.source && <p className="truncate text-[10.5px] text-muted">{v.source}</p>}
+            </div>
+          </div>
+        )
+      })}
+      {vsCards.map((vs, idx) => (
+        <div key={`vs_${idx}`} className="max-w-sm overflow-hidden rounded-xl border border-border/80 bg-card p-3" onClick={(e) => e.stopPropagation()}>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              {vs.imgA && <img src={vs.imgA} alt={vs.nameA} className="size-11 shrink-0 rounded-lg object-cover" referrerPolicy="no-referrer" />}
+              <div className="min-w-0">
+                <p className="truncate text-xs font-bold text-foreground">{vs.nameA}</p>
+                <p className="text-[11px] font-semibold text-rose-400">{vs.probA}%</p>
+              </div>
+            </div>
+            <span className="shrink-0 rounded-md bg-rose-500/20 px-2 py-0.5 text-[11px] font-black text-rose-400">VS</span>
+            <div className="flex min-w-0 flex-1 items-center justify-end gap-2 text-right">
+              <div className="min-w-0">
+                <p className="truncate text-xs font-bold text-foreground">{vs.nameB}</p>
+                <p className="text-[11px] font-semibold text-sky-400">{vs.probB}%</p>
+              </div>
+              {vs.imgB && <img src={vs.imgB} alt={vs.nameB} className="size-11 shrink-0 rounded-lg object-cover" referrerPolicy="no-referrer" />}
+            </div>
+          </div>
+          <div className="mt-2 flex h-1.5 w-full overflow-hidden rounded-full bg-card-2">
+            <div className="bg-rose-500" style={{ width: `${vs.probA}%` }} />
+            <div className="bg-sky-500" style={{ width: `${vs.probB}%` }} />
+          </div>
+          {vs.verdict && <p className="mt-2 text-[11.5px] leading-snug text-muted">{vs.verdict}</p>}
+        </div>
       ))}
     </div>
   )

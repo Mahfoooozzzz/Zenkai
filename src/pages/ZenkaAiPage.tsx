@@ -83,12 +83,28 @@ interface AiImageResult {
   source?: string | null
 }
 
+interface AiVideoResult {
+  title: string
+  url: string
+  thumbnail?: string | null
+  source?: string | null
+  isShort?: boolean
+}
+
+interface AiVsComparison {
+  fighterA: { name: string; image?: string | null; probability: number }
+  fighterB: { name: string; image?: string | null; probability: number }
+  verdict?: string | null
+}
+
 interface ChatMsg {
   id: string
   role: 'user' | 'assistant'
   content: string
   animeCards?: AiAnimeCard[]
   images?: AiImageResult[]
+  videos?: AiVideoResult[]
+  vsComparison?: AiVsComparison | null
 }
 
 function formatChaiText(text: string) {
@@ -492,6 +508,8 @@ export default function ZenkaAiPage() {
         content: String(data.reply || ''),
         animeCards: Array.isArray(data.animeCards) ? data.animeCards : [],
         images: Array.isArray(data.images) ? data.images : [],
+        videos: Array.isArray(data.videos) ? data.videos : [],
+        vsComparison: data.vsComparison ?? null,
       }
       bgAi.messages = [...bgAi.messages, aiMsg].slice(-40)
       writeCachedMessages(bgAi.messages)
@@ -699,6 +717,65 @@ export default function ZenkaAiPage() {
                       </div>
                     ))
                   })()}
+                  {m.vsComparison && (
+                    <div className="max-w-md overflow-hidden rounded-xl border border-border bg-card p-3.5">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                          {m.vsComparison.fighterA.image && (
+                            <img src={m.vsComparison.fighterA.image} alt={m.vsComparison.fighterA.name} className="size-12 shrink-0 rounded-lg object-cover object-top" referrerPolicy="no-referrer" />
+                          )}
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-bold text-foreground">{m.vsComparison.fighterA.name}</p>
+                            <p className="text-xs font-semibold text-rose-400">{m.vsComparison.fighterA.probability}%</p>
+                          </div>
+                        </div>
+                        <span className="shrink-0 rounded-md bg-rose-500/20 px-2 py-0.5 text-xs font-black text-rose-400">VS</span>
+                        <div className="flex min-w-0 flex-1 items-center justify-end gap-2.5 text-right">
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-bold text-foreground">{m.vsComparison.fighterB.name}</p>
+                            <p className="text-xs font-semibold text-sky-400">{m.vsComparison.fighterB.probability}%</p>
+                          </div>
+                          {m.vsComparison.fighterB.image && (
+                            <img src={m.vsComparison.fighterB.image} alt={m.vsComparison.fighterB.name} className="size-12 shrink-0 rounded-lg object-cover object-top" referrerPolicy="no-referrer" />
+                          )}
+                        </div>
+                      </div>
+                      <div className="mt-2.5 flex h-2 w-full overflow-hidden rounded-full bg-card-2">
+                        <div className="bg-rose-500 transition-all" style={{ width: `${m.vsComparison.fighterA.probability}%` }} />
+                        <div className="bg-sky-500 transition-all" style={{ width: `${m.vsComparison.fighterB.probability}%` }} />
+                      </div>
+                      {m.vsComparison.verdict && <p className="mt-2 text-xs leading-relaxed text-muted">{m.vsComparison.verdict}</p>}
+                    </div>
+                  )}
+                  {m.videos && m.videos.length > 0 && (
+                    <div className="flex gap-3 overflow-x-auto pb-1">
+                      {m.videos.map((v, vIdx) => {
+                        const ytMatch = v.url.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/)
+                        const embedUrl = ytMatch ? `https://www.youtube.com/embed/${ytMatch[1]}?rel=0` : null
+                        return (
+                          <div key={`vid_${vIdx}`} className={cn('shrink-0 overflow-hidden rounded-xl border border-border bg-card', v.isShort || v.url.includes('/shorts/') ? 'w-52' : 'w-72')}>
+                            {embedUrl ? (
+                              <iframe
+                                src={embedUrl}
+                                title={v.title}
+                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                allowFullScreen
+                                className={cn('w-full border-0', v.isShort || v.url.includes('/shorts/') ? 'aspect-[9/16]' : 'aspect-video')}
+                              />
+                            ) : (
+                              <a href={v.url} target="_blank" rel="noreferrer" className="block">
+                                {v.thumbnail && <img src={v.thumbnail} alt={v.title} className="h-40 w-full object-cover" referrerPolicy="no-referrer" />}
+                              </a>
+                            )}
+                            <div className="border-t border-border/60 bg-card-2/60 px-2.5 py-1.5">
+                              <p className="truncate text-[11.5px] font-semibold text-foreground">{v.title}</p>
+                              {v.source && <p className="truncate text-[10px] text-muted">{v.source}</p>}
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
                   {m.animeCards && m.animeCards.length > 0 && (
                     <div className="flex gap-3 overflow-x-auto pb-1">
                       {m.animeCards.map((c) => {

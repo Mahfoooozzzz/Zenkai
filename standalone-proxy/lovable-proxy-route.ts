@@ -89,7 +89,15 @@ export function refererFor(hostname: string, customReferer?: string | null): { r
 
   // AnimeSalt / ACDN (ravok & as-cdn)
   if (h.includes('animesalt') || h.includes('acdn') || /^as-cdn\d*\.top$/.test(h) || h.includes('ravok.buzz')) {
-    return { referer: 'https://animesalt.cx/', origin: 'https://animesalt.cx' };
+    return { referer: 'https://animesalt.pw/', origin: 'https://animesalt.pw' };
+  }
+
+  // HDPlay4u / HDHub4u / HubCloud / Pixeldrain / VidRock
+  if (h.includes('pixeldrain') || h.includes('hubcloud') || h.includes('hubdrive') || h.includes('hblinks') || h.includes('hdhub4u') || h.includes('hdplay4u')) {
+    return { referer: 'https://hdhub4u.tv/', origin: 'https://hdhub4u.tv' };
+  }
+  if (h.includes('vidrock') || h.includes('megacloud')) {
+    return { referer: 'https://vidrock.net/', origin: 'https://vidrock.net' };
   }
 
   // MegaPlay / Rabbitstream / Vidstreaming
