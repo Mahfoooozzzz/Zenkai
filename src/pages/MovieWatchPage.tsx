@@ -404,8 +404,8 @@ export default function MovieWatchPage() {
   )
 
   return (
-    <main className="m3-watch relative pb-10">
-      <div className="mx-auto max-w-7xl lg:px-6 lg:pt-6">
+    <main className="m3-watch relative w-full overflow-x-hidden pb-10">
+      <div className="mx-auto w-full max-w-7xl lg:px-6 lg:pt-6">
       {/* Player (+ party chat docked at ~24% beside it on desktop) */}
       <div className="lg:flex lg:items-stretch lg:gap-3">
       <div className="min-w-0 flex-1">
