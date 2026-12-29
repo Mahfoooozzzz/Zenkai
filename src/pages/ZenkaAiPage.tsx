@@ -629,9 +629,9 @@ export default function ZenkaAiPage() {
   const aiName = settings.aiName || 'Haru'
 
   return (
-    <main className="mx-auto flex h-dvh w-full max-w-4xl flex-col bg-background">
+    <main className="mx-auto flex h-dvh w-full max-w-4xl flex-col overflow-hidden bg-background">
       {/* Header with optional custom banner */}
-      <header className="relative overflow-hidden border-b border-border px-4 py-3 sm:px-6">
+      <header className="relative overflow-hidden border-b border-border px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6">
         {settings.bannerUrl && (
           <>
             <img src={settings.bannerUrl} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-35" />
@@ -691,7 +691,7 @@ export default function ZenkaAiPage() {
       </header>
 
       {/* Body */}
-      <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-6">
+      <div className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-4 sm:px-6 sm:py-5">
         {!authLoading && !user ? (
           <div className="mx-auto mt-16 max-w-sm rounded-2xl border border-border bg-card p-6 text-center">
             <Sparkles className="mx-auto size-8 text-muted" />
@@ -1047,10 +1047,10 @@ export default function ZenkaAiPage() {
             {sending && (
               <div className="space-y-2">
                 {streamingReply ? (
-                  <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-foreground">
-                    {formatChaiText(streamingReply.replace(/\[\[IMG:?\d*\]?\]?/g, ''))}
+                  <div className="space-y-2 text-[15px] leading-relaxed text-foreground">
+                    {formatChaiText(streamingReply.replace(/\[\[(?:IMG|VIDEO):?\d*\]?\]?|\[\[VS_CARD\]?\]?/g, ''))}
                     <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse bg-foreground/70 align-middle" />
-                  </p>
+                  </div>
                 ) : (
                   <div className="flex items-center gap-2 text-xs text-muted">
                     <span className="inline-flex items-center gap-1" aria-label="Typing">
@@ -1074,7 +1074,7 @@ export default function ZenkaAiPage() {
           e.preventDefault()
           void sendPrompt(input)
         }}
-        className="border-t border-border px-4 py-3 sm:px-6"
+        className="border-t border-border px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 sm:px-6 sm:py-3"
       >
         <div className="flex items-center gap-2 rounded-3xl border border-border bg-card px-4 py-1.5">
           <input

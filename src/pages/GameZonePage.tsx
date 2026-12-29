@@ -104,15 +104,15 @@ export default function GameZonePage() {
   const activeGame = GAMES.find((g) => g.id === selected) ?? GAMES[0]
 
   return (
-    <main className="mx-auto max-w-7xl px-4 pb-28 pt-24 sm:px-6 md:pb-20">
+    <main className="mx-auto max-w-7xl px-3 pb-24 pt-4 sm:px-6 sm:pt-6 md:pb-16">
       {/* Header */}
-      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="mb-5 flex flex-col gap-3 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="mb-1.5 inline-flex items-center gap-1.5 eyebrow text-accent">
+          <p className="mb-1 inline-flex items-center gap-1.5 eyebrow text-accent">
             <Gamepad2 className="size-3.5" /> Zenkai Arcade
           </p>
-          <h1 className="font-display text-3xl font-black tracking-tight sm:text-4xl">3D Game Zone</h1>
-          <p className="mt-1.5 max-w-2xl text-sm text-muted">
+          <h1 className="font-display text-2xl font-black tracking-tight sm:text-4xl">3D Game Zone</h1>
+          <p className="mt-1 max-w-2xl text-xs text-muted sm:mt-1.5 sm:text-sm">
             Real-time WebGL 3D games with Physically Based Rendering, procedural normal &amp; roughness maps, clearcoat reflections, and soft shadows.
           </p>
         </div>
@@ -125,37 +125,41 @@ export default function GameZonePage() {
           'overflow-hidden border border-border bg-card/60 shadow-2xl shadow-black/40 backdrop-blur',
           isFullscreen
             ? 'flex h-[100dvh] w-screen flex-col rounded-none border-0 bg-black'
-            : 'mb-10 rounded-3xl',
+            : 'mb-8 rounded-2xl sm:mb-10 sm:rounded-3xl',
         )}
       >
-        <div className={cn('flex flex-wrap items-center justify-between gap-2 border-b border-border/70 px-3 sm:px-6', isFullscreen ? 'py-1.5' : 'py-3')}>
-          <div className="min-w-0">
+        <div className={cn('flex items-center justify-between gap-2 border-b border-border/70 px-3 sm:px-6', isFullscreen ? 'py-1.5' : 'py-2.5 sm:py-3')}>
+          <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <span className="rounded-full bg-accent/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-accent">
+              <span className="shrink-0 rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-accent">
                 {activeGame.category}
               </span>
               <h2 className="truncate font-display text-sm font-bold sm:text-lg">{activeGame.title}</h2>
             </div>
-            {!isFullscreen && <p className="mt-0.5 truncate text-xs text-muted">{activeGame.controls}</p>}
+            {!isFullscreen && <p className="mt-0.5 truncate text-[11px] text-muted sm:text-xs">{activeGame.controls}</p>}
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setQuality((q) => (q === 'ultra' ? 'balanced' : 'ultra'))}
-              className="rounded-full border border-border bg-background/60 px-2.5 py-1 text-[11px] font-semibold text-foreground/90 transition hover:border-accent sm:px-3 sm:py-1.5 sm:text-xs"
-              title="Toggle shadow and resolution quality"
-            >
-              Graphics: {quality === 'ultra' ? 'High' : 'Low'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setSound((s) => !s)}
-              aria-label={sound ? 'Mute sound' : 'Unmute sound'}
-              className="grid size-8 place-items-center rounded-full border border-border bg-background/60 text-foreground/80 transition hover:border-accent hover:text-foreground"
-            >
-              {sound ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />}
-            </button>
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            {selected !== 'project-shadow' && (
+              <button
+                type="button"
+                onClick={() => setQuality((q) => (q === 'ultra' ? 'balanced' : 'ultra'))}
+                className="rounded-full border border-border bg-background/60 px-2.5 py-1 text-[11px] font-semibold text-foreground/90 transition hover:border-accent sm:px-3 sm:py-1.5 sm:text-xs"
+                title="Toggle shadow and resolution quality"
+              >
+                {quality === 'ultra' ? 'High' : 'Low'}
+              </button>
+            )}
+            {selected !== 'project-shadow' && (
+              <button
+                type="button"
+                onClick={() => setSound((s) => !s)}
+                aria-label={sound ? 'Mute sound' : 'Unmute sound'}
+                className="grid size-8 place-items-center rounded-full border border-border bg-background/60 text-foreground/80 transition hover:border-accent hover:text-foreground"
+              >
+                {sound ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => void toggleFullscreen()}
@@ -167,7 +171,7 @@ export default function GameZonePage() {
           </div>
         </div>
 
-        <div onContextMenu={(e) => e.preventDefault()} style={{ userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none', WebkitTapHighlightColor: 'transparent' }} className={cn('w-full bg-black', isFullscreen ? 'min-h-0 flex-1' : 'aspect-[16/10] min-h-[340px] max-h-[640px]')}>
+        <div onContextMenu={(e) => e.preventDefault()} style={{ userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none', WebkitTapHighlightColor: 'transparent' }} className={cn('w-full bg-black', isFullscreen ? 'min-h-0 flex-1' : 'h-[56dvh] min-h-[340px] max-h-[640px] sm:h-auto sm:aspect-[16/10]')}>
           <GameBoundary key={`${selected}-${quality}`}>
             {selected === 'neon-hyperdrive' && <NeonHyperdriveGame key={`nh-${quality}`} quality={quality} sound={sound} />}
             {selected === 'sky-flap-3d' && <SkyFlap3DGame key={`sf-${quality}`} quality={quality} sound={sound} />}
@@ -191,7 +195,7 @@ export default function GameZonePage() {
           <span className="text-xs text-muted">{GAMES.length} playable 3D titles</span>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {GAMES.map((g) => {
             const active = g.id === selected
             const bestScore = getBestScore(g.id)
