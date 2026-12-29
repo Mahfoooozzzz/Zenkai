@@ -4928,7 +4928,7 @@
   ],
   "tmdb:tv:59427": [
     {
-      "saltId": "avengers-assemble",
+      "saltId": "marvels-avengers",
       "season": 1,
       "startEpisode": 1
     }
@@ -4942,7 +4942,7 @@
   ],
   "tmdb:tv:4686": [
     {
-      "saltId": "ben-10",
+      "saltId": "ben-10-classic",
       "season": 1,
       "startEpisode": 1
     }
@@ -5159,7 +5159,7 @@
   ],
   "tmdb:tv:33623": [
     {
-      "saltId": "https-anthe-avengers-earths-mightiest-heroes",
+      "saltId": "the-avengers-earths-mightiest-heroes",
       "season": 1,
       "startEpisode": 1
     }
@@ -5208,7 +5208,7 @@
   ],
   "tmdb:tv:1769": [
     {
-      "saltId": "johnny-test-2",
+      "saltId": "johnny-test",
       "season": 1,
       "startEpisode": 1
     }
@@ -5348,7 +5348,7 @@
   ],
   "tmdb:tv:63181": [
     {
-      "saltId": "marvels-guardians-of-the-galaxy",
+      "saltId": "guardians-of-the-galaxy",
       "season": 1,
       "startEpisode": 1
     }
@@ -5411,7 +5411,7 @@
   ],
   "tmdb:tv:72898": [
     {
-      "saltId": "niko-and-the-sword-of-light-2",
+      "saltId": "niko-and-the-sword-of-light",
       "season": 1,
       "startEpisode": 1
     }
@@ -5565,7 +5565,7 @@
   ],
   "tmdb:tv:74866": [
     {
-      "saltId": "supa-strikas",
+      "saltId": "supa-strikas-rookie-season",
       "season": 1,
       "startEpisode": 1
     }
@@ -5740,7 +5740,7 @@
   ],
   "tmdb:tv:117682": [
     {
-      "saltId": "transformers-war-for-cybertron-trilogy",
+      "saltId": "transformers-war-for-cybertron-siege",
       "season": 1,
       "startEpisode": 1
     }
