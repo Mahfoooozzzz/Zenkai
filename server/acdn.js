@@ -12,7 +12,7 @@ import { normalizeAnimeSaltTitle, cleanTitleForSlug, extractSeason } from "./ani
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
 const DEKHO = "https://animedekho.app";
 const DEKHO_COOKIE = "toronites_server=vidstream";
-const SALT_MIRRORS = ["https://animesalt.cx", "https://animesalt.ac", "https://animesalt.ro"];
+const SALT_MIRRORS = ["https://animesalt.pw", "https://animesalt.cx", "https://animesalt.ac", "https://animesalt.ro"];
 const MAX_DEPTH = 3; // guards nested iframe -> iframe -> iframe chains
 
 /* ---------------- HTTP helpers ---------------- */
