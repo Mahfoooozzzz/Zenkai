@@ -1148,7 +1148,7 @@ export default function WatchPage() {
           />
         </div>
 
-        <div className={cn('mt-2 grid gap-4 px-3 sm:px-4 lg:px-4', !wide && 'xl:grid-cols-[minmax(0,1fr)_340px]')}>
+        <div className={cn('mt-2 grid grid-cols-1 gap-4 px-3 sm:px-4 lg:px-4', !wide && 'xl:grid-cols-[minmax(0,1fr)_340px]')}>
         <div className="min-w-0">
           {room ? (
             /* Watch Together Control Center & Live Chat below Player */
@@ -1630,9 +1630,9 @@ export default function WatchPage() {
             <>
               {/* Audio + servers */}
               <section className="mt-5 flex flex-wrap items-center gap-3" aria-label="Source">
-                <div data-tour="w-audio" className="flex w-full items-center gap-2 sm:w-auto">
-                  <span className="text-xs font-semibold uppercase tracking-widest text-muted">Audio</span>
-                  <div className="flex flex-wrap rounded-3xl border border-border p-0.5">
+                <div data-tour="w-audio" className="flex min-w-0 w-full flex-wrap items-center gap-2 sm:w-auto">
+                  <span className="shrink-0 text-xs font-semibold uppercase tracking-widest text-muted">Audio</span>
+                  <div className="flex min-w-0 max-w-full flex-wrap rounded-3xl border border-border p-0.5">
                     {tracks.length > 0
                       ? tracks.map((t) => (
                           <button
@@ -1705,7 +1705,7 @@ export default function WatchPage() {
         </div>
 
         {/* Side card */}
-        <aside className={cn('space-y-4 xl:sticky xl:top-24 xl:self-start', wide && 'hidden')}>
+        <aside className={cn('min-w-0 space-y-4 xl:sticky xl:top-24 xl:self-start', wide && 'hidden')}>
           <div className="px-4 py-3">
             <CommentsSection
               targetId={String(id)}
