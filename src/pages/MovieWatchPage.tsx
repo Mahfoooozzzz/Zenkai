@@ -85,7 +85,7 @@ export default function MovieWatchPage() {
     const ctrl = new AbortController()
     setWebServers([])
     setScanningWeb(true)
-    const ORDER: Record<string, number> = { 'web:hdplay4u': 0, 'web:vidrock': 1, 'web:fmftp': 2 }
+    const ORDER: Record<string, number> = { 'web:acdn': 0, 'web:hdplay4u': 1, 'web:vidrock': 2, 'web:fmftp': 3 }
     void scanWebMovieServers({
       tmdbId: id,
       imdbId: details.data.imdbId,

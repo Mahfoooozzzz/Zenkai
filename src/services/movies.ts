@@ -647,8 +647,62 @@ export async function scanWebMovieServers(p: {
   } catch {}
 
   const out: WebScannedServer[] = []
-  await Promise.all(
-    serverDefs.map(async (srv) => {
+  const acdnPromise = (async () => {
+    try {
+      const { resolveAcdnTmdbClient } = await import('../lib/acdnClient')
+      const hit = await resolveAcdnTmdbClient({
+        tmdbId: p.tmdbId,
+        type: p.type,
+        season: p.season ?? 1,
+        episode: p.episode ?? 1,
+      })
+      if (!hit?.streamUrl) return
+      const entry: WebScannedServer = {
+        id: 'web:acdn',
+        name: 'ACDN',
+        tags: ['HLS', 'Multi-Audio', 'AnimeSalt'],
+        result: {
+          success: true,
+          server: 'acdn',
+          subjectId: String(p.tmdbId),
+          title: p.title || 'Movie',
+          streamUrl: hit.streamUrl,
+          proxyStreamUrl: hit.streamUrl,
+          rawStreamUrl: hit.streamUrl,
+          downloadUrl: hit.streamUrl,
+          quality: 'Auto',
+          format: hit.kind === 'hls' ? 'hls' : 'mp4',
+          dubs: [],
+          streams: [
+            {
+              quality: 'Auto',
+              format: hit.kind === 'hls' ? 'hls' : 'mp4',
+              url: hit.streamUrl,
+              streamUrl: hit.streamUrl,
+              proxyStreamUrl: hit.streamUrl,
+              rawStreamUrl: hit.streamUrl,
+              downloadUrl: hit.streamUrl,
+            },
+          ],
+          subtitles: hit.subtitles.map((sub, idx) => ({
+            id: `acdn_sub_${idx}`,
+            label: sub.label || 'Subtitle',
+            language: 'en',
+            lang: 'en',
+            url: sub.file,
+            source: 'ACDN',
+          })),
+          referer: hit.referer,
+        },
+      }
+      out.push(entry)
+      p.onServerAvailable?.(entry)
+    } catch {}
+  })()
+
+  await Promise.all([
+    acdnPromise,
+    ...serverDefs.map(async (srv) => {
       try {
         const qs = new URLSearchParams({
           server: srv.id,
@@ -711,7 +765,7 @@ export async function scanWebMovieServers(p: {
         p.onServerAvailable?.(entry)
       } catch {}
     }),
-  )
+  ])
 
   return out
 }

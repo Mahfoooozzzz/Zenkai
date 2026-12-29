@@ -17,11 +17,11 @@ import { helperFetchUrl, isHelperApkActive } from './helperClient'
 import { isExtensionActive } from './useCompanion'
 
 const DEKHO = 'https://animedekho.app'
-const SALT_MIRRORS = ['https://animesalt.cx', 'https://animesalt.ac', 'https://animesalt.ro']
+const SALT_MIRRORS = ['https://animesalt.pw', 'https://animesalt.cx', 'https://animesalt.ac', 'https://animesalt.ro']
 const MAX_DEPTH = 3
 
 /** hosts the extension has dedicated header + CORS rules for; every other host gets the `__zk=1` marker rule */
-const KNOWN_HOST = /(^|\.)(animesalt\.(cx|ac|ro)|animedekho\.app|ravok\.buzz|as-cdn\d*\.top|acdn\.top)$/i
+const KNOWN_HOST = /(^|\.)(animesalt\.(pw|cx|ac|ro)|animedekho\.app|ravok\.buzz|as-cdn\d*\.top|acdn\.top)$/i
 const mark = (url: string) => (url.includes('__zk=') ? url : url + (url.includes('?') ? '&' : '?') + '__zk=1')
 export const forFetch = (url: string) => {
   try {
@@ -78,14 +78,35 @@ interface Cand {
   isMovie: boolean
   slug: string
 }
+const GITHUB_MAPPING_URL = 'https://raw.githubusercontent.com/Mahfoooozzzz/Zenkai/main/public/anime-mapping.json'
 let mappingP: Promise<Record<string, MapEntry | MapEntry[]>> | undefined
 const loadMapping = () =>
-  (mappingP ??= fetch('/anime-mapping.json')
-    .then((r) => r.json())
+  (mappingP ??= fetch(GITHUB_MAPPING_URL)
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+    .catch(() => fetch('/anime-mapping.json').then((r) => r.json()))
     .catch((e) => {
       mappingP = undefined
       throw e
     }))
+
+export function pickTmdbMapping(
+  mapping: Record<string, MapEntry | MapEntry[]>,
+  tmdbId: number,
+  type: 'tv' | 'movie',
+  season = 1,
+  episode = 1
+): Cand | null {
+  const raw = mapping?.[`tmdb:${type}:${tmdbId}`]
+  if (!raw) return null
+  const entries = Array.isArray(raw) ? raw : [raw]
+  const picked = entries[0]
+  if (!picked?.saltId) return null
+  const isMov = type === 'movie' || picked.season === null || picked.season === 0
+  const targetSeason = isMov ? 1 : Math.max(1, season)
+  const ep = picked.episodeOffset !== undefined ? Math.max(1, episode + picked.episodeOffset) : Math.max(1, episode)
+  const slug = isMov ? picked.saltId : `${picked.saltId}-${targetSeason}x${ep}`
+  return { saltId: picked.saltId, season: targetSeason, episode: ep, isMovie: isMov, slug }
+}
 
 /** Port of server/mapping.js pickMapping */
 export function pickMapping(mapping: Record<string, MapEntry | MapEntry[]>, anilistId: number, episode = 1, isMovie = false): Cand | null {
@@ -492,7 +513,24 @@ function createResolver(budgetMs: number) {
     return hit ? { ...hit, slug: hit.slug || c.slug } : null
   }
 
-  return { acdn }
+  async function acdnTmdb(tmdbId: number, type: 'tv' | 'movie', season: number, episode: number, lang = ''): Promise<ClientStream | null> {
+    const mapping = await loadMapping().catch(() => null)
+    if (!mapping) {
+      note('anime-mapping.json not loaded')
+      return null
+    }
+    const c = pickTmdbMapping(mapping, tmdbId, type, season, episode)
+    if (!c) {
+      note('tmdb title not in anime-mapping.json')
+      return null
+    }
+    const slugs = candidateSlugs(c)
+    const q: ClientQuery = { anilistId: 0, episode: c.episode, title: c.saltId, isMovie: c.isMovie, lang }
+    const hit = (await fromAnimeSalt(q, c, slugs)) || (await fromAnimeDekho(q, c, slugs))
+    return hit ? { ...hit, slug: hit.slug || c.slug } : null
+  }
+
+  return { acdn, acdnTmdb }
 }
 
 /* ---------------- public API (with a short result cache) ---------------- */
@@ -512,3 +550,16 @@ async function cached(key: string, budgetMs: number, run: (r: ReturnType<typeof 
 
 export const resolveAcdnClient = (q: ClientQuery) =>
   cached(`acdn:${q.anilistId}:${q.episode}:${q.isMovie}:${q.lang}`, 25000, (r) => r.acdn(q)).catch(() => null)
+
+export const resolveAcdnTmdbClient = (p: {
+  tmdbId: number
+  type: 'tv' | 'movie'
+  season?: number
+  episode?: number
+  lang?: string
+}) =>
+  cached(
+    `acdn:tmdb:${p.type}:${p.tmdbId}:${p.season ?? 1}:${p.episode ?? 1}:${p.lang ?? ''}`,
+    25000,
+    (r) => r.acdnTmdb(p.tmdbId, p.type, p.season ?? 1, p.episode ?? 1, p.lang ?? '')
+  ).catch(() => null)
