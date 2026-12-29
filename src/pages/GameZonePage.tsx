@@ -7,12 +7,12 @@ import { syncGameHighScore } from '../lib/games/gameLeaderboard'
 import { getBestScore, type PbrQuality } from '../lib/games/pbrEngine'
 import { cn } from '../lib/utils'
 
-type GameId = 'neon-hyperdrive' | 'sky-flap-3d'
+type GameId = 'neon-hyperdrive' | 'sky-flap-3d' | 'project-shadow'
 
 interface GameMeta {
   id: GameId
   title: string
-  category: 'arcade'
+  category: 'arcade' | 'fps'
   tagline: string
   controls: string
   accent: string
@@ -37,6 +37,15 @@ const GAMES: GameMeta[] = [
     controls: 'Click, Tap, or Space to Flap',
     accent: 'from-emerald-500/25 via-sky-500/15 to-transparent',
     specs: ['Brushed Metal', 'Water Clearcoat', 'Point Lighting'],
+  },
+  {
+    id: 'project-shadow',
+    title: 'Project Shadow',
+    category: 'fps',
+    tagline: 'Tactical 3D first-person shooter with 6 weapons, variable scopes, and combat missions.',
+    controls: 'WASD Move · Mouse Aim / Click Shoot · R Reload · Space Jump · 1-6 Weapons',
+    accent: 'from-amber-500/25 via-rose-500/15 to-transparent',
+    specs: ['3D FPS', 'Tactical Scopes', '6 Weapons'],
   },
 ]
 
@@ -162,6 +171,15 @@ export default function GameZonePage() {
           <GameBoundary key={`${selected}-${quality}`}>
             {selected === 'neon-hyperdrive' && <NeonHyperdriveGame key={`nh-${quality}`} quality={quality} sound={sound} />}
             {selected === 'sky-flap-3d' && <SkyFlap3DGame key={`sf-${quality}`} quality={quality} sound={sound} />}
+            {selected === 'project-shadow' && (
+              <iframe
+                src="/games/project-shadow.html"
+                title="Project Shadow"
+                allow="fullscreen; pointer-lock; autoplay"
+                allowFullScreen
+                className="h-full w-full border-0"
+              />
+            )}
           </GameBoundary>
         </div>
       </section>
