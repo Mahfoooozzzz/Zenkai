@@ -993,8 +993,8 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
   const pad = 'rounded-2xl border border-white/25 bg-black/55 font-bold text-white active:scale-95'
 
   return (
-    <div style={{ touchAction: 'none' }} className="relative h-full w-full select-none overflow-hidden rounded-2xl bg-black">
-      <div ref={mountRef} className="h-full w-full" />
+    <div style={{ touchAction: 'none' }} className="relative h-full w-full max-w-full select-none overflow-hidden rounded-2xl bg-black">
+      <div ref={mountRef} className="h-full w-full max-w-full overflow-hidden [&_canvas]:!h-full [&_canvas]:!w-full [&_canvas]:max-w-full" />
 
       {/* Top HUD */}
       <div className="pointer-events-none absolute inset-x-2.5 top-2.5 flex flex-wrap items-start justify-between gap-1.5 text-white sm:inset-x-4 sm:top-4 sm:gap-2">
@@ -1111,8 +1111,8 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
       )}
 
       {(phase !== 'playing' || paused) && (
-        <div className="absolute inset-0 overflow-y-auto bg-black/65 p-4 text-center text-white backdrop-blur-sm">
-          <div className="mx-auto max-w-md space-y-3">
+        <div className="absolute inset-0 flex items-center justify-center overflow-y-auto bg-black/65 p-3 text-center text-white backdrop-blur-sm sm:p-4">
+          <div className="mx-auto w-full max-w-md space-y-2.5 sm:space-y-3">
             <h3 className="font-display text-2xl font-black">{paused ? 'PAUSED' : phase === 'ready' ? 'NEON HYPERDRIVE' : 'RACE OVER'}</h3>
             {phase === 'over' && <p className="text-xs">Score: {score} · Best: {best}</p>}
             <div className="flex justify-center gap-2">

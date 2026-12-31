@@ -227,7 +227,7 @@ export default function GameZonePage() {
   const activeGame = GAMES.find((g) => g.id === selected) ?? GAMES[0]
 
   return (
-    <main className="mx-auto max-w-7xl px-3 pb-24 pt-4 sm:px-6 sm:pt-6 md:pb-16">
+    <main className="mx-auto w-full max-w-7xl overflow-x-hidden px-3 pb-24 pt-4 sm:px-6 sm:pt-6 md:pb-16">
       {/* Header */}
       <div className="mb-5 flex flex-col gap-3 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
         <div>
@@ -246,7 +246,7 @@ export default function GameZonePage() {
       <section
         ref={stageRef}
         className={cn(
-          'overflow-hidden border border-border bg-card/60 shadow-2xl shadow-black/40 backdrop-blur',
+          'w-full max-w-full overflow-hidden border border-border bg-card/60 shadow-2xl shadow-black/40 backdrop-blur',
           isFullscreen
             ? 'flex h-[100dvh] w-screen flex-col rounded-none border-0 bg-black'
             : 'mb-8 rounded-2xl sm:mb-10 sm:rounded-3xl',
