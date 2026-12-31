@@ -55,8 +55,20 @@ export function NewYear({ compact = false, note, action }: { compact?: boolean; 
   return (
     <section aria-label={`New Year ${YEAR}`} className={`mx-auto w-full max-w-7xl px-4 sm:px-6 ${compact ? 'py-2' : ''}`}>
       <div
+        role="link"
+        tabIndex={0}
         onPointerDown={(e) => { const r = e.currentTarget.getBoundingClientRect(); burst.current(e.clientX - r.left, e.clientY - r.top) }}
-        className={`relative flex flex-wrap items-center justify-between gap-x-6 gap-y-3 overflow-hidden rounded-2xl border border-border bg-card-2 ${compact ? 'p-4' : 'min-h-44 p-5 sm:p-8'}`}
+        onClick={(e) => {
+          if ((e.target as HTMLElement).closest('a,button')) return
+          window.location.href = '/newyear.html'
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            window.location.href = '/newyear.html'
+          }
+        }}
+        className={`relative flex cursor-pointer flex-wrap items-center justify-between gap-x-6 gap-y-3 overflow-hidden rounded-2xl border border-border bg-card-2 transition hover:border-foreground/30 ${compact ? 'p-4' : 'min-h-44 p-5 sm:p-8'}`}
       >
         <div aria-hidden className="ny-sun" />
         <div aria-hidden className="ny-circle ny-circle-c" style={{ opacity: 0.35 }} />
