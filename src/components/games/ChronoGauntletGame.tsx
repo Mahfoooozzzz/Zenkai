@@ -54,6 +54,7 @@ interface Spark {
 export function ChronoGauntletGame({ sound = true }: { sound?: boolean }) {
   const { user } = useAuth()
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const scoreTextRef = useRef<HTMLSpanElement>(null)
   const [phase, setPhase] = useState<'ready' | 'playing' | 'over'>('ready')
   const [runScore, setRunScore] = useState(0)
   const [totalScore, setTotalScore] = useState(0)
@@ -256,36 +257,52 @@ export function ChronoGauntletGame({ sound = true }: { sound?: boolean }) {
 
     let raf = 0
     let last = performance.now()
+    let drewIdle = false
+
+    const drawBg = (w: number, h: number) => {
+      ctx.fillStyle = '#07080d'
+      ctx.fillRect(0, 0, w, h)
+      ctx.strokeStyle = 'rgba(255,255,255,0.04)'
+      ctx.lineWidth = 1
+      const gSize = 48
+      ctx.beginPath()
+      for (let gx = 0; gx < w; gx += gSize) {
+        ctx.moveTo(gx, 0); ctx.lineTo(gx, h)
+      }
+      for (let gy = 0; gy < h; gy += gSize) {
+        ctx.moveTo(0, gy); ctx.lineTo(w, gy)
+      }
+      ctx.stroke()
+    }
 
     const step = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000)
       last = now
 
-      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
       const w = cv.clientWidth || 640
       const h = cv.clientHeight || 400
-      if (cv.width !== Math.floor(w * dpr) || cv.height !== Math.floor(h * dpr)) {
+      const resized = cv.width !== Math.floor(w * dpr) || cv.height !== Math.floor(h * dpr)
+      if (resized) {
         cv.width = Math.floor(w * dpr)
         cv.height = Math.floor(h * dpr)
-      }
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-
-      // Background
-      ctx.fillStyle = '#07080d'
-      ctx.fillRect(0, 0, w, h)
-
-      // Subtle grid
-      ctx.strokeStyle = 'rgba(255,255,255,0.04)'
-      ctx.lineWidth = 1
-      const gSize = 40
-      for (let gx = 0; gx < w; gx += gSize) {
-        ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h); ctx.stroke()
-      }
-      for (let gy = 0; gy < h; gy += gSize) {
-        ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke()
+        drewIdle = false
       }
 
       const s = stateRef.current
+      if (!s.running) {
+        if (!drewIdle) {
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+          drawBg(w, h)
+          drewIdle = true
+        }
+        raf = requestAnimationFrame(step)
+        return
+      }
+      drewIdle = false
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      drawBg(w, h)
+
       if (s.running) {
         s.elapsed += dt
         const diff = 1 + s.elapsed * 0.055 // ramps up briskly
@@ -322,9 +339,11 @@ export function ChronoGauntletGame({ sound = true }: { sound?: boolean }) {
           }
         }
 
-        // Survival points
+        // Survival points (direct DOM update to avoid 60fps React re-renders)
         s.score += dt * 14 * s.combo
-        setRunScore(Math.floor(s.score))
+        if (scoreTextRef.current) {
+          scoreTextRef.current.textContent = Math.floor(s.score).toLocaleString()
+        }
 
         // Spawn hazards from edges
         s.spawnTimer -= dt
@@ -395,12 +414,12 @@ export function ChronoGauntletGame({ sound = true }: { sound?: boolean }) {
             ctx.restore()
           } else if (l.active > 0) {
             l.active -= dt
-            ctx.strokeStyle = '#fb7185'
-            ctx.lineWidth = 7
-            ctx.shadowColor = '#f43f5e'
-            ctx.shadowBlur = 16
+            ctx.strokeStyle = 'rgba(244, 63, 94, 0.35)'
+            ctx.lineWidth = 13
             ctx.beginPath(); ctx.moveTo(l.x1, l.y1); ctx.lineTo(l.x2, l.y2); ctx.stroke()
-            ctx.shadowBlur = 0
+            ctx.strokeStyle = '#fb7185'
+            ctx.lineWidth = 5
+            ctx.beginPath(); ctx.moveTo(l.x1, l.y1); ctx.lineTo(l.x2, l.y2); ctx.stroke()
             // Point-to-segment distance
             const dx = l.x2 - l.x1
             const dy = l.y2 - l.y1
@@ -444,17 +463,18 @@ export function ChronoGauntletGame({ sound = true }: { sound?: boolean }) {
           const o = s.orbs[i]
           o.pulse += dt * 4
           const pr = o.r + Math.sin(o.pulse) * 2
+          ctx.fillStyle = 'rgba(250, 204, 21, 0.25)'
+          ctx.beginPath(); ctx.arc(o.x, o.y, pr + 5, 0, Math.PI * 2); ctx.fill()
           ctx.fillStyle = '#facc15'
-          ctx.shadowColor = '#facc15'
-          ctx.shadowBlur = 12
           ctx.beginPath(); ctx.arc(o.x, o.y, pr, 0, Math.PI * 2); ctx.fill()
-          ctx.shadowBlur = 0
           if (Math.hypot(o.x - s.px, o.y - s.py) < o.r + 13) {
             s.combo = Math.min(5, s.combo + 1)
             s.comboTimer = 4.5
             s.score += 40 * s.combo
             setCombo(s.combo)
-            setRunScore(Math.floor(s.score))
+            if (scoreTextRef.current) {
+              scoreTextRef.current.textContent = Math.floor(s.score).toLocaleString()
+            }
             beep(660 + s.combo * 80, 0.07, 0.08)
             for (let j = 0; j < 10; j++) {
               const a = Math.random() * Math.PI * 2
@@ -486,11 +506,10 @@ export function ChronoGauntletGame({ sound = true }: { sound?: boolean }) {
             ctx.lineWidth = 2.5
             ctx.beginPath(); ctx.arc(s.px, s.py, 15, 0, Math.PI * 2); ctx.stroke()
           }
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.28)'
+          ctx.beginPath(); ctx.arc(s.px, s.py, 13, 0, Math.PI * 2); ctx.fill()
           ctx.fillStyle = '#ffffff'
-          ctx.shadowColor = '#38bdf8'
-          ctx.shadowBlur = 16
           ctx.beginPath(); ctx.arc(s.px, s.py, 9.5, 0, Math.PI * 2); ctx.fill()
-          ctx.shadowBlur = 0
         }
       }
 
@@ -579,7 +598,7 @@ export function ChronoGauntletGame({ sound = true }: { sound?: boolean }) {
             <Flame className={cn('size-3.5', hp >= 1 ? 'text-rose-400' : 'text-white/25')} />
           </div>
           <div className="rounded-full border border-amber-400/30 bg-black/75 px-3 py-1 font-mono text-xs font-bold text-amber-300 backdrop-blur">
-            {runScore.toLocaleString()} <span className="text-[10px] text-amber-200/70">x{combo}</span>
+            <span ref={scoreTextRef}>{runScore.toLocaleString()}</span> <span className="text-[10px] text-amber-200/70">x{combo}</span>
           </div>
           <div className="rounded-full border border-white/10 bg-black/75 px-3 py-1 font-mono text-xs font-bold text-white backdrop-blur">
             Total: {totalScore.toLocaleString()}
