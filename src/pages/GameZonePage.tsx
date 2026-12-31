@@ -1,15 +1,24 @@
 import { Component, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Gamepad2, Maximize2, Minimize2, Trophy, Volume2, VolumeX } from 'lucide-react'
-import { ChronoGauntletGame } from '../components/games/ChronoGauntletGame'
+import { Crown, Gamepad2, Maximize2, Minimize2, Timer, Trophy, Volume2, VolumeX } from 'lucide-react'
 import { GameLeaderboard } from '../components/games/GameLeaderboard'
 import { NeonHyperdriveGame } from '../components/games/NeonHyperdriveGame'
 import { SkyFlap3DGame } from '../components/games/SkyFlap3DGame'
-import { syncGameHighScore } from '../lib/games/gameLeaderboard'
+import { useAuth } from '../context/AuthContext'
+import {
+  fetchGameLeaderboard,
+  fetchNyGauntletEvent,
+  onGameScoreUpdated,
+  syncGameHighScore,
+  type GameLeaderboardRow,
+  type NyGauntletEventConfig,
+} from '../lib/games/gameLeaderboard'
 import { getBestScore, type PbrQuality } from '../lib/games/pbrEngine'
+import { redeemPromoCode } from '../lib/wallet'
+import { toast } from '../lib/toast'
 import { cn } from '../lib/utils'
 
-type GameId = 'chrono-gauntlet-2027' | 'neon-hyperdrive' | 'sky-flap-3d' | 'project-shadow'
+type GameId = 'neon-hyperdrive' | 'sky-flap-3d' | 'project-shadow'
 
 interface GameMeta {
   id: GameId
@@ -22,15 +31,6 @@ interface GameMeta {
 }
 
 const GAMES: GameMeta[] = [
-  {
-    id: 'chrono-gauntlet-2027',
-    title: 'Chrono Gauntlet 2027',
-    category: 'arcade',
-    tagline: '10-Min New Year Event! Dodge lasers & seekers. Scores add up — Top 3 win 20k, 15k & 10k ZC!',
-    controls: 'Phone: Drag anywhere · Desktop: Mouse or WASD / Arrows',
-    accent: 'from-amber-500/25 via-rose-500/20 to-transparent',
-    specs: ['10m Event', '20k/15k/10k ZC', 'Phone & Desktop'],
-  },
   {
     id: 'neon-hyperdrive',
     title: 'Neon Hyperdrive',
@@ -72,11 +72,119 @@ class GameBoundary extends Component<{ children: ReactNode }, { error: string }>
   }
 }
 
+const PRIZE_CODES = ['NY27WIN1ST', 'NY27WIN2ND', 'NY27WIN3RD'] as const
+const PRIZE_AMOUNTS = [20000, 15000, 10000] as const
+
+function Ny27RaceEventBar() {
+  const { user } = useAuth()
+  const [ev, setEv] = useState<NyGauntletEventConfig | null>(null)
+  const [top3, setTop3] = useState<GameLeaderboardRow[]>([])
+  const [secsLeft, setSecsLeft] = useState<number | null>(null)
+  const [claimMsg, setClaimMsg] = useState<string | null>(null)
+
+  useEffect(() => {
+    const load = async () => {
+      const cfg = await fetchNyGauntletEvent()
+      setEv(cfg)
+      if (!cfg) return
+      const lb = await fetchGameLeaderboard(cfg.game_id, user?.id).catch(() => ({ rows: [], myEntry: null }))
+      const excluded = new Set(cfg.excluded_user_ids || [])
+      setTop3(lb.rows.filter((r) => !excluded.has(r.userId)).slice(0, 3))
+    }
+    void load()
+    const unsub = onGameScoreUpdated(() => void load())
+    const poll = window.setInterval(() => void load(), 8000)
+    return () => { unsub(); window.clearInterval(poll) }
+  }, [user?.id])
+
+  useEffect(() => {
+    if (!ev || ev.status !== 'active' || !ev.ends_at) {
+      setSecsLeft(null)
+      return
+    }
+    const endMs = new Date(ev.ends_at).getTime()
+    const tick = () => setSecsLeft(Math.max(0, Math.floor((endMs - Date.now()) / 1000)))
+    tick()
+    const id = window.setInterval(tick, 1000)
+    return () => window.clearInterval(id)
+  }, [ev])
+
+  useEffect(() => {
+    if (!ev || ev.status !== 'active' || secsLeft !== 0 || !user?.id || top3.length === 0) return
+    const idx = top3.findIndex((r) => r.userId === user.id)
+    if (idx < 0 || idx > 2) return
+    const k = `zk_ny27_claimed_${user.id}`
+    try { const prev = localStorage.getItem(k); if (prev) { setClaimMsg(prev); return } } catch {}
+    void redeemPromoCode(PRIZE_CODES[idx])
+      .then((res) => {
+        const msg = `Rank #${idx + 1} Winner! +${res.coin_amount.toLocaleString()} ZC added to your account`
+        setClaimMsg(msg)
+        try { localStorage.setItem(k, msg) } catch {}
+        toast(msg, 'success')
+      })
+      .catch((err) => {
+        if (String(err?.message || '').toLowerCase().includes('already')) {
+          const msg = `Rank #${idx + 1} Prize (+${PRIZE_AMOUNTS[idx].toLocaleString()} ZC) claimed!`
+          setClaimMsg(msg)
+          try { localStorage.setItem(k, msg) } catch {}
+        }
+      })
+  }, [ev, secsLeft, top3, user?.id])
+
+  if (!ev) return null
+  const timerLabel =
+    ev.status === 'waiting'
+      ? 'Starts Soon'
+      : secsLeft === 0 || ev.status === 'ended'
+        ? 'ENDED'
+        : secsLeft !== null
+          ? `${String(Math.floor(secsLeft / 60)).padStart(2, '0')}:${String(secsLeft % 60).padStart(2, '0')} left`
+          : '--:--'
+
+  return (
+    <div className="mb-6 rounded-2xl border border-amber-400/25 bg-card/70 p-4 backdrop-blur">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Crown className="size-4 text-amber-400" />
+          <span className="font-display text-sm font-bold">New Year 2027 · Neon Hyperdrive 10m Event</span>
+          <span className="rounded-full bg-amber-400/15 px-2.5 py-0.5 text-[11px] font-bold text-amber-300">
+            20k · 15k · 10k ZC
+          </span>
+        </div>
+        <div className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background/70 px-3 py-1 font-mono text-xs font-bold text-amber-300">
+          <Timer className="size-3.5" /> {timerLabel}
+        </div>
+      </div>
+      <p className="mt-1 text-xs text-muted">
+        Scores add up every run during the 10-minute event. Top 3 players receive Zenkai Coins directly in their wallet.
+      </p>
+      {claimMsg && (
+        <div className="mt-2.5 rounded-xl border border-emerald-400/35 bg-emerald-500/15 px-3 py-2 text-xs font-bold text-emerald-300">
+          {claimMsg}
+        </div>
+      )}
+      <div className="mt-3 grid gap-2 sm:grid-cols-3">
+        {[0, 1, 2].map((i) => {
+          const r = top3[i]
+          return (
+            <div key={i} className="flex items-center justify-between rounded-xl border border-border/70 bg-background/50 px-3 py-2 text-xs">
+              <span className="truncate font-semibold">
+                #{i + 1} · {r ? `${r.name} (${r.highScore.toLocaleString()} pts)` : 'Open Slot'}
+              </span>
+              <span className="shrink-0 font-mono font-bold text-amber-300">{PRIZE_AMOUNTS[i].toLocaleString()} ZC</span>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 export default function GameZonePage() {
   const [searchParams] = useSearchParams()
   const initialGame = searchParams.get('game') as GameId | null
   const [selected, setSelected] = useState<GameId>(
-    initialGame && GAMES.some((g) => g.id === initialGame) ? initialGame : 'chrono-gauntlet-2027',
+    initialGame && GAMES.some((g) => g.id === initialGame) ? initialGame : 'neon-hyperdrive',
   )
   const [quality, setQuality] = useState<PbrQuality>('ultra')
   const [sound, setSound] = useState(true)
@@ -134,6 +242,7 @@ export default function GameZonePage() {
       </div>
 
       {/* Main 3D Stage */}
+      {selected === 'neon-hyperdrive' && <Ny27RaceEventBar />}
       <section
         ref={stageRef}
         className={cn(
@@ -188,7 +297,6 @@ export default function GameZonePage() {
 
         <div onContextMenu={(e) => e.preventDefault()} style={{ userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none', WebkitTapHighlightColor: 'transparent' }} className={cn('w-full bg-black', isFullscreen ? 'min-h-0 flex-1' : 'h-[56dvh] min-h-[340px] max-h-[640px] sm:h-auto sm:aspect-[16/10]')}>
           <GameBoundary key={`${selected}-${quality}`}>
-            {selected === 'chrono-gauntlet-2027' && <ChronoGauntletGame sound={sound} />}
             {selected === 'neon-hyperdrive' && <NeonHyperdriveGame key={`nh-${quality}`} quality={quality} sound={sound} />}
             {selected === 'sky-flap-3d' && <SkyFlap3DGame key={`sf-${quality}`} quality={quality} sound={sound} />}
             {selected === 'project-shadow' && (

@@ -17,6 +17,8 @@ import {
   saveBestScore,
   type PbrQuality,
 } from '../../lib/games/pbrEngine'
+import { addCumulativeGameScore, fetchNyGauntletEvent } from '../../lib/games/gameLeaderboard'
+import { supabase } from '../../lib/supabase'
 import { cn } from '../../lib/utils'
 
 interface Props {
@@ -891,6 +893,14 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
             setDrifting(false)
             setScore(Math.floor(score))
             setBest(saveBestScore('neon-hyperdrive', score))
+            void (async () => {
+              const ev = await fetchNyGauntletEvent()
+              if (!ev || ev.status !== 'active' || !ev.ends_at || Date.now() >= new Date(ev.ends_at).getTime()) return
+              const { data: { session } } = await supabase.auth.getSession()
+              const uid = session?.user?.id
+              if (!uid || ev.excluded_user_ids?.includes(uid)) return
+              await addCumulativeGameScore(ev.game_id, Math.floor(score))
+            })()
           }
         }
         if (t.s - dist > -14 && t.s - dist < 230) return true

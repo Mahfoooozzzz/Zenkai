@@ -155,10 +155,12 @@ export async function addCumulativeGameScore(gameId: string, delta: number): Pro
 }
 
 export interface NyGauntletEventConfig {
+  status: 'waiting' | 'active' | 'ended'
   game_id: string
-  starts_at: string
-  ends_at: string
+  starts_at: string | null
+  ends_at: string | null
   prizes: number[]
+  excluded_user_ids?: string[]
 }
 
 export async function fetchNyGauntletEvent(): Promise<NyGauntletEventConfig | null> {
@@ -170,7 +172,7 @@ export async function fetchNyGauntletEvent(): Promise<NyGauntletEventConfig | nu
       .maybeSingle()
     if (!data?.value) return null
     const parsed = typeof data.value === 'string' ? JSON.parse(data.value) : data.value
-    if (parsed && parsed.ends_at) return parsed as NyGauntletEventConfig
+    if (parsed && parsed.game_id) return parsed as NyGauntletEventConfig
   } catch {}
   return null
 }
