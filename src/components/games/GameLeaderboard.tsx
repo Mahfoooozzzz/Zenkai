@@ -47,19 +47,20 @@ function ScoreRow({ r, rank, st, me, big }: { r: GameLeaderboardRow; rank: numbe
 }
 
 const BOARD_GAMES = [
+  { id: 'neon-hyperdrive-ny27', label: 'NY27 Event' },
   { id: 'neon-hyperdrive', label: 'Neon Hyperdrive' },
   { id: 'sky-flap-3d', label: 'Sky Flap 3D' },
 ] as const
 
 export function GameLeaderboard({ activeGame }: { activeGame: string }) {
   const { user } = useAuth()
-  const [boardGame, setBoardGame] = useState(activeGame)
+  const [boardGame, setBoardGame] = useState(activeGame === 'neon-hyperdrive' ? 'neon-hyperdrive-ny27' : activeGame)
   const [data, setData] = useState<GameLeaderboardData | null>(null)
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
-    setBoardGame(activeGame)
+    setBoardGame(activeGame === 'neon-hyperdrive' ? 'neon-hyperdrive-ny27' : activeGame)
   }, [activeGame])
 
   useEffect(() => {
@@ -73,7 +74,8 @@ export function GameLeaderboard({ activeGame }: { activeGame: string }) {
     }
     load()
     const off = onGameScoreUpdated((gid) => { if (gid === boardGame) load() })
-    return () => { live = false; off() }
+    const poll = window.setInterval(() => { if (document.visibilityState === 'visible') load() }, 6000)
+    return () => { live = false; off(); window.clearInterval(poll) }
   }, [boardGame, user?.id])
 
   const ids = [
