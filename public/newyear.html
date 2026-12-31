@@ -147,17 +147,19 @@ function tick(){
 }
 syncMidnightGifts();
 
-// Global Celebrate Counter (Cloudflare fast endpoint + Supabase/local fallback)
-let celebrateCount=0;
-try{celebrateCount=Number(localStorage.getItem('zk_ny_cel_count')||0)}catch{}
+// Global Celebrate Counter (starts at 100, persists in localStorage + Cloudflare Edge Cache/KV)
+const BASE_CEL=100;
+let celebrateCount=BASE_CEL;
+try{celebrateCount=Math.max(BASE_CEL,Number(localStorage.getItem('zk_ny_cel_count')||BASE_CEL))}catch{}
+function saveCelLocal(v){try{localStorage.setItem('zk_ny_cel_count',String(v))}catch{}}
 function renderCel(){ $('celStat').innerHTML=`<b>${celebrateCount.toLocaleString()}</b> celebrations worldwide`; }
 renderCel();
-fetch('/api/newyear-celebrate').then(r=>r.ok?r.json():null).then(d=>{if(d&&typeof d.count==='number'&&d.count>celebrateCount){celebrateCount=d.count;renderCel()}}).catch(()=>{});
+fetch('/api/newyear-celebrate',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(d&&typeof d.count==='number'&&d.count>celebrateCount){celebrateCount=d.count;saveCelLocal(celebrateCount);renderCel()}}).catch(()=>{});
 function recordCelebrate(){
-  celebrateCount++;
-  try{localStorage.setItem('zk_ny_cel_count',String(celebrateCount))}catch{}
+  celebrateCount=Math.max(BASE_CEL,celebrateCount)+1;
+  saveCelLocal(celebrateCount);
   renderCel();
-  fetch('/api/newyear-celebrate',{method:'POST'}).then(r=>r.ok?r.json():null).then(d=>{if(d&&typeof d.count==='number'&&d.count>=celebrateCount){celebrateCount=d.count;renderCel()}}).catch(()=>{});
+  fetch('/api/newyear-celebrate',{method:'POST',cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(d&&typeof d.count==='number'&&d.count>=celebrateCount){celebrateCount=d.count;saveCelLocal(celebrateCount);renderCel()}}).catch(()=>{});
 }
 
 const cv=$('fx'),c=cv.getContext('2d');

@@ -556,22 +556,37 @@ export async function handle(request, env) {
   if (blocked) return blocked;
 
   if (path === "/api/newyear-celebrate") {
-    let count = Number(globalThis.__zkNyCelebrations || 0);
+    const BASE = 100;
+    let count = Math.max(BASE, Number(globalThis.__zkNyCelebrations || BASE));
+    const cacheKey = new Request("https://zenkai-internal.local/ny-2027-celebrations");
     try {
       const kv = env?.ZENKAI_KV || env?.KV || env?.CACHE;
       if (kv && typeof kv.get === "function") {
         const stored = Number((await kv.get("ny_2027_celebrations")) || 0);
         if (stored > count) count = stored;
+      } else if (typeof caches !== "undefined" && caches.default) {
+        const hit = await caches.default.match(cacheKey);
+        if (hit) {
+          const d = await hit.json().catch(() => null);
+          if (d && Number(d.count) > count) count = Number(d.count);
+        }
       }
       if (request.method === "POST") {
         count += 1;
         globalThis.__zkNyCelebrations = count;
         if (kv && typeof kv.put === "function") {
           await kv.put("ny_2027_celebrations", String(count));
+        } else if (typeof caches !== "undefined" && caches.default) {
+          await caches.default.put(
+            cacheKey,
+            new Response(JSON.stringify({ count }), {
+              headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=604800" },
+            })
+          );
         }
       }
     } catch {}
-    return json({ ok: true, count });
+    return json({ ok: true, count }, 200, { "Cache-Control": "no-store" });
   }
 
   if (path === "/api/local-media" || path === "/api/offline-video" || path === "/api/offline-stream") {
