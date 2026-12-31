@@ -13,6 +13,7 @@ type Spark = { x: number; y: number; px: number; py: number; vx: number; vy: num
 /** Like the app: flashbang intro on the first visit, short Z splash after, then a one-time "no more ads" popup. */
 export function Intro() {
   const [stage, setStage] = useState<'newyear' | 'video' | 'splash' | 'popup' | 'done'>(() => {
+    if (typeof window !== 'undefined' && window.location.pathname.startsWith('/games')) return 'done'
     const ny = splashKey()
     if (ny && !reduced() && !seen(ny)) return 'newyear'
     if (!reduced() && !seen('zk_intro_seen')) return 'video'
