@@ -340,7 +340,7 @@ export default function HubPage() {
         </div>
       </header>
 
-      {tab === 'posts' && <NewYear compact />}
+      {tab === 'posts' && <NewYear compact note="Leave a wish for the community." action={<Button variant="accent" size="md" className="relative" onClick={openComposer}>Post a wish</Button>} />}
 
       {chat ? (
         <div className="min-h-0 flex-1">

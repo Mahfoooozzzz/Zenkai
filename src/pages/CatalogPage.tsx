@@ -137,7 +137,7 @@ export default function CatalogPage({ preset }: { preset: Preset }) {
 
   return (
     <main className="m3-page max-w-7xl">
-      <NewYear compact />
+      <div className="-mx-4 mb-4 sm:-mx-6"><NewYear compact note="Start the year with something you have not watched." /></div>
       <header>
         <p className="mb-2 eyebrow text-accent">{copy.eyebrow}</p>
         <h1 className="font-display text-4xl font-black tracking-tight">

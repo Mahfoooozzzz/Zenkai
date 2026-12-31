@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { MIDNIGHT, YEAR, splashKey } from '../lib/newYear'
 
 const seen = (k: string, s: Storage = localStorage) => { try { return !!s.getItem(k) } catch { return false } }
 const mark = (k: string, s: Storage = localStorage) => { try { s.setItem(k, '1') } catch {} }
@@ -6,7 +7,9 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /** Like the app: flashbang intro on the first visit, short Z splash after, then a one-time "no more ads" popup. */
 export function Intro() {
-  const [stage, setStage] = useState<'video' | 'splash' | 'popup' | 'done'>(() => {
+  const [stage, setStage] = useState<'newyear' | 'video' | 'splash' | 'popup' | 'done'>(() => {
+    const ny = splashKey()
+    if (ny && !reduced() && !seen(ny)) return 'newyear'
     if (!reduced() && !seen('zk_intro_seen')) return 'video'
     if (!reduced() && !seen('zk_splash', sessionStorage)) return 'splash'
     return seen('zk_noads_seen') ? 'done' : 'popup'
@@ -14,17 +17,28 @@ export function Intro() {
   const video = useRef<HTMLVideoElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
   const finish = () => {
-    mark('zk_intro_seen'); mark('zk_splash', sessionStorage)
+    const ny = splashKey()
+    if (stage === 'newyear' && ny) mark(ny)
+    else mark('zk_intro_seen')
+    mark('zk_splash', sessionStorage)
     setStage(seen('zk_noads_seen') ? 'done' : 'popup')
   }
+
+  // A tab left open on New Year's Eve gets the greeting at midnight.
+  useEffect(() => {
+    const wait = MIDNIGHT - Date.now()
+    if (wait <= 0 || wait > 86_400_000 || reduced()) return
+    const t = setTimeout(() => setStage('newyear'), wait)
+    return () => clearTimeout(t)
+  }, [])
 
   useEffect(() => {
     if (stage === 'popup') dialog.current?.showModal()
     // browsers often block sound on load: retry muted, and skip the intro if it still cannot play
     const v = video.current
     v?.play().catch(() => { v.muted = true; v.play().catch(finish) })
-    if (stage !== 'splash' && stage !== 'video') return
-    const t = setTimeout(finish, stage === 'splash' ? 2600 : 11000)
+    if (stage === 'done' || stage === 'popup') return
+    const t = setTimeout(finish, stage === 'video' ? 11000 : stage === 'newyear' ? 3600 : 2600)
     return () => clearTimeout(t)
   }, [stage])
 
@@ -39,7 +53,14 @@ export function Intro() {
     )
   return (
     <div className="zk-intro">
-      {stage === 'video' ? (
+      {stage === 'newyear' ? (
+        <div className="ny-splash">
+          <div aria-hidden className="ny-sun" />
+          <p className="ny-splash-year">{YEAR}</p>
+          <h2>{Date.now() < MIDNIGHT ? 'See you next year' : 'Happy New Year'}</h2>
+          <p>from Zenkai</p>
+        </div>
+      ) : stage === 'video' ? (
         <video ref={video} src="/intro.mp4" playsInline preload="auto" onEnded={finish} onError={finish} className="h-full w-full object-contain" />
       ) : (
         <svg viewBox="180 320 660 390" className="w-3/5 max-w-sm" aria-label="Zenkai">

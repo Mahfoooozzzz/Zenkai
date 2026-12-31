@@ -93,7 +93,6 @@ export default function LandingPage() {
 
   return (
     <main className="relative flex min-h-svh flex-col bg-background text-foreground overflow-x-hidden">
-      <NewYear />
           <motion.div
             key="landing-page-content"
             initial={{ opacity: 0, y: 12 }}
@@ -119,6 +118,8 @@ export default function LandingPage() {
 
             <section className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-4 py-6 sm:px-8 lg:py-8">
               <h1 className="animate-card-in text-balance text-center font-display text-[2rem] font-black leading-[1.05] tracking-tight">What are you in the mood for?</h1>
+
+              <div className="mt-4"><NewYear compact /></div>
 
               <div
                 role="group"

@@ -1,66 +1,69 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import type { ReactNode } from 'react'
+import { ENDS, MIDNIGHT, YEAR } from '../lib/newYear'
 
-const YEAR = 2027
-const MIDNIGHT = new Date(YEAR, 0, 1).getTime()
-const HUES = ['#ff2e4d', '#ffd27a', '#ffffff', '#ff7a90']
-type P = { x: number; y: number; vx: number; vy: number; tx?: number; ty?: number; life: number; c: string }
+type P = { x: number; y: number; vx: number; vy: number; life: number }
 
-/** Tap the night sky for fireworks; every third burst gathers its sparks into the new year. */
-export function NewYear({ compact = false }: { compact?: boolean }) {
+/** New Year countdown, styled like any other Zenkai section. Retires itself after the first week of January. */
+export function NewYear({ compact = false, note, action }: { compact?: boolean; note?: string; action?: ReactNode }) {
   const ref = useRef<HTMLCanvasElement>(null)
-  const [left, setLeft] = useState(() => MIDNIGHT - Date.now())
-  useEffect(() => { const t = setInterval(() => setLeft(MIDNIGHT - Date.now()), 1000); return () => clearInterval(t) }, [])
+  const burst = useRef<(x?: number, y?: number) => void>(() => {})
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [])
 
   useEffect(() => {
-    const cv = ref.current!, g = cv.getContext('2d')!
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    let w = 0, h = 0, ps: P[] = [], n = 0, raf = 0, last = 0, seen = true
-    const size = () => { const d = Math.min(devicePixelRatio, 2); w = cv.clientWidth; h = cv.clientHeight; cv.width = w * d; cv.height = h * d; g.setTransform(d, 0, 0, d, 0, 0) }
-    const digits = () => {
-      const o = document.createElement('canvas'); o.width = w; o.height = h
-      const c = o.getContext('2d')!
-      c.font = `900 ${Math.min(w / 3, h * 0.45)}px Outfit, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'
-      c.fillText(String(YEAR), w / 2, h * 0.3)
-      const d = c.getImageData(0, 0, w, h).data, pts: [number, number][] = []
-      for (let y = 0; y < h; y += 5) for (let x = 0; x < w; x += 5) if (d[(y * w + x) * 4 + 3] > 128) pts.push([x, y])
-      return pts
-    }
-    const burst = (x: number, y: number) => {
-      const c = HUES[n % HUES.length]
-      if (++n % 3 === 0) ps.push(...digits().map(([tx, ty]) => ({ x, y, vx: (Math.random() - 0.5) * 14, vy: (Math.random() - 0.5) * 14, tx, ty, life: 2.4, c })))
-      else for (let i = 0; i < 90; i++) { const a = (i / 90) * Math.PI * 2, s = 2 + Math.random() * 4; ps.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1, c }) }
-      ps = ps.slice(-2500)
-    }
-    const frame = (t: number) => {
-      raf = requestAnimationFrame(frame)
-      if (!seen) return
-      if (t - last > 1300) { last = t; burst(w * (0.15 + Math.random() * 0.7), h * (0.15 + Math.random() * 0.35)) }
-      g.globalCompositeOperation = 'destination-out'; g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(0, 0, w, h)
-      g.globalCompositeOperation = 'lighter'
-      ps = ps.filter((p) => (p.life -= 0.012) > 0)
+    const cv = ref.current
+    if (!cv || Date.now() > ENDS || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const g = cv.getContext('2d')!
+    const accent = getComputedStyle(cv).getPropertyValue('--accent').trim() || '#e8294c'
+    let ps: P[] = [], raf = 0
+    const frame = () => {
+      g.clearRect(0, 0, cv.width, cv.height)
+      ps = ps.filter((p) => (p.life -= 0.018) > 0)
+      g.fillStyle = accent
       for (const p of ps) {
-        if (p.tx != null && p.life > 0.6) { p.vx = p.vx * 0.86 + (p.tx - p.x) * 0.012; p.vy = p.vy * 0.86 + (p.ty! - p.y) * 0.012 }
-        else { p.vx *= 0.97; p.vy = p.vy * 0.97 + 0.05 }
-        p.x += p.vx; p.y += p.vy
-        g.globalAlpha = Math.min(1, p.life); g.fillStyle = p.c; g.fillRect(p.x, p.y, 2.4, 2.4)
+        p.vx *= 0.96; p.vy = p.vy * 0.96 + 0.05; p.x += p.vx; p.y += p.vy
+        g.globalAlpha = p.life; g.fillRect(p.x, p.y, 2.5, 2.5)
       }
-      g.globalAlpha = 1
+      raf = ps.length ? requestAnimationFrame(frame) : 0
     }
-    const tap = (e: PointerEvent) => { const r = cv.getBoundingClientRect(); burst(e.clientX - r.left, e.clientY - r.top) }
-    const ro = new ResizeObserver(size), io = new IntersectionObserver(([e]) => { seen = e.isIntersecting })
-    size(); ro.observe(cv); io.observe(cv); cv.addEventListener('pointerdown', tap); raf = requestAnimationFrame(frame)
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); cv.removeEventListener('pointerdown', tap) }
+    // Sparks only run while there is something to draw.
+    burst.current = (x, y) => {
+      if (cv.width !== cv.clientWidth) { cv.width = cv.clientWidth; cv.height = cv.clientHeight }
+      const bx = x ?? cv.width * (0.55 + Math.random() * 0.35), by = y ?? cv.height * 0.45
+      for (let i = 0; i < 60; i++) { const a = (i / 60) * Math.PI * 2, v = 1.5 + Math.random() * 3.5; ps.push({ x: bx, y: by, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1 }) }
+      ps = ps.slice(-600)
+      if (!raf) raf = requestAnimationFrame(frame)
+    }
+    const hello = setTimeout(() => burst.current(), 600)
+    return () => { clearTimeout(hello); cancelAnimationFrame(raf); burst.current = () => {} }
   }, [])
 
-  const s = Math.max(0, Math.floor(left / 1000))
+  if (now > ENDS) return null
+  const s = Math.max(0, Math.floor((MIDNIGHT - now) / 1000))
   const clock = [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map((v) => String(v).padStart(2, '0')).join(':')
+  const here = MIDNIGHT <= now
+
   return (
-    <section aria-label={`New Year ${YEAR}`} className={`relative isolate w-full overflow-hidden text-white ${compact ? 'h-40' : 'h-[78svh] min-h-[26rem]'}`} style={{ background: 'radial-gradient(120% 70% at 50% 108%, #ff5a36 0%, #9c0f2e 22%, #1b0614 52%, #05030a 100%)' }}>
-      <canvas ref={ref} className="absolute inset-0 size-full touch-pan-y" />
-      {!compact && <p aria-hidden className="pointer-events-none absolute right-4 top-20 font-black tracking-[.35em] text-white/80 [writing-mode:vertical-rl]">謹賀新年</p>}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 p-5 md:p-10">
-        <h2 className={`font-display font-black leading-none tabular-nums ${compact ? 'text-3xl' : 'text-[clamp(3rem,13vw,9rem)]'}`}>{left > 0 ? clock : `Happy ${YEAR}`}</h2>
-        <p className="mt-2 text-sm text-white/80">{left > 0 ? `until ${YEAR}. Tap the sky to light it up.` : 'New year, new arc. Tap the sky.'}</p>
+    <section aria-label={`New Year ${YEAR}`} className={`mx-auto w-full max-w-7xl px-4 sm:px-6 ${compact ? 'py-2' : ''}`}>
+      <div
+        onPointerDown={(e) => { const r = e.currentTarget.getBoundingClientRect(); burst.current(e.clientX - r.left, e.clientY - r.top) }}
+        className={`relative flex flex-wrap items-center justify-between gap-x-6 gap-y-3 overflow-hidden rounded-2xl border border-border bg-card-2 ${compact ? 'p-4' : 'min-h-44 p-5 sm:p-8'}`}
+      >
+        <div aria-hidden className="ny-sun" />
+        <span aria-hidden className="ny-year">{YEAR}</span>
+        <canvas ref={ref} aria-hidden className="pointer-events-none absolute inset-0 size-full" />
+        <div className="relative">
+          <h2 className={`font-display font-black tracking-tight ${compact ? 'text-lg' : 'text-2xl sm:text-4xl'}`}>{here ? 'Happy New Year' : `${YEAR} starts in`}</h2>
+          {!here && <p role="timer" className={`font-display font-black tabular-nums text-accent ${compact ? 'text-xl' : 'text-3xl sm:text-4xl'}`}>{clock}</p>}
+          <p className="mt-1 text-sm text-muted">{note ?? (here ? 'New year, new arc.' : 'One more episode before midnight?')}</p>
+        </div>
+        {action ?? (!compact && (
+          <Link to={`/browse?season=WINTER&year=${YEAR}`} className="relative rounded-full bg-foreground px-4 py-2 text-sm font-semibold text-background transition active:scale-95">
+            See the Winter {YEAR} lineup
+          </Link>
+        ))}
       </div>
     </section>
   )

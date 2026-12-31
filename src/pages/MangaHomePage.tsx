@@ -1,4 +1,3 @@
-import { NewYear } from '../components/NewYear'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Compass, Info } from 'lucide-react'
@@ -114,7 +113,6 @@ export default function MangaHomePage() {
 
   return (
     <main>
-      <NewYear compact />
       <DiscoverHero
         eyebrow="Manga · updated daily"
         title="Binge the latest"

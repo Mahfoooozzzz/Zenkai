@@ -44,7 +44,6 @@ export default function HomePage() {
 
   return (
     <main>
-      <NewYear />
       {/* Hero Carousel: 70% viewport height so content peeks through from below */}
       {home.loading ? (
         <div className="relative h-[68svh] max-h-[660px] min-h-[460px] overflow-hidden lg:h-[70svh] lg:max-h-[660px]">
@@ -59,6 +58,8 @@ export default function HomePage() {
       )}
 
       <div className="relative z-10 mt-4 space-y-8 pb-16 sm:space-y-10">
+        <NewYear />
+
         {/* Continue Watching Row */}
         <ContinueRow />
 

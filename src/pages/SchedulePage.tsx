@@ -1,4 +1,3 @@
-import { NewYear } from '../components/NewYear'
 import { Img } from '../components/Img'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -115,7 +114,6 @@ export default function SchedulePage() {
 
   return (
     <main className="m3-page max-w-4xl overflow-x-clip">
-      <NewYear compact />
       <header>
         <p className="mb-2 eyebrow text-accent">Release calendar</p>
         <h1 className="font-display text-4xl font-black tracking-tight">
