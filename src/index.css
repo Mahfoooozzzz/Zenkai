@@ -1095,11 +1095,11 @@ footer nav[aria-label="Footer"] { flex-wrap: wrap; gap: 2rem; }
 .ny-enter-btn:hover .ny-enter-arrow { transform: translateX(4px); }
 
 /* Slow keyframe exit when user clicks Happy New Year */
-.zk-intro.ny-intro-leaving { animation: ny-backdrop-leave 1.45s cubic-bezier(.22,1,.36,1) forwards; }
-.ny-splash.is-leaving .ny-circle-a { animation: ny-circle-away-a 1.45s cubic-bezier(.22,1,.36,1) forwards; }
-.ny-splash.is-leaving .ny-circle-b { animation: ny-circle-away-b 1.45s cubic-bezier(.22,1,.36,1) forwards; }
-.ny-splash.is-leaving .ny-circle-c { animation: ny-circle-away-c 1.45s cubic-bezier(.22,1,.36,1) forwards; }
-.ny-splash.is-leaving .ny-sun { transform: translateY(55vmin) scale(1.35); opacity: 0; }
+.zk-intro.ny-intro-leaving { animation: ny-backdrop-leave 2.2s cubic-bezier(.22,1,.36,1) forwards; }
+.ny-splash.is-leaving .ny-circle-a { animation: ny-circle-away-a 2.1s cubic-bezier(.22,1,.36,1) forwards; }
+.ny-splash.is-leaving .ny-circle-b { animation: ny-circle-away-b 2.1s cubic-bezier(.22,1,.36,1) forwards; }
+.ny-splash.is-leaving .ny-circle-c { animation: ny-circle-away-c 2.1s cubic-bezier(.22,1,.36,1) forwards; }
+.ny-splash.is-leaving .ny-sun { transform: translateY(55vmin) scale(1.35); opacity: 0; transition: transform 2s cubic-bezier(.22,1,.36,1), opacity 1.8s ease; }
 .ny-splash.is-leaving .ny-splash-year { transform: translateY(-3rem) scale(1.08); opacity: 0; }
 .ny-splash.is-leaving h2 { transform: translateY(-2rem); opacity: 0; }
 .ny-splash.is-leaving .ny-splash-sub,
