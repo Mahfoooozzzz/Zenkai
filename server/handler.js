@@ -555,6 +555,25 @@ export async function handle(request, env) {
   const blocked = await shield(request, env, path, json);
   if (blocked) return blocked;
 
+  if (path === "/api/newyear-celebrate") {
+    let count = Number(globalThis.__zkNyCelebrations || 0);
+    try {
+      const kv = env?.ZENKAI_KV || env?.KV || env?.CACHE;
+      if (kv && typeof kv.get === "function") {
+        const stored = Number((await kv.get("ny_2027_celebrations")) || 0);
+        if (stored > count) count = stored;
+      }
+      if (request.method === "POST") {
+        count += 1;
+        globalThis.__zkNyCelebrations = count;
+        if (kv && typeof kv.put === "function") {
+          await kv.put("ny_2027_celebrations", String(count));
+        }
+      }
+    } catch {}
+    return json({ ok: true, count });
+  }
+
   if (path === "/api/local-media" || path === "/api/offline-video" || path === "/api/offline-stream") {
     const loaded = await loadLocalMediaModules();
     if (!loaded || !fsNode || !pathNode) return json({ error: "Local media streaming not supported in this runtime" }, 501);

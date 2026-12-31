@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000">
+<title>Zenkai New Year 2027</title>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,500&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+body{user-select:none;-webkit-user-select:none;background:#000;color:#fff;font:16px/1.6 Manrope,system-ui,sans-serif;text-align:center;overflow-x:hidden;padding-bottom:84px}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse 90% 55% at 50% 0,#ffffff1f,transparent 70%)}
+canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+main{position:relative}
+section{width:min(100% - 28px,520px);margin:0 auto 18px;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:40px 22px;border:1px solid #ffffff1c;border-radius:28px;background:linear-gradient(#ffffff0b,#ffffff03);gap:20px}
+section.hero{min-height:calc(100svh - 170px);margin-top:66px}
+h1,h2,.serif{font-family:'Bodoni Moda',serif;font-weight:500}
+#year{display:flex;justify-content:center;letter-spacing:-.04em;font-size:clamp(5.5rem,28vw,11rem);line-height:1;height:1em;overflow:hidden;font-variant-numeric:tabular-nums;filter:drop-shadow(0 0 30px #ffffff40)}
+#roll{display:flex;flex-direction:column;transition:transform 1.6s cubic-bezier(.8,0,.15,1)}
+#roll span{height:1em;flex:none}
+.party #roll{transform:translateY(-1em)}
+h1{font-size:clamp(1.7rem,7vw,2.4rem);line-height:1.2}
+h2{font-size:clamp(1.8rem,8vw,2.6rem);line-height:1.2}
+p{color:#c9c9c9}
+#count{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:100%;font-size:.75rem;color:#999;font-variant-numeric:tabular-nums;letter-spacing:.04em}
+#count span{border:1px solid #ffffff24;border-radius:16px;padding:12px 0}
+#count b{display:block;font:500 1.9rem 'Bodoni Moda',serif;color:#fff;font-variant-numeric:tabular-nums}
+button,a{font:600 1rem Manrope,system-ui,sans-serif;color:#fff;background:none;border:1px solid #555;border-radius:99px;padding:13px 28px;cursor:pointer;text-decoration:none;transition:background .25s,color .25s,transform .15s}
+button:hover,a:hover{background:#fff;color:#000}
+button:active,a:active{transform:scale(.94)}
+button.main{background:#fff;color:#000;border-color:#fff;padding:15px 36px}
+:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.top-bar{position:fixed;top:calc(12px + env(safe-area-inset-top));left:14px;right:14px;z-index:3;display:flex;justify-content:space-between;align-items:center;gap:8px;pointer-events:none}
+.top-bar>*{pointer-events:auto;padding:7px 14px;font-size:.85rem;background:#000c;backdrop-filter:blur(10px)}
+.top-left{display:flex;gap:6px;padding:0!important;background:none!important;backdrop-filter:none!important}
+.top-left button{padding:7px 14px;font-size:.85rem;background:#000c;backdrop-filter:blur(10px)}
+.text{font-size:clamp(1.5rem,6vw,2.1rem);line-height:1.45;max-width:20ch;min-height:5.8em;display:grid;place-items:center;transition:opacity .45s,filter .45s}
+.out{opacity:0;filter:blur(10px)}
+input{width:min(100%,420px);background:none;border:0;border-bottom:1px solid #555;color:#fff;font:inherit;padding:12px;text-align:center}
+.wish{position:fixed;left:50%;bottom:10%;translate:-50%;max-width:80vw;pointer-events:none;animation:up 4s ease-in forwards}
+@keyframes up{to{transform:translateY(-90vh);letter-spacing:.3em;opacity:0;filter:blur(6px)}}
+#final{position:fixed;inset:0;display:none;place-items:center;background:#fff;color:#000;font-size:60vw;z-index:2;pointer-events:none}
+#final b{font-weight:500;animation:beat 1s ease-out}
+@keyframes beat{from{transform:scale(1.35);opacity:0}30%{opacity:1}}
+section[data-v]{display:none}section.on{display:flex}
+nav{position:fixed;left:50%;translate:-50%;bottom:calc(10px + env(safe-area-inset-bottom));display:flex;gap:4px;padding:5px;width:max-content;backdrop-filter:blur(12px);background:#000b;border:1px solid #333;border-radius:99px;z-index:3}
+nav a{border:0;padding:8px 15px}nav a[aria-current]{background:#fff;color:#000}
+body.game{touch-action:none;overflow:hidden}
+#hud{font-size:1.2rem;font-variant-numeric:tabular-nums;min-height:2em}
+.gift-box{border:1px dashed #ffffff55;border-radius:18px;padding:20px;width:100%;max-width:360px;background:#ffffff06}
+.gift-code{font-family:'Bodoni Moda',serif;font-size:1.45rem;margin:8px 0;letter-spacing:.06em;user-select:all;color:#fff}
+.cel-stat{font-size:.85rem;color:#aaa;font-variant-numeric:tabular-nums;margin-top:-8px}
+.cel-stat b{color:#fff}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="fx"></canvas>
+<div class="top-bar">
+  <div class="top-left">
+    <button id="mute">Sound on</button>
+    <button id="chill">Chill music: Off</button>
+  </div>
+  <a href="/home">Back to Zenkai</a>
+</div>
+<div id="final" class="serif"></div>
+<main>
+<section class="hero" data-v="home">
+  <div id="year" class="serif" aria-label="2027">202<div id="roll"><span>6</span><span>7</span></div></div>
+  <h1 id="title">The next arc begins</h1>
+  <div id="count"></div>
+  <p>Tap for a firework. Press and hold for a bigger one.</p>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
+    <button id="party" class="main">Celebrate</button>
+    <button id="share">Share</button>
+  </div>
+  <p class="cel-stat" id="celStat"><b>0</b> celebrations worldwide</p>
+</section>
+<section data-v="home">
+  <p class="serif text" id="quote" aria-live="polite">Every new year is episode one. You choose the opening.</p>
+  <button id="next">Next quote</button>
+</section>
+<section data-v="home">
+  <h2>Your year ahead</h2>
+  <p class="serif text" id="slip" aria-live="polite">One draw. One sign for 2027.</p>
+  <button id="draw">Draw a fortune</button>
+</section>
+<section data-v="wish" class="hero">
+  <h2>Make a wish</h2>
+  <input id="wish" maxlength="60" placeholder="In 2027, I will…" aria-label="Your wish">
+  <button id="send">Release it</button>
+  <div id="wishGift" class="gift-box" hidden>
+    <p>🎉 Happy New Year Gift: 2,000 Zenkai Coins (24h)</p>
+    <p class="gift-code">HAPPYNEWYEAR27</p>
+    <button id="copyWishGift">Copy code</button>
+  </div>
+</section>
+<section data-v="party" class="hero">
+  <h2>Midnight party</h2>
+  <p>Music, and fireworks that fire on the beat.</p>
+  <button id="dj" class="main">Start the party</button>
+</section>
+<section data-v="game" class="hero">
+  <h2>Sky Burst</h2>
+  <p id="hud">Score 30 to unlock a gift. Tap rockets to burst them. Burst at the peak for double. Avoid the crossed duds.</p>
+  <button id="play" class="main">Play 45 seconds</button>
+  <div id="gift" class="gift-box" hidden>
+    <p id="giftTitle">🎁 Gift unlocked: 1,000 Zenkai Coins</p>
+    <p id="giftCode" class="gift-code">ZENKAILASTGIFT</p>
+    <button id="copy">Copy code</button>
+  </div>
+</section>
+</main>
+<nav><a href="#home">Home</a><a href="#party">Party</a><a href="#game">Game</a><a href="#wish">Wish</a></nav>
+<script>
+const $=id=>document.getElementById(id);
+const preview=location.search.includes('party');
+const target=preview?Date.now()+11000:new Date(2027,0,1).getTime();
+let done=false,last=-1;
+
+function syncMidnightGifts(){
+  const after12=Date.now()>=target;
+  $('wishGift').hidden=!after12;
+  if(after12){
+    $('giftTitle').textContent='🎁 Gift unlocked: 1,500 Zenkai Coins';
+    $('giftCode').textContent='ZENKAI2027';
+  }else{
+    $('giftTitle').textContent='🎁 Gift unlocked: 1,000 Zenkai Coins';
+    $('giftCode').textContent='ZENKAILASTGIFT';
+  }
+}
+
+function tick(){
+  const left=Math.max(0,Math.ceil((target-Date.now())/1000));
+  if(left===last)return;last=left;
+  const f=$('final');
+  if(left>0&&left<=10){f.style.display='grid';f.innerHTML=`<b>${left}</b>`;tone(left<4?1320:880,left<4?1300:870,.18,.2);navigator.vibrate?.(30)}
+  else f.style.display='none';
+  const p=n=>String(n).padStart(2,'0');
+  $('count').innerHTML=[[left/86400|0,'days'],[left/3600%24|0,'hours'],[left/60%60|0,'minutes'],[left%60,'seconds']].map(([n,l])=>`<span><b>${p(n)}</b>${l}</span>`).join('');
+  if(!left&&!done){
+    done=true;document.body.classList.add('party');
+    $('title').textContent='Happy New Year';$('count').textContent='Welcome to 2027.';
+    syncMidnightGifts();
+    [523,659,784,1047].forEach((n,i)=>tone(n,n,1.2,.15,i*.12));show(14);
+  }
+}
+syncMidnightGifts();
+
+// Global Celebrate Counter (Cloudflare fast endpoint + Supabase/local fallback)
+let celebrateCount=0;
+try{celebrateCount=Number(localStorage.getItem('zk_ny_cel_count')||0)}catch{}
+function renderCel(){ $('celStat').innerHTML=`<b>${celebrateCount.toLocaleString()}</b> celebrations worldwide`; }
+renderCel();
+fetch('/api/newyear-celebrate').then(r=>r.ok?r.json():null).then(d=>{if(d&&typeof d.count==='number'&&d.count>celebrateCount){celebrateCount=d.count;renderCel()}}).catch(()=>{});
+function recordCelebrate(){
+  celebrateCount++;
+  try{localStorage.setItem('zk_ny_cel_count',String(celebrateCount))}catch{}
+  renderCel();
+  fetch('/api/newyear-celebrate',{method:'POST'}).then(r=>r.ok?r.json():null).then(d=>{if(d&&typeof d.count==='number'&&d.count>=celebrateCount){celebrateCount=d.count;renderCel()}}).catch(()=>{});
+}
+
+const cv=$('fx'),c=cv.getContext('2d');
+let W,H,dots=[],sparks=[],px=-999,py=-999;
+function size(){
+  const r=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;
+  cv.width=W*r;cv.height=H*r;c.setTransform(r,0,0,r,0,0);
+  dots=Array.from({length:Math.min(130,W/6)|0},()=>{const x=Math.random()*W,y=Math.random()*H;return{x,y,hx:x,hy:y,r:Math.random()*1.6+.3,v:Math.random()*.25+.05}});
+}
+let oldW=0;
+addEventListener('resize',()=>{if(innerWidth!==oldW){oldW=innerWidth;size()}else{H=innerHeight;const r=Math.min(devicePixelRatio||1,2);cv.height=H*r;c.setTransform(r,0,0,r,0,0)}});
+oldW=innerWidth;size();
+
+let ac,out,noise,muted=false,echo,samples={};
+function audio(){
+  if(!ac){
+    const A=window.AudioContext||window.webkitAudioContext;if(!A)return;
+    ac=new A();out=ac.createDynamicsCompressor();out.connect(ac.destination);
+    noise=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);
+    const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+    echo=ac.createDelay(1);echo.delayTime.value=.31;
+    const fb=ac.createGain(),lp=ac.createBiquadFilter();fb.gain.value=.32;lp.frequency.value=700;
+    echo.connect(lp).connect(fb).connect(echo);lp.connect(out);
+    for(const n of['launch','boom'])fetch(`/sounds/${n}.mp3`).then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(b=>ac.decodeAudioData(b)).then(b=>samples[n]=b).catch(()=>{});
+  }
+  if(ac.state!=='running')ac.resume();
+}
+function chain(src,vol,dur,at,pan=0,wet=false){
+  const g=ac.createGain();g.gain.setValueAtTime(.001,at);g.gain.linearRampToValueAtTime(vol,at+.005);g.gain.exponentialRampToValueAtTime(.001,at+dur);
+  src.connect(g);let end=g;
+  if(ac.createStereoPanner){const p=ac.createStereoPanner();p.pan.value=pan;g.connect(p);end=p}
+  end.connect(out);if(wet)end.connect(echo);
+}
+function tone(f,f2,dur,vol=.15,delay=0,type='sine',wet=false){
+  if(!ac||muted)return;const at=ac.currentTime+delay,o=ac.createOscillator();
+  o.type=type;
+  o.frequency.setValueAtTime(f,at);o.frequency.exponentialRampToValueAtTime(f2,at+dur);chain(o,vol,dur,at,0,wet);o.start(at);o.stop(at+dur);
+}
+function hiss(type,freq,dur,vol,delay=0,pan=0,wet=false){
+  if(!ac||muted)return;const at=ac.currentTime+delay,n=ac.createBufferSource(),f=ac.createBiquadFilter();
+  n.buffer=noise;f.type=type;f.frequency.value=freq;n.connect(f);chain(f,vol,dur,at,pan,wet);
+  n.start(at,Math.random()*Math.max(0,1.9-dur));n.stop(at+dur);
+}
+function sample(n){
+  if(!samples[n]||muted)return false;
+  const s=ac.createBufferSource();s.buffer=samples[n];s.playbackRate.value=.9+Math.random()*.2;s.connect(out);s.start();return true;
+}
+function whistle(){
+  if(!ac||muted||sample('launch'))return;
+  const at=ac.currentTime,o=ac.createOscillator(),l=ac.createOscillator(),lg=ac.createGain();
+  o.frequency.setValueAtTime(700+Math.random()*200,at);o.frequency.exponentialRampToValueAtTime(2100,at+.9);
+  l.frequency.value=28;lg.gain.value=60;l.connect(lg).connect(o.frequency);
+  chain(o,.025,.95,at);o.start(at);l.start(at);o.stop(at+.95);l.stop(at+.95);
+  tone(150,45,.18,.35);hiss('bandpass',2500,.9,.05);
+}
+function bang(x,size,crackle){
+  if(!ac||muted||sample('boom'))return;
+  const pan=x/W*1.6-.8;
+  hiss('highpass',900,.09,.5*size,0,pan,true);
+  tone(95,28,.9,.55*size);
+  hiss('lowpass',380,1.8,.6*size,.02,pan,true);
+  const n=crackle?45:10;
+  for(let i=0;i<n;i++)hiss('bandpass',2000+Math.random()*5000,.015+Math.random()*.03,.12+Math.random()*.2,.25+Math.random()*1.2,Math.random()*2-1);
+}
+
+// Chill Lo-Fi Ambient Music Engine
+let chillTimer=null,chillStep=0;
+const CHILL_CHORDS=[
+  [220,261.63,329.63,392,493.88], // Am9
+  [174.61,220,261.63,329.63,392], // Fmaj9
+  [130.81,196,246.94,329.63,392], // Cmaj7
+  [196,246.94,293.66,329.63,440], // G6
+];
+function toggleChill(forceOn){
+  audio();
+  if(chillTimer&&!forceOn){
+    clearInterval(chillTimer);chillTimer=null;$('chill').textContent='Chill music: Off';return;
+  }
+  if(chillTimer)return;
+  $('chill').textContent='Chill music: On';
+  const playBar=()=>{
+    if(muted||document.hidden)return;
+    const chord=CHILL_CHORDS[(chillStep++)%CHILL_CHORDS.length];
+    chord.forEach((freq,i)=>tone(freq,freq*.998,3.6,.032,i*.09,'triangle',true));
+    // Soft bell melody
+    const mel=chord[Math.floor(Math.random()*chord.length)]*2;
+    tone(mel,mel,1.4,.025,.6,'sine',true);
+    setTimeout(()=>{if(!muted&&!document.hidden&&chillTimer)hiss('lowpass',450,.18,.04)},1200);
+  };
+  playBar();
+  chillTimer=setInterval(playBar,3400);
+}
+$('chill').onclick=()=>toggleChill();
+
+const hues=[0,35,52,140,190,225,275,325];
+const hue=()=>hues[Math.random()*hues.length|0];
+let rockets=[],hold=null,prev=0;
+function launch(x,y,power=1){
+  if(rockets.length>20)return;
+  rockets.push({sx:x+(Math.random()-.5)*60,sy:H,x,y,t:0,power});
+  whistle();
+}
+let flashes=[];
+function boom(x,y,power=1){
+  if(sparks.length>1400)return;
+  const type=['peony','willow','ring','crackle'][Math.random()*4|0];
+  const h=type==='willow'?42:hue(),h2=hue(),n=(type==='ring'?60:110)*Math.min(power,1.6)|0;
+  for(let i=0;i<n;i++){
+    const a=type==='ring'?i/n*6.283:Math.random()*6.283;
+    const v=(type==='ring'?5.5:Math.sqrt(Math.random())*(type==='willow'?4.5:6.5))*Math.sqrt(power);
+    sparks.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:1,h:i%4?h:h2,f:type==='willow'?.006:.009+Math.random()*.011,tw:type==='crackle'});
+  }
+  flashes.push({x,y,h,l:1});
+  bang(x,Math.min(power,1.4),type==='crackle');
+  navigator.vibrate?.(15*power|0);
+}
+function show(n){for(let i=0;i<n;i++)setTimeout(()=>launch(W*(.1+Math.random()*.8),H*(.12+Math.random()*.4),1+Math.random()*.5),i*280)}
+function draw(now){
+  const k=Math.min(3,(now-prev)/16.67||1);prev=now;
+  c.globalCompositeOperation='destination-out';c.globalAlpha=1;c.fillStyle=`rgba(0,0,0,${1-Math.pow(.62,k)})`;c.fillRect(0,0,W,H);
+  c.globalCompositeOperation='lighter';c.lineCap='round';
+  c.fillStyle='#fff';c.globalAlpha=.5;
+  const ease=1-Math.pow(.88,k);
+  for(const d of dots){
+    d.hy-=d.v*k;if(d.hy<0){d.hy=H;d.y=H}
+    let tx=d.hx,ty=d.hy;const dx=d.hx-px,dy=d.hy-py,n=Math.hypot(dx,dy);
+    if(n<110&&n){tx+=dx/n*(110-n);ty+=dy/n*(110-n)}
+    d.x+=(tx-d.x)*ease;d.y+=(ty-d.y)*ease;
+    c.beginPath();c.arc(d.x,d.y,d.r,0,6.283);c.fill();
+  }
+  c.globalAlpha=1;
+  for(const r of rockets){
+    r.t=Math.min(1,r.t+.018*k);
+    const e=1-(1-r.t)**3,x=r.sx+(r.x-r.sx)*e,y=r.sy+(r.y-r.sy)*e;
+    sparks.push({x,y,vx:(Math.random()-.5),vy:1,l:.45,h:40,f:.03});
+    if(r.t===1)boom(r.x,r.y,r.power);
+  }
+  rockets=rockets.filter(r=>r.t<1);
+  for(const f of flashes){
+    const g=c.createRadialGradient(f.x,f.y,0,f.x,f.y,160);
+    g.addColorStop(0,`hsla(${f.h},100%,70%,${f.l*.35})`);g.addColorStop(1,'transparent');
+    c.fillStyle=g;c.fillRect(f.x-160,f.y-160,320,320);f.l-=.08*k;
+  }
+  flashes=flashes.filter(f=>f.l>0);
+  game(k);
+  const drag=Math.pow(.96,k);
+  for(const s of sparks){
+    s.vx*=drag;s.vy=s.vy*drag+.05*k;s.x+=s.vx*k;s.y+=s.vy*k;s.l-=s.f*k;
+    if(s.l<=0||(s.tw&&s.l<.5&&Math.random()<.5))continue;
+    c.strokeStyle=`hsl(${s.h} 100% ${55+s.l*30}%)`;c.globalAlpha=Math.min(1,s.l*1.4);c.lineWidth=1+s.l*2;
+    c.beginPath();c.moveTo(s.x,s.y);c.lineTo(s.x-s.vx*3,s.y-s.vy*3);c.stroke();
+  }
+  sparks=sparks.filter(s=>s.l>0);
+  if(hold){
+    const q=Math.min(1,(now-hold.at)/1200);
+    c.globalAlpha=1;c.lineWidth=3;c.strokeStyle=`hsl(${now/5%360} 100% 65%)`;
+    c.beginPath();c.arc(px,py,28+q*30,-1.571,-1.571+q*6.283);c.stroke();
+  }
+  c.globalAlpha=1;requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+const point=e=>{px=e.clientX;py=e.clientY};
+addEventListener('pointerdown',e=>{
+  audio();point(e);
+  if(e.target.closest('button'))tone(660,880,.08,.08);
+  if(e.target.closest('button,input,a'))return;
+  if(playing)hit(px,py);else hold={at:performance.now()};
+},{passive:true});
+addEventListener('pointermove',e=>{
+  point(e);
+  if(e.pointerType==='mouse'||hold)sparks.push({x:px,y:py,vx:(Math.random()-.5)*2,vy:(Math.random()-.5)*2,l:.6,h:hue(),f:.025});
+},{passive:true});
+addEventListener('pointerup',e=>{
+  audio();
+  if(hold){const power=1+Math.min(1,(performance.now()-hold.at)/1200);launch(e.clientX,e.clientY,power);hold=null}
+  if(e.pointerType!=='mouse')px=py=-999;
+},{passive:true});
+addEventListener('pointercancel',()=>{hold=null;px=py=-999});
+addEventListener('contextmenu',e=>{if(!e.target.closest('input,a'))e.preventDefault()});
+
+let playing=false,foes=[],score=0,combo=0,time=0,spawn=0;
+function hud(msg=''){$('hud').textContent=`Score ${score}   Combo ${combo}   ${Math.ceil(time)}s ${msg}`}
+function game(k){
+  if(!playing)return;
+  time-=k/60;spawn-=k/60;
+  if(time<=0)return end();
+  if(spawn<=0){
+    spawn=.35+time/90;
+    const r=Math.random();
+    foes.push({x:40+Math.random()*(W-80),y:H+20,vy:-Math.sqrt(2*.12*H*(.45+Math.random()*.25)),type:r<.18?'dud':r>.9?'gold':'rocket'});
+  }
+  for(const f of foes){
+    f.vy+=.12*k;f.y+=f.vy*k;
+    c.globalAlpha=1;c.lineWidth=3;c.strokeStyle=c.fillStyle=f.type==='gold'?'#ffd34d':f.type==='dud'?'#888':`hsl(${f.x%360} 100% 65%)`;
+    c.beginPath();c.arc(f.x,f.y,16,0,6.283);
+    if(f.type==='dud'){c.moveTo(f.x-9,f.y-9);c.lineTo(f.x+9,f.y+9);c.moveTo(f.x+9,f.y-9);c.lineTo(f.x-9,f.y+9);c.stroke()}else c.fill();
+  }
+  foes=foes.filter(f=>f.y<H+40);
+  hud();
+}
+function hit(x,y){
+  const i=foes.findIndex(f=>Math.hypot(f.x-x,f.y-y)<40);if(i<0)return;
+  const f=foes.splice(i,1)[0];
+  if(f.type==='dud'){combo=0;score=Math.max(0,score-5);tone(160,50,.4,.3);navigator.vibrate?.(120);return}
+  combo++;
+  const peak=Math.abs(f.vy)<2.2;
+  score+=(f.type==='gold'?5:1)*(peak?2:1)+(combo/5|0);
+  boom(f.x,f.y,peak?1.4:.8);if(peak)tone(1320,1760,.25,.12);
+}
+function end(){
+  playing=false;foes=[];document.body.classList.remove('game');
+  let best=score;
+  try{best=Math.max(score,+localStorage.getItem('zk-ny-best')||0);localStorage.setItem('zk-ny-best',best)}catch{}
+  $('hud').textContent=`Time! Score ${score}. Best ${best}.`;
+  $('play').hidden=false;$('play').textContent='Play again';show(4);
+  if(score>=30){syncMidnightGifts();$('gift').hidden=false;[784,988,1175,1568].forEach((n,i)=>tone(n,n,.6,.12,i*.1))}
+  else $('hud').textContent+=' Score 30 for the gift.';
+}
+$('play').onclick=()=>{audio();playing=true;foes=[];rockets=[];score=combo=spawn=0;time=45;hold=null;scrollTo(0,0);document.body.classList.add('game');$('play').hidden=true;$('gift').hidden=true};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('giftCode').textContent);$('copy').textContent='Copied'}catch{$('copy').textContent='Select the code to copy'}};
+$('copyWishGift').onclick=async()=>{try{await navigator.clipboard.writeText('HAPPYNEWYEAR27');$('copyWishGift').textContent='Copied'}catch{$('copyWishGift').textContent='Select the code to copy'}};
+
+let dj=null,beat=0;
+function stopDj(){clearInterval(dj);dj=null;$('dj').textContent='Start the party'}
+$('dj').onclick=()=>{
+  if(dj)return stopDj();
+  audio();beat=0;$('dj').textContent='Stop the party';
+  dj=setInterval(()=>{
+    if(document.hidden)return;
+    const b=beat++;
+    if(b%2===0)tone(130,45,.2,.5);else hiss('highpass',7000,.05,.15);
+    const n=[220,277,330,440,370,330,277,247][b%8]*(b%32<16?1:1.335);
+    tone(n,n,.18,.07);
+    if(b%4===0)launch(W*(.1+Math.random()*.8),H*(.12+Math.random()*.35),1+Math.random()*.4);
+    if(b%32===31)show(5);
+  },234);
+};
+
+function route(){
+  const v=['party','game','wish'].includes(location.hash.slice(1))?location.hash.slice(1):'home';
+  document.querySelectorAll('[data-v]').forEach(e=>e.classList.toggle('on',e.dataset.v===v));
+  document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+  if(v!=='party')stopDj();
+  if(v!=='game'&&playing){end();rockets=[]}
+  syncMidnightGifts();
+  scrollTo(0,0);
+}
+addEventListener('hashchange',route);route();
+
+function swap(el,text){el.classList.add('out');setTimeout(()=>{el.textContent=text;el.classList.remove('out')},450)}
+const quotes=['Every new year is episode one. You choose the opening.','Last year was training. Show what you learned.','No new self needed. Keep leveling this one.','Some arcs are slow. Stay for the payoff.','No one clears the final boss alone.'];
+let q=0;$('next').onclick=()=>swap($('quote'),quotes[q=(q+1)%quotes.length]);
+const luck=['Great luck. A random pick becomes your favorite.','Quiet work finally gets noticed.','A new friend shares your taste.','A slow start turns into your best season.','Small luck. Your watchlist shrinks a little.'];
+$('draw').onclick=()=>{swap($('slip'),luck[Math.random()*luck.length|0]);$('draw').textContent='Draw again';launch(W/2,H*.3);[784,988,1175].forEach((n,i)=>tone(n,n,.5,.1,i*.09))};
+function release(){
+  const t=$('wish').value.trim();if(!t)return $('wish').focus();
+  const w=document.createElement('p');w.className='wish serif';w.textContent=t;
+  w.onanimationend=()=>w.remove();document.body.append(w);$('wish').value='';audio();tone(500,1500,.8,.1);setTimeout(()=>launch(W/2,H*.2,1.4),900);
+}
+$('send').onclick=release;
+$('wish').onkeydown=e=>{if(e.key==='Enter')release()};
+$('party').onclick=()=>{
+  audio();
+  navigator.vibrate?.([20,30,45]);
+  recordCelebrate();
+  show(8);
+  if(!chillTimer)toggleChill(true);
+};
+$('mute').onclick=()=>{muted=!muted;$('mute').textContent=muted?'Sound off':'Sound on'};
+$('share').onclick=async()=>{
+  const url=location.origin+location.pathname;
+  try{if(navigator.share)await navigator.share({title:'Zenkai New Year',url});
+  else{await navigator.clipboard.writeText(url);$('share').textContent='Link copied'}}catch{}
+};
+tick();setInterval(tick,200);
+</script>
+</body>
+</html>

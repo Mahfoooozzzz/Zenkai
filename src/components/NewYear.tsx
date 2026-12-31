@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { ENDS, MIDNIGHT, YEAR } from '../lib/newYear'
 
@@ -74,9 +73,9 @@ export function NewYear({ compact = false, note, action }: { compact?: boolean; 
           <p className="mt-1 text-sm text-muted">{note ?? (here ? 'New year, new arc.' : 'One more episode before midnight?')}</p>
         </div>
         {action ?? (!compact && (
-          <Link to={`/browse?season=WINTER&year=${YEAR}`} className="relative rounded-full bg-foreground px-4 py-2 text-sm font-semibold text-background transition active:scale-95">
-            See the Winter {YEAR} lineup
-          </Link>
+          <a href="/newyear.html" className="relative rounded-full bg-foreground px-4 py-2 text-sm font-semibold text-background transition active:scale-95">
+            Enter New Year {YEAR}
+          </a>
         ))}
       </div>
     </section>
