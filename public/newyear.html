@@ -198,7 +198,7 @@ function recordCelebrate(){
 // Neon Hyperdrive 10-Min Event + Top 3 Winners synced from Supabase
 const SB_URL='https://wcvazatblggnbnrguopj.supabase.co';
 const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndjdmF6YXRibGdnbmJucmd1b3BqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1MDIwNDYsImV4cCI6MjEwODA3ODA0Nn0.RaySQctuclhida6PinKXXCDSFeRwN_N7PzkbyGwugqk';
-let nyEvStatus='waiting',nyEvEnd=0,nyExcluded=['ae685d76-49b3-4f0e-ab65-3441c6ee4eff'];
+let nyEvStatus='waiting',nyEvStart=0,nyEvEnd=0,nyExcluded=['ae685d76-49b3-4f0e-ab65-3441c6ee4eff'];
 function escHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function syncNyGauntlet(){
   fetch(`${SB_URL}/rest/v1/app_config?key=eq.ny27_gauntlet_event&select=value`,{headers:{apikey:SB_KEY,Authorization:`Bearer ${SB_KEY}`}})
@@ -207,6 +207,7 @@ function syncNyGauntlet(){
         const cfg=typeof rows[0].value==='string'?JSON.parse(rows[0].value):rows[0].value;
         if(cfg){
           nyEvStatus=cfg.status||'waiting';
+          nyEvStart=cfg.starts_at?new Date(cfg.starts_at).getTime():0;
           nyEvEnd=cfg.ends_at?new Date(cfg.ends_at).getTime():0;
           if(Array.isArray(cfg.excluded_user_ids))nyExcluded=cfg.excluded_user_ids;
         }
@@ -229,7 +230,13 @@ syncNyGauntlet();
 setInterval(()=>{if(document.visibilityState==='visible')syncNyGauntlet()},8000);
 setInterval(()=>{
   if(nyEvStatus==='waiting'||!nyEvEnd){$('nyEvTimer').textContent='Starts Soon';return}
-  const rem=Math.max(0,Math.floor((nyEvEnd-Date.now())/1000));
+  const now=Date.now();
+  if(nyEvStart&&now<nyEvStart){
+    const pre=Math.max(0,Math.ceil((nyEvStart-now)/1000));
+    $('nyEvTimer').textContent=`Starts in ${String(Math.floor(pre/60)).padStart(2,'0')}:${String(pre%60).padStart(2,'0')}`;
+    return;
+  }
+  const rem=Math.max(0,Math.floor((nyEvEnd-now)/1000));
   const m=String(Math.floor(rem/60)).padStart(2,'0'),s=String(rem%60).padStart(2,'0');
   $('nyEvTimer').textContent=rem===0||nyEvStatus==='ended'?'ENDED':`${m}:${s} left`;
 },1000);

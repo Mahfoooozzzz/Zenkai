@@ -80,6 +80,7 @@ function Ny27RaceEventBar() {
   const [ev, setEv] = useState<NyGauntletEventConfig | null>(null)
   const [top3, setTop3] = useState<GameLeaderboardRow[]>([])
   const [secsLeft, setSecsLeft] = useState<number | null>(null)
+  const [preSecs, setPreSecs] = useState<number | null>(null)
   const [claimMsg, setClaimMsg] = useState<string | null>(null)
 
   useEffect(() => {
@@ -100,10 +101,21 @@ function Ny27RaceEventBar() {
   useEffect(() => {
     if (!ev || ev.status !== 'active' || !ev.ends_at) {
       setSecsLeft(null)
+      setPreSecs(null)
       return
     }
+    const startMs = ev.starts_at ? new Date(ev.starts_at).getTime() : 0
     const endMs = new Date(ev.ends_at).getTime()
-    const tick = () => setSecsLeft(Math.max(0, Math.floor((endMs - Date.now()) / 1000)))
+    const tick = () => {
+      const now = Date.now()
+      if (startMs && now < startMs) {
+        setPreSecs(Math.max(0, Math.ceil((startMs - now) / 1000)))
+        setSecsLeft(null)
+      } else {
+        setPreSecs(null)
+        setSecsLeft(Math.max(0, Math.floor((endMs - now) / 1000)))
+      }
+    }
     tick()
     const id = window.setInterval(tick, 1000)
     return () => window.clearInterval(id)
@@ -132,14 +144,17 @@ function Ny27RaceEventBar() {
   }, [ev, secsLeft, top3, user?.id])
 
   if (!ev) return null
+  const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
   const timerLabel =
     ev.status === 'waiting'
       ? 'Starts Soon'
-      : secsLeft === 0 || ev.status === 'ended'
-        ? 'ENDED'
-        : secsLeft !== null
-          ? `${String(Math.floor(secsLeft / 60)).padStart(2, '0')}:${String(secsLeft % 60).padStart(2, '0')} left`
-          : '--:--'
+      : preSecs !== null && preSecs > 0
+        ? `Starts in ${fmt(preSecs)}`
+        : secsLeft === 0 || ev.status === 'ended'
+          ? 'ENDED'
+          : secsLeft !== null
+            ? `${fmt(secsLeft)} left`
+            : '--:--'
 
   return (
     <div className="mb-6 rounded-2xl border border-amber-400/25 bg-card/70 p-4 backdrop-blur">

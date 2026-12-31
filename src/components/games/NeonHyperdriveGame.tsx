@@ -895,7 +895,10 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
             setBest(saveBestScore('neon-hyperdrive', score))
             void (async () => {
               const ev = await fetchNyGauntletEvent()
-              if (!ev || ev.status !== 'active' || !ev.ends_at || Date.now() >= new Date(ev.ends_at).getTime()) return
+              const now = Date.now()
+              if (!ev || ev.status !== 'active' || !ev.ends_at) return
+              if (ev.starts_at && now < new Date(ev.starts_at).getTime()) return
+              if (now >= new Date(ev.ends_at).getTime()) return
               const { data: { session } } = await supabase.auth.getSession()
               const uid = session?.user?.id
               if (!uid || ev.excluded_user_ids?.includes(uid)) return
