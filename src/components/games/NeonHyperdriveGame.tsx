@@ -725,8 +725,10 @@ export function NeonHyperdriveGame({ quality, sound }: Props) {
       setScore(0); setLives(3); setNitro(100); setBoostState('ready'); setDrifting(false)
     }
     startFnRef.current = () => {
-      audio.start()
-      if (soundRef.current) playTone(520, 0.12, 'sawtooth', 0.07)
+      try {
+        audio.start()
+        if (soundRef.current) playTone(520, 0.12, 'sawtooth', 0.07)
+      } catch {}
       reset()
       phaseRef.current = 'playing'
       setPhase('playing')
