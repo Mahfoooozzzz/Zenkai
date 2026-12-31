@@ -44,7 +44,7 @@ export function MobileHeader({ onOpenDrawer }: MobileHeaderProps) {
         >
           <Menu className="size-5" />
         </button>
-        <Logo size={28} to="/home" textClassName="text-sm font-bold" />
+        <Logo size={28} to="/" textClassName="text-sm font-bold" />
       </div>
 
       <div className="flex items-center gap-1.5">

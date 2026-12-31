@@ -1348,7 +1348,17 @@ const slider = (label: string, key: 'opacity' | 'lh' | 'width' | 'blur' | 'scale
       h.attachMedia(v)
       h.on(Hls.Events.MANIFEST_PARSED, (_: any, d: any) => {
         disableNativeTracks()
-        const all = (d.levels || []).map((l: any, i: number) => ({ i, h: l.height || 0, br: l.bitrate || 0, label: l.height ? `${l.height}p` : `Level ${i + 1}` }))
+        const all = (d.levels || []).map((l: any, i: number) => {
+        const w = l.width || 0
+        const h = l.height || 0
+        const label = w >= 3800 || h >= 2100 ? '4K'
+          : w >= 2500 || h >= 1400 ? '1440p'
+          : w >= 1900 || h >= 1000 ? '1080p'
+          : w >= 1260 || h >= 700 ? '720p'
+          : w >= 840 || h >= 460 ? '480p'
+          : h ? `${h}p` : `Level ${i + 1}`
+        return { i, h, br: l.bitrate || 0, label }
+      })
         // one entry per height (a stream can list several codecs of the same size): keep the richest
         const list = all.filter((l: any) => !l.h || !all.some((o: any) => o.h === l.h && o.br > l.br)).sort((a: any, b: any) => b.h - a.h)
         setLevels(list)

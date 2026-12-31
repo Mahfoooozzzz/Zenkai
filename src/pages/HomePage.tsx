@@ -1,3 +1,4 @@
+import { NewYear } from '../components/NewYear'
 import { useEffect, useMemo } from 'react'
 import { fetchHome, fetchLatestEpisodes } from '../services/anilist'
 import { useAsync } from '../hooks/useAsync'
@@ -43,6 +44,7 @@ export default function HomePage() {
 
   return (
     <main>
+      <NewYear />
       {/* Hero Carousel: 70% viewport height so content peeks through from below */}
       {home.loading ? (
         <div className="relative h-[68svh] max-h-[660px] min-h-[460px] overflow-hidden lg:h-[70svh] lg:max-h-[660px]">

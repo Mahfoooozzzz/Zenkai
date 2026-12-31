@@ -30,11 +30,11 @@ export function AppShell({ top = true, bottom = true }: { top?: boolean; bottom?
   return (
     <>
       {top && <header className={`m3-top md:hidden ${pathname === '/home' || pathname === '/movies' ? 'm3-clear' : ''}`}>
-        <ZkText className="text-xl font-extrabold">ZENKAI</ZkText>
+        <NavLink to="/" aria-label="Zenkai homepage" className=""><ZkText className="text-xl font-extrabold">ZENKAI</ZkText></NavLink>
         <div className="flex gap-1">{search}<NotificationsBell className="m3-icon" /><ThemeToggle /></div>
       </header>}
       <nav aria-label="Main" className="m3-side">
-        <ZkText className="m3-brand">ZENKAI</ZkText>
+        <NavLink to="/" aria-label="Zenkai homepage" className="m3-brand"><ZkText className="">ZENKAI</ZkText></NavLink>
         <div className="flex justify-center gap-1 lg:justify-start">{search}<span className="hidden lg:contents"><NotificationsBell className="m3-icon" /><ThemeToggle /></span></div>
         <Links items={MAIN} />
         <div className="m3-extra"><Links items={MORE} /></div>

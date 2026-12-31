@@ -160,7 +160,7 @@ export const DesktopSidebar = memo(function DesktopSidebar({ collapsed, onToggle
           </div>
         ) : (
           <div className="flex h-11 items-center justify-between gap-2 px-1.5">
-            <Link to="/home" className="group flex min-w-0 items-center gap-2">
+            <Link to="/" className="group flex min-w-0 items-center gap-2">
               <img src="/logo.png" alt="Zenkai" className="size-7 shrink-0 object-contain drop-shadow transition-transform duration-200 group-hover:scale-105" />
               <div className="flex min-w-0 flex-col leading-tight">
                 <span className="truncate font-display text-[14px] font-bold tracking-tight text-foreground">Zenkai</span>

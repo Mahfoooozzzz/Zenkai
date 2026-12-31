@@ -8,7 +8,7 @@ export function Logo({
   showText = true,
   className,
   textClassName,
-  to = '/home',
+  to = '/',
 }: {
   size?: number
   showText?: boolean

@@ -1,3 +1,4 @@
+import { NewYear } from '../components/NewYear'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Compass, Search, X } from 'lucide-react'
@@ -41,6 +42,7 @@ export default function MoviesHomePage() {
 
   return (
     <main>
+      <NewYear compact />
       <MovieHero items={data.data?.hero ?? undefined} loading={data.loading} />
 
       <div className="relative z-10 space-y-12 pb-28 sm:space-y-16 md:pb-20">

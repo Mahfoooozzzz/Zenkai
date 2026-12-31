@@ -249,7 +249,98 @@ function Emojified({ text, big }: { text: string; big?: boolean }) {
   return <>{out}</>
 }
 
+function CodeSnippetBlock({ lang, code }: { lang: string; code: string }) {
+  const [copied, setCopied] = useState(false)
+  const [playOpen, setPlayOpen] = useState(false)
+  const isHtml =
+    /^(html|htm)$/i.test(lang.trim()) ||
+    /<!doctype\s+html|<html[\s>]|<body[\s>]|<script[\s>]|<style[\s>]/i.test(code)
+
+  return (
+    <div className="my-2 overflow-hidden rounded-xl border border-white/15 bg-[#0B0B0F]">
+      <div className="flex items-center justify-between border-b border-white/10 bg-white/[0.04] px-3 py-1.5 text-[11px]">
+        <span className="font-mono font-semibold uppercase tracking-wider text-white/60">
+          {lang.trim() || 'code'}
+        </span>
+        <div className="flex items-center gap-2">
+          {isHtml && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation()
+                setPlayOpen(true)
+              }}
+              className="inline-flex items-center gap-1 rounded-md bg-emerald-500/20 px-2 py-0.5 font-medium text-emerald-300 hover:bg-emerald-500/30"
+            >
+              ▶ Play
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              navigator.clipboard?.writeText(code)
+              setCopied(true)
+              setTimeout(() => setCopied(false), 1500)
+            }}
+            className="rounded-md bg-white/10 px-2 py-0.5 font-medium text-white/80 hover:bg-white/20"
+          >
+            {copied ? 'Copied' : 'Copy'}
+          </button>
+        </div>
+      </div>
+      <pre className="max-h-80 overflow-x-auto p-3 text-xs leading-relaxed text-zinc-100">
+        <code>{code}</code>
+      </pre>
+      {playOpen && (
+        <div
+          className="fixed inset-0 z-50 flex flex-col bg-black/90 p-3 backdrop-blur-sm"
+          onClick={() => setPlayOpen(false)}
+        >
+          <div
+            className="mx-auto flex h-full w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#0D0D12]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-white/10 px-4 py-2.5">
+              <span className="text-xs font-semibold text-white">HTML Preview</span>
+              <button
+                type="button"
+                onClick={() => setPlayOpen(false)}
+                className="rounded-lg bg-white/10 px-2.5 py-1 text-xs text-white hover:bg-white/20"
+              >
+                Close
+              </button>
+            </div>
+            <iframe
+              title="HTML Preview"
+              sandbox="allow-scripts"
+              srcDoc={code}
+              className="h-full w-full flex-1 bg-white"
+            />
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function RichText({ text }: { text: string }) {
+  const codeChunks = text.split(/(```[^\n]*\n[\s\S]*?(?:```|$))/g)
+  if (codeChunks.length > 1) {
+    return (
+      <div className="space-y-1.5">
+        {codeChunks.map((chunk, idx) => {
+          if (chunk.startsWith('```')) {
+            const nl = chunk.indexOf('\n')
+            const lang = nl > 3 ? chunk.slice(3, nl).trim() : ''
+            const body = (nl >= 0 ? chunk.slice(nl + 1) : chunk.slice(3)).replace(/```$/, '').trimEnd()
+            return <CodeSnippetBlock key={idx} lang={lang} code={body} />
+          }
+          return chunk.trim() ? <RichText key={idx} text={chunk} /> : null
+        })}
+      </div>
+    )
+  }
   const parts = text.split(/(\|\|[^|]+?\|\|)/g)
   const stripped = text.replace(ANY_EMOJI, '').trim()
   const count = text.match(ANY_EMOJI)?.length ?? 0
@@ -271,9 +362,17 @@ function MessageBody({ text, onMedia }: { text: string; onMedia?: () => void }) 
   const videos: Array<{ title: string; source: string; thumbnail: string; url: string }> = []
   const vsCards: Array<{ nameA: string; imgA: string; nameB: string; imgB: string; probA: number; probB: number; verdict: string }> = []
 
-  const cleanedText = text
+  const safePinImg = (u: string) =>
+    u ? u.trim().replace(/^http:\/\//i, 'https://').replace(/i\.pinimg\.com\/originals\//i, 'i.pinimg.com/736x/') : u
+  const normalizedRaw = text
+    .replace(/\[(ZENKA_(?:CARD|VIDEO|VS)\|[^\]]*)\]/g, (_m, inner) => `[${inner.replace(/\s*\r?\n\s*/g, '')}]`)
+    .replace(/\[(ZENKA_(?:CARD|VIDEO|VS)\|[^\]]*)$/, (_m, inner) => `[${inner.replace(/\s*\r?\n\s*/g, '')}]`)
+
+  const cleanedText = normalizedRaw
     .replace(cardRe, (_m, title, subtitle, image, link) => {
-      if (image) cards.push({ title, subtitle, image, link })
+      const safeImg = safePinImg(image)
+      const safeLnk = safePinImg(link || safeImg)
+      if (safeImg) cards.push({ title: title.trim(), subtitle: subtitle.trim(), image: safeImg, link: safeLnk })
       return ''
     })
     .replace(videoRe, (_m, title, source, thumbnail, url) => {
@@ -284,9 +383,9 @@ function MessageBody({ text, onMedia }: { text: string; onMedia?: () => void }) 
       if (nameA && nameB) {
         vsCards.push({
           nameA,
-          imgA,
+          imgA: safePinImg(imgA),
           nameB,
-          imgB,
+          imgB: safePinImg(imgB),
           probA: Math.max(5, Math.min(95, Number(probA) || 50)),
           probB: Math.max(5, Math.min(95, Number(probB) || 50)),
           verdict,

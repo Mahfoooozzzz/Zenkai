@@ -1,3 +1,4 @@
+import { NewYear } from '../components/NewYear'
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { BadgeCheck, Film, Hash, Heart, ImagePlus, MessageCircle, PenLine, Plus, Search, X } from 'lucide-react'
@@ -319,7 +320,7 @@ export default function HubPage() {
   /* ---------------------------------------------------------------- render */
   const chat = tab === 'chat'
   return (
-    <main className={chat ? 'flex h-[calc(100dvh-3.5rem)] w-full flex-col md:h-dvh' : 'mx-auto w-full max-w-5xl pb-28 md:pb-12'}>
+    <main className={chat ? 'flex h-[calc(100dvh-8rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-full flex-col md:h-dvh' : 'mx-auto w-full max-w-5xl pb-28 md:pb-12'}>
       {/* top bar */}
       <header className="sticky top-14 z-30 shrink-0 border-b border-border/60 bg-background/85 backdrop-blur-xl md:top-0">
         <div className="flex h-12 items-center gap-2 px-2 sm:px-4">
@@ -338,6 +339,8 @@ export default function HubPage() {
           </div>
         </div>
       </header>
+
+      {tab === 'posts' && <NewYear compact />}
 
       {chat ? (
         <div className="min-h-0 flex-1">

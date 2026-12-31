@@ -1,3 +1,4 @@
+import { NewYear } from '../components/NewYear'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Search, X } from 'lucide-react'
@@ -136,6 +137,7 @@ export default function CatalogPage({ preset }: { preset: Preset }) {
 
   return (
     <main className="m3-page max-w-7xl">
+      <NewYear compact />
       <header>
         <p className="mb-2 eyebrow text-accent">{copy.eyebrow}</p>
         <h1 className="font-display text-4xl font-black tracking-tight">

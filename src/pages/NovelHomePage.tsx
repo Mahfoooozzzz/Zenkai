@@ -1,3 +1,4 @@
+import { NewYear } from '../components/NewYear'
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAsync } from '../hooks/useAsync'
@@ -69,6 +70,7 @@ export default function NovelHomePage() {
 
   return (
     <main>
+      <NewYear compact />
       <DiscoverHero
         eyebrow="Web novels & light novels"
         title="Get lost in a"

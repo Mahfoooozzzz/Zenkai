@@ -1,3 +1,4 @@
+import { NewYear } from '../components/NewYear'
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type MouseEvent as RMouseEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowUpRight, ChevronDown, Code2, MessageSquare, Shuffle, Smartphone } from 'lucide-react'
@@ -92,6 +93,7 @@ export default function LandingPage() {
 
   return (
     <main className="relative flex min-h-svh flex-col bg-background text-foreground overflow-x-hidden">
+      <NewYear />
           <motion.div
             key="landing-page-content"
             initial={{ opacity: 0, y: 12 }}

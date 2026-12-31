@@ -218,9 +218,9 @@ function MomentCard({
       data-moment-id={moment.id}
       onMouseMove={bumpControls}
       onTouchStart={bumpControls}
-      className="relative mx-auto flex w-full max-w-md snap-center items-center justify-center"
+      className="relative mx-auto flex h-full w-full shrink-0 snap-start snap-always items-center justify-center py-2"
     >
-      <div className="relative aspect-[9/14] w-full overflow-hidden rounded-3xl border border-border/60 bg-black shadow-2xl">
+      <div className="relative h-full w-full max-w-md overflow-hidden rounded-3xl border border-border/60 bg-black shadow-2xl">
         {/* Background cover poster while loading/buffering */}
         {moment.anime_cover && (loading || buffering || !streamUrl) && serverStatus.mode === 'web' && (
           <img
@@ -602,7 +602,7 @@ export function MomentsFeed({ onNeedAuth }: { onNeedAuth: () => void }) {
     const target = moments[idx]
     if (!target) return
     const el = cardElsRef.current.get(target.id)
-    el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
   }, [moments])
 
   // Keyboard ArrowUp / ArrowDown Reels navigation
@@ -695,7 +695,7 @@ export function MomentsFeed({ onNeedAuth }: { onNeedAuth: () => void }) {
 
   return (
     <>
-    <div className="snap-y snap-mandatory space-y-6 px-3 py-5">
+    <div className="h-[calc(100dvh-11.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] snap-y snap-mandatory overflow-y-auto overscroll-contain px-3 [scrollbar-width:none] md:h-[calc(100dvh-3rem)]">
       {moments.map((m, i) => (
         <MomentCard
           key={m.id}
