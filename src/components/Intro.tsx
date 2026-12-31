@@ -14,6 +14,7 @@ export function Intro() {
     if (!reduced() && !seen('zk_splash', sessionStorage)) return 'splash'
     return seen('zk_noads_seen') ? 'done' : 'popup'
   })
+  const [leavingNy, setLeavingNy] = useState(false)
   const video = useRef<HTMLVideoElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
   const finish = () => {
@@ -24,21 +25,35 @@ export function Intro() {
     setStage(seen('zk_noads_seen') ? 'done' : 'popup')
   }
 
+  const triggerNewYearEnter = () => {
+    if (leavingNy) return
+    setLeavingNy(true)
+    setTimeout(finish, 1450)
+  }
+
   // A tab left open on New Year's Eve gets the greeting at midnight.
   useEffect(() => {
     const wait = MIDNIGHT - Date.now()
     if (wait <= 0 || wait > 86_400_000 || reduced()) return
-    const t = setTimeout(() => setStage('newyear'), wait)
+    const t = setTimeout(() => {
+      setLeavingNy(false)
+      setStage('newyear')
+    }, wait)
     return () => clearTimeout(t)
   }, [])
 
   useEffect(() => {
-    if (stage === 'popup') dialog.current?.showModal()
+    if (stage === 'popup') {
+      try {
+        if (dialog.current && !dialog.current.open) dialog.current.showModal()
+      } catch {}
+    }
     // browsers often block sound on load: retry muted, and skip the intro if it still cannot play
     const v = video.current
     v?.play().catch(() => { v.muted = true; v.play().catch(finish) })
-    if (stage === 'done' || stage === 'popup') return
-    const t = setTimeout(finish, stage === 'video' ? 11000 : stage === 'newyear' ? 3600 : 2600)
+    // New Year splash waits for user click — never auto-fades on its own
+    if (stage === 'done' || stage === 'popup' || stage === 'newyear') return
+    const t = setTimeout(finish, stage === 'video' ? 11000 : 2600)
     return () => clearTimeout(t)
   }, [stage])
 
@@ -52,13 +67,24 @@ export function Intro() {
       </dialog>
     )
   return (
-    <div className="zk-intro">
+    <div className={`zk-intro ${stage === 'newyear' && leavingNy ? 'ny-intro-leaving' : ''}`}>
       {stage === 'newyear' ? (
-        <div className="ny-splash">
+        <div className={`ny-splash ${leavingNy ? 'is-leaving' : ''}`}>
+          <div aria-hidden className="ny-circle ny-circle-a" />
+          <div aria-hidden className="ny-circle ny-circle-b" />
+          <div aria-hidden className="ny-circle ny-circle-c" />
           <div aria-hidden className="ny-sun" />
           <p className="ny-splash-year">{YEAR}</p>
           <h2>{Date.now() < MIDNIGHT ? 'See you next year' : 'Happy New Year'}</h2>
-          <p>from Zenkai</p>
+          <p className="ny-splash-sub">from Zenkai</p>
+          <button
+            type="button"
+            onClick={triggerNewYearEnter}
+            className="ny-enter-btn"
+          >
+            <span>Happy New Year {YEAR}</span>
+            <span aria-hidden className="ny-enter-arrow">→</span>
+          </button>
         </div>
       ) : stage === 'video' ? (
         <video ref={video} src="/intro.mp4" playsInline preload="auto" onEnded={finish} onError={finish} className="h-full w-full object-contain" />
@@ -68,7 +94,9 @@ export function Intro() {
           <path pathLength={1} fill="#a3a3a3" d="M753 340H820L450 620H387Z" />
         </svg>
       )}
-      <button type="button" onClick={finish} className="absolute bottom-6 right-4 rounded-full bg-white/15 px-5 py-2.5 text-sm font-semibold text-white">Skip</button>
+      {stage !== 'newyear' && (
+        <button type="button" onClick={finish} className="absolute bottom-6 right-4 rounded-full bg-white/15 px-5 py-2.5 text-sm font-semibold text-white">Skip</button>
+      )}
     </div>
   )
 }

@@ -31,11 +31,11 @@ export default function HomePage() {
 
   const rows = useMemo(
     () => ({
-      trending: home.data?.trending.map(mediaToCard),
-      season: home.data?.season.map(mediaToCard),
-      popular: home.data?.popular.map(mediaToCard),
-      top: home.data?.top.map(mediaToCard),
-      upcoming: home.data?.upcoming.map(mediaToCard),
+      trending: home.data?.trending?.map(mediaToCard),
+      season: home.data?.season?.map(mediaToCard),
+      popular: home.data?.popular?.map(mediaToCard),
+      top: home.data?.top?.map(mediaToCard),
+      upcoming: home.data?.upcoming?.map(mediaToCard),
     }),
     [home.data],
   )
