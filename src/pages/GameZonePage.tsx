@@ -1,5 +1,7 @@
 import { Component, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Gamepad2, Maximize2, Minimize2, Trophy, Volume2, VolumeX } from 'lucide-react'
+import { ChronoGauntletGame } from '../components/games/ChronoGauntletGame'
 import { GameLeaderboard } from '../components/games/GameLeaderboard'
 import { NeonHyperdriveGame } from '../components/games/NeonHyperdriveGame'
 import { SkyFlap3DGame } from '../components/games/SkyFlap3DGame'
@@ -7,7 +9,7 @@ import { syncGameHighScore } from '../lib/games/gameLeaderboard'
 import { getBestScore, type PbrQuality } from '../lib/games/pbrEngine'
 import { cn } from '../lib/utils'
 
-type GameId = 'neon-hyperdrive' | 'sky-flap-3d' | 'project-shadow'
+type GameId = 'chrono-gauntlet-2027' | 'neon-hyperdrive' | 'sky-flap-3d' | 'project-shadow'
 
 interface GameMeta {
   id: GameId
@@ -20,6 +22,15 @@ interface GameMeta {
 }
 
 const GAMES: GameMeta[] = [
+  {
+    id: 'chrono-gauntlet-2027',
+    title: 'Chrono Gauntlet 2027',
+    category: 'arcade',
+    tagline: '10-Min New Year Event! Dodge lasers & seekers. Scores add up — Top 3 win 20k, 15k & 10k ZC!',
+    controls: 'Phone: Drag anywhere · Desktop: Mouse or WASD / Arrows',
+    accent: 'from-amber-500/25 via-rose-500/20 to-transparent',
+    specs: ['10m Event', '20k/15k/10k ZC', 'Phone & Desktop'],
+  },
   {
     id: 'neon-hyperdrive',
     title: 'Neon Hyperdrive',
@@ -62,7 +73,11 @@ class GameBoundary extends Component<{ children: ReactNode }, { error: string }>
 }
 
 export default function GameZonePage() {
-  const [selected, setSelected] = useState<GameId>('neon-hyperdrive')
+  const [searchParams] = useSearchParams()
+  const initialGame = searchParams.get('game') as GameId | null
+  const [selected, setSelected] = useState<GameId>(
+    initialGame && GAMES.some((g) => g.id === initialGame) ? initialGame : 'chrono-gauntlet-2027',
+  )
   const [quality, setQuality] = useState<PbrQuality>('ultra')
   const [sound, setSound] = useState(true)
   const [isFullscreen, setIsFullscreen] = useState(false)
@@ -173,6 +188,7 @@ export default function GameZonePage() {
 
         <div onContextMenu={(e) => e.preventDefault()} style={{ userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none', WebkitTapHighlightColor: 'transparent' }} className={cn('w-full bg-black', isFullscreen ? 'min-h-0 flex-1' : 'h-[56dvh] min-h-[340px] max-h-[640px] sm:h-auto sm:aspect-[16/10]')}>
           <GameBoundary key={`${selected}-${quality}`}>
+            {selected === 'chrono-gauntlet-2027' && <ChronoGauntletGame sound={sound} />}
             {selected === 'neon-hyperdrive' && <NeonHyperdriveGame key={`nh-${quality}`} quality={quality} sound={sound} />}
             {selected === 'sky-flap-3d' && <SkyFlap3DGame key={`sf-${quality}`} quality={quality} sound={sound} />}
             {selected === 'project-shadow' && (

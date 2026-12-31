@@ -122,3 +122,55 @@ export async function fetchGameLeaderboard(gameId: string, userId?: string): Pro
     },
   }
 }
+
+/** Add a run's score to the signed-in user's cumulative score for an event game. */
+export async function addCumulativeGameScore(gameId: string, delta: number): Promise<number | null> {
+  const clean = Math.max(0, Math.floor(delta))
+  if (!clean) return null
+  try {
+    const { data: { session } } = await supabase.auth.getSession()
+    const uid = session?.user?.id
+    if (!uid) return null
+
+    const { data: existing } = await supabase
+      .from('game_scores')
+      .select('high_score')
+      .eq('user_id', uid)
+      .eq('game_id', gameId)
+      .maybeSingle()
+
+    const next = (Number(existing?.high_score) || 0) + clean
+    const { error } = await supabase
+      .from('game_scores')
+      .upsert(
+        { user_id: uid, game_id: gameId, high_score: next, updated_at: new Date().toISOString() },
+        { onConflict: 'user_id,game_id' },
+      )
+    if (!error) {
+      notifyGameScoreUpdated(gameId)
+      return next
+    }
+  } catch {}
+  return null
+}
+
+export interface NyGauntletEventConfig {
+  game_id: string
+  starts_at: string
+  ends_at: string
+  prizes: number[]
+}
+
+export async function fetchNyGauntletEvent(): Promise<NyGauntletEventConfig | null> {
+  try {
+    const { data } = await supabase
+      .from('app_config')
+      .select('value')
+      .eq('key', 'ny27_gauntlet_event')
+      .maybeSingle()
+    if (!data?.value) return null
+    const parsed = typeof data.value === 'string' ? JSON.parse(data.value) : data.value
+    if (parsed && parsed.ends_at) return parsed as NyGauntletEventConfig
+  } catch {}
+  return null
+}
