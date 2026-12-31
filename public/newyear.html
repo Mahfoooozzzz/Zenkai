@@ -147,19 +147,34 @@ function tick(){
 }
 syncMidnightGifts();
 
-// Global Celebrate Counter (starts at 100, persists in localStorage + Cloudflare Edge Cache/KV)
+// Global Celebrate Counter (starts at 100, synced globally across all users)
 const BASE_CEL=100;
-let celebrateCount=BASE_CEL;
+let celebrateCount=BASE_CEL,celPending=0;
 try{celebrateCount=Math.max(BASE_CEL,Number(localStorage.getItem('zk_ny_cel_count')||BASE_CEL))}catch{}
 function saveCelLocal(v){try{localStorage.setItem('zk_ny_cel_count',String(v))}catch{}}
 function renderCel(){ $('celStat').innerHTML=`<b>${celebrateCount.toLocaleString()}</b> celebrations worldwide`; }
 renderCel();
-fetch('/api/newyear-celebrate',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(d&&typeof d.count==='number'&&d.count>celebrateCount){celebrateCount=d.count;saveCelLocal(celebrateCount);renderCel()}}).catch(()=>{});
+function fetchGlobalCel(){
+  if(celPending>0)return;
+  fetch('/api/newyear-celebrate',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{
+    if(d&&typeof d.count==='number'&&d.count>=BASE_CEL&&celPending===0){
+      celebrateCount=d.count;saveCelLocal(celebrateCount);renderCel();
+    }
+  }).catch(()=>{});
+}
+fetchGlobalCel();
+setInterval(()=>{if(document.visibilityState==='visible')fetchGlobalCel()},5000);
 function recordCelebrate(){
+  celPending++;
   celebrateCount=Math.max(BASE_CEL,celebrateCount)+1;
   saveCelLocal(celebrateCount);
   renderCel();
-  fetch('/api/newyear-celebrate',{method:'POST',cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(d&&typeof d.count==='number'&&d.count>=celebrateCount){celebrateCount=d.count;saveCelLocal(celebrateCount);renderCel()}}).catch(()=>{});
+  fetch('/api/newyear-celebrate',{method:'POST',cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{
+    celPending=Math.max(0,celPending-1);
+    if(d&&typeof d.count==='number'&&d.count>=BASE_CEL&&celPending===0){
+      celebrateCount=d.count;saveCelLocal(celebrateCount);renderCel();
+    }
+  }).catch(()=>{celPending=Math.max(0,celPending-1)});
 }
 
 const cv=$('fx'),c=cv.getContext('2d');
