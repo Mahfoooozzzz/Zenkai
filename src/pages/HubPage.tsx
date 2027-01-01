@@ -1,4 +1,3 @@
-import { NewYear } from '../components/NewYear'
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { BadgeCheck, Film, Hash, Heart, ImagePlus, MessageCircle, PenLine, Plus, Search, X } from 'lucide-react'
@@ -339,8 +338,6 @@ export default function HubPage() {
           </div>
         </div>
       </header>
-
-      {tab === 'posts' && <NewYear compact note="Leave a wish for the community." action={<Button variant="accent" size="md" className="relative" onClick={openComposer}>Post a wish</Button>} />}
 
       {chat ? (
         <div className="min-h-0 flex-1">

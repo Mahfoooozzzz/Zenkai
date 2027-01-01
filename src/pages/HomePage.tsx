@@ -1,4 +1,3 @@
-import { NewYear } from '../components/NewYear'
 import { useEffect, useMemo } from 'react'
 import { fetchHome, fetchLatestEpisodes } from '../services/anilist'
 import { useAsync } from '../hooks/useAsync'
@@ -58,8 +57,6 @@ export default function HomePage() {
       )}
 
       <div className="relative z-10 mt-4 space-y-8 pb-16 sm:space-y-10">
-        <NewYear />
-
         {/* Continue Watching Row */}
         <ContinueRow />
 

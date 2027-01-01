@@ -75,11 +75,6 @@ const ZenkaAiPage = lazy(() => import('./pages/ZenkaAiPage'))
 const ZenkaAiSettingsPage = lazy(() => import('./pages/ZenkaAiSettingsPage'))
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
 
-function NewYearRedirect() {
-  useEffect(() => { window.location.replace('/newyear.html') }, [])
-  return null
-}
-
 export default function App() {
   const { pathname, search } = useLocation()
   const navigate = useNavigate()
@@ -172,7 +167,6 @@ export default function App() {
             <div key={pathname} className="zk-route flex w-full min-w-0 flex-1 flex-col">
             <Routes>
               <Route path="/" element={<LandingPage />} />
-              <Route path="/newyear" element={<NewYearRedirect />} />
               <Route path="/home" element={<HomePage />} />
               <Route path="/trending" element={<CatalogPage preset="trending" />} />
               <Route path="/popular" element={<CatalogPage preset="popular" />} />
