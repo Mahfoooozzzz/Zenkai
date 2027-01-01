@@ -819,6 +819,61 @@ const readPos = (id: number, ep: number) => {
   }
 }
 
+function extractFlixPkFromWasmB64(wpB64: string): Uint8Array | null {
+  try {
+    const bin = atob(wpB64)
+    const wasm = new Uint8Array(bin.length)
+    for (let i = 0; i < bin.length; i++) wasm[i] = bin.charCodeAt(i)
+    const readLeb = (p: number): [number, number] => {
+      let res = 0, shift = 0
+      while (p < wasm.length) {
+        const b = wasm[p++]
+        res |= (b & 0x7f) << shift
+        if ((b & 0x80) === 0) break
+        shift += 7
+      }
+      return [res, p]
+    }
+    let pos = 8
+    while (pos < wasm.length) {
+      const sec = wasm[pos++]
+      const [sz, nextPos] = readLeb(pos)
+      pos = nextPos
+      if (sec === 11) {
+        const [cnt, segStart] = readLeb(pos)
+        if (cnt > 0) {
+          let [, p] = readLeb(segStart)
+          while (p < pos + sz && wasm[p] !== 0x0b) p++
+          if (p < pos + sz) p++
+          const [dlen, dstart] = readLeb(p)
+          if (dlen >= 64 && dstart + 64 <= wasm.length) {
+            const pk = new Uint8Array(32)
+            for (let i = 0; i < 32; i++) pk[i] = wasm[dstart + i] ^ wasm[dstart + 32 + i]
+            return pk
+          }
+        }
+        break
+      }
+      pos += sz
+    }
+  } catch {}
+  return null
+}
+
+function decodeFlixM3u8WithPk(raw: string, pk: Uint8Array): string | null {
+  try {
+    const trimmed = raw.replace(/^\uFEFF/, '').trim()
+    if (!trimmed || trimmed.startsWith('#EXTM3U') || trimmed.includes('#EXT-X-')) return null
+    const bin = atob(trimmed)
+    const out = new Uint8Array(bin.length)
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i) ^ pk[i % pk.length]
+    const decoded = new TextDecoder('utf-8').decode(out)
+    return decoded.trimStart().startsWith('#EXTM3U') || decoded.includes('#EXT-X-') ? decoded : null
+  } catch {
+    return null
+  }
+}
+
 export default function CinePlayer({
   streamUrl, intro, outro, title, episode, episodeTitle = '', totalEpisodes, availableEpisodes, animeId, format, streamFormat,
   directSubtitles = [], audioMode = 'sub', hasDub = true, hasSub = true, preview = false, onAudio, dubs, onDub, onAudioTracks, audioSel, tourReady = true, servers, serverId, onServer,
@@ -1322,6 +1377,25 @@ const slider = (label: string, key: 'opacity' | 'lh' | 'width' | 'blur' | 'scale
     let fails = 0
 
     if (!isFileSrc(streamUrl, streamFormat) && Hls.isSupported()) {
+      const wpMatch = streamUrl.match(/#zk_wp=([^&]+)/)
+      const flixPk = wpMatch ? extractFlixPkFromWasmB64(decodeURIComponent(wpMatch[1])) : null
+      const cleanStreamUrl = streamUrl.replace(/#zk_wp=[^&]+/, '')
+      const BaseLoader = (Hls as any).DefaultConfig?.loader
+      const FlixPlaylistLoader = flixPk && BaseLoader
+        ? class extends BaseLoader {
+            load(context: any, config: any, callbacks: any) {
+              const origOnSuccess = callbacks.onSuccess
+              callbacks.onSuccess = (response: any, stats: any, ctx: any, networkDetails: any) => {
+                if (typeof response?.data === 'string') {
+                  const decoded = decodeFlixM3u8WithPk(response.data, flixPk)
+                  if (decoded) response = { ...response, data: decoded }
+                }
+                origOnSuccess(response, stats, ctx, networkDetails)
+              }
+              super.load(context, config, callbacks)
+            }
+          }
+        : undefined
       h = new Hls({
         enableWorker: true,
         backBufferLength: 90,
@@ -1330,6 +1404,7 @@ const slider = (label: string, key: 'opacity' | 'lh' | 'width' | 'blur' | 'scale
         renderTextTracksNatively: false,
         enableWebVTT: false,
         enableCEA708Captions: false,
+        ...(FlixPlaylistLoader ? { pLoader: FlixPlaylistLoader } : {}),
       })
       hls.current = h
       h.subtitleTrack = -1
@@ -1344,7 +1419,7 @@ const slider = (label: string, key: 'opacity' | 'lh' | 'width' | 'blur' | 'scale
       disableNativeTracks()
       v.addEventListener('loadedmetadata', disableNativeTracks)
       v.textTracks?.addEventListener?.('addtrack', disableNativeTracks)
-      h.loadSource(noSeg ? streamUrl.replace('&seg=1', '') : streamUrl)
+      h.loadSource(noSeg ? cleanStreamUrl.replace('&seg=1', '') : cleanStreamUrl)
       h.attachMedia(v)
       h.on(Hls.Events.MANIFEST_PARSED, (_: any, d: any) => {
         disableNativeTracks()

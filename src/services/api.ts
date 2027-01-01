@@ -259,8 +259,18 @@ async function fetchStreamFromApi(p: StreamParams): Promise<StreamResult> {
   const isFlixCloud = r.server?.toLowerCase().includes('flixcloud') || r.rawStreamUrl?.includes('parse-flixcloud')
   const isAcdn = r.server?.toLowerCase().includes('acdn') || r.rawStreamUrl?.includes('ravok.buzz') || r.rawStreamUrl?.includes('as-cdn')
 
-  // Only direct CDNs (VidStream / MegaPlay) bypass the worker proxy when Companion is active
-  if (hasCompanion && !isFlixCloud && !isAcdn) {
+  // For FlixCloud, pass the direct fetch9/flixcloud URL + w_payload hash so CinePlayer's hls.js pLoader
+  // decrypts playlists client-side in-browser (0 enc-dec.app / 0 Lovable / 0 Worker segment requests).
+  if (isFlixCloud && r.rawStreamUrl?.includes('parse-flixcloud')) {
+    try {
+      const parsed = new URL(r.rawStreamUrl)
+      const inner = parsed.searchParams.get('url') || ''
+      const wp = parsed.searchParams.get('w_payload') || ''
+      if (inner.startsWith('http') && wp) {
+        activeUrl = `${inner}#zk_wp=${encodeURIComponent(wp)}`
+      }
+    } catch {}
+  } else if (hasCompanion && !isFlixCloud && !isAcdn) {
     let directUrl = r.rawStreamUrl
     if (!directUrl && r.streamUrl && r.streamUrl.includes('url=')) {
       try {
