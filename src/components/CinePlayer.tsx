@@ -1408,8 +1408,10 @@ const slider = (label: string, key: 'opacity' | 'lh' | 'width' | 'blur' | 'scale
         : undefined
       h = new Hls({
         enableWorker: true,
-        backBufferLength: 90,
-        maxBufferLength: 45,
+        backBufferLength: 60,
+        maxBufferLength: 18,
+        maxMaxBufferLength: 30,
+        abrEwmaDefaultEstimate: 5_000_000,
         startPosition: saved > 10 ? saved : -1,
         renderTextTracksNatively: false,
         enableWebVTT: false,
