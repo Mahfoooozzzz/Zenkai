@@ -1396,6 +1396,16 @@ const slider = (label: string, key: 'opacity' | 'lh' | 'width' | 'blur' | 'scale
             }
           }
         : undefined
+      const FlixFragLoader = flixPk && BaseLoader
+        ? class extends BaseLoader {
+            load(context: any, config: any, callbacks: any) {
+              if (context?.url && !context.url.includes('webpage-launchpad.lovable.app/api/public/proxy')) {
+                context.url = `https://webpage-launchpad.lovable.app/api/public/proxy?url=${encodeURIComponent(context.url)}&referer=${encodeURIComponent('https://flixcloud.cc/')}`
+              }
+              super.load(context, config, callbacks)
+            }
+          }
+        : undefined
       h = new Hls({
         enableWorker: true,
         backBufferLength: 90,
@@ -1405,6 +1415,7 @@ const slider = (label: string, key: 'opacity' | 'lh' | 'width' | 'blur' | 'scale
         enableWebVTT: false,
         enableCEA708Captions: false,
         ...(FlixPlaylistLoader ? { pLoader: FlixPlaylistLoader } : {}),
+        ...(FlixFragLoader ? { fLoader: FlixFragLoader } : {}),
       })
       hls.current = h
       h.subtitleTrack = -1
