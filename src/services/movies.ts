@@ -700,8 +700,74 @@ export async function scanWebMovieServers(p: {
     } catch {}
   })()
 
+  const fmftpMultiPromise = (async () => {
+    try {
+      if (p.type !== 'movie') return
+      const apiUrl = p.tmdbId > 0
+        ? `https://fmftp.net/api/movies?tmdb_id=${p.tmdbId}`
+        : `https://fmftp.net/api/movies?q=${encodeURIComponent(p.title || '')}`
+      const proxiedApi = `${base}/api/public/proxy?url=${encodeURIComponent(apiUrl)}&referer=${encodeURIComponent('https://fmftp.net/')}`
+      const res = await fetch(proxiedApi, { signal: p.signal })
+      if (!res.ok) return
+      const json = await res.json()
+      const arr = Array.isArray(json?.data) ? json.data : []
+      const matches = arr.filter((item: any) =>
+        (p.tmdbId > 0 && Number(item?.tmdb_id) === p.tmdbId) ||
+        (p.imdbId && item?.imdb_id && String(item.imdb_id).toLowerCase() === p.imdbId.toLowerCase())
+      )
+      if (matches.length <= 1) return
+      matches.forEach((item: any, idx: number) => {
+        const fmId = Number(item?.id)
+        if (!fmId) return
+        const libName = String(item?.Library?.name || (idx === 0 ? 'English' : `Audio ${idx + 1}`)).trim()
+        const isHindi = /hindi|hin/i.test(libName) || /hindidub/i.test(String(item?.file_path || ''))
+        const audioLabel = isHindi ? 'Hindi' : (/hollywood/i.test(libName) ? 'English' : libName)
+        const rawDl = `https://fmftp.net/api/download/movie/${fmId}`
+        const proxyDl = `${base}/api/public/proxy?url=${encodeURIComponent(rawDl)}&referer=${encodeURIComponent('https://fmftp.net/')}`
+        const fp = String(item?.file_path || '')
+        const fmt = fp.toLowerCase().endsWith('.mkv') ? 'mkv' : 'mp4'
+        const srvId = idx === 0 ? 'web:fmftp' : `web:fmftp_${fmId}`
+        if (out.some((e) => e.id === srvId)) return
+        const entry: WebScannedServer = {
+          id: srvId,
+          name: `FM FTP (${audioLabel})`,
+          tags: ['Direct', fmt.toUpperCase(), audioLabel],
+          result: {
+            success: true,
+            server: srvId.replace('web:', ''),
+            subjectId: String(p.tmdbId),
+            title: p.title || 'Movie',
+            streamUrl: proxyDl,
+            proxyStreamUrl: proxyDl,
+            rawStreamUrl: rawDl,
+            downloadUrl: proxyDl,
+            quality: '1080p',
+            format: fmt,
+            dubs: [],
+            streams: [
+              {
+                quality: '1080p',
+                format: fmt,
+                url: rawDl,
+                streamUrl: proxyDl,
+                proxyStreamUrl: proxyDl,
+                rawStreamUrl: rawDl,
+                downloadUrl: proxyDl,
+              },
+            ],
+            subtitles: [],
+            referer: 'https://fmftp.net/',
+          },
+        }
+        out.push(entry)
+        p.onServerAvailable?.(entry)
+      })
+    } catch {}
+  })()
+
   await Promise.all([
     acdnPromise,
+    fmftpMultiPromise,
     ...serverDefs.map(async (srv) => {
       try {
         const qs = new URLSearchParams({
@@ -761,6 +827,7 @@ export async function scanWebMovieServers(p: {
             referer: `${base}/`,
           },
         }
+        if (out.some((e) => e.id === entry.id)) return
         out.push(entry)
         p.onServerAvailable?.(entry)
       } catch {}

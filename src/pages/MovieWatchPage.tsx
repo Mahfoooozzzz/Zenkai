@@ -345,14 +345,22 @@ export default function MovieWatchPage() {
   const serverValue = isMovieBoxVariant && dubs.length > 1 && curDub ? DUB + curDub : providerId ?? ''
   const hdplaySrv = webServers.find((w) => w.id === 'web:hdplay4u')
   const vidrockSrv = webServers.find((w) => w.id === 'web:vidrock')
-  const fmftpSrv = webServers.find((w) => w.id === 'web:fmftp')
+  const fmftpSrvs = webServers.filter((w) => w.id === 'web:fmftp' || w.id.startsWith('web:fmftp_'))
+  const fmftpSrv = fmftpSrvs[0]
   const statusFor = (srv: WebScannedServer | undefined, availLabel: string) =>
     srv ? availLabel : scanningWeb ? 'Scanning…' : 'Show unavailable'
 
   const serverOpts = [
     { id: 'web:hdplay4u', name: 'HDPlay4u', label: statusFor(hdplaySrv, 'Priority 1 · Direct HLS'), tags: ['HLS', 'Multi-Audio'] },
     { id: 'web:vidrock', name: 'VidRock', label: statusFor(vidrockSrv, 'Priority 2 · Direct HLS'), tags: ['HLS', 'Fast'] },
-    { id: 'web:fmftp', name: 'FM FTP', label: statusFor(fmftpSrv, 'Priority 3 · Direct MP4/MKV'), tags: ['Direct', 'MP4/MKV'] },
+    ...(fmftpSrvs.length > 0
+      ? fmftpSrvs.map((s, idx) => ({
+          id: s.id,
+          name: s.name,
+          label: `Priority ${3 + idx} · Direct MP4/MKV`,
+          tags: s.tags,
+        }))
+      : [{ id: 'web:fmftp', name: 'FM FTP', label: statusFor(fmftpSrv, 'Priority 3 · Direct MP4/MKV'), tags: ['Direct', 'MP4/MKV'] }]),
   ]
   const hrefFor = (n: number) => {
     const q = new URLSearchParams(params)
