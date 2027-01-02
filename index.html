@@ -37,8 +37,13 @@
         "@type": "WebSite",
         "name": "Zenkai",
         "url": "%SITE_URL%/",
-        "description": "Watch anime and movies, read manga and novels in one place.",
-        "image": "%SITE_URL%/og-image.jpg"
+        "description": "Watch anime online free in HD with English Sub & Dub, stream movies and TV series, and read manga and light novels in one place.",
+        "image": "%SITE_URL%/og-image.jpg",
+        "potentialAction": {
+          "@type": "SearchAction",
+          "target": "%SITE_URL%/browse?q={search_term_string}",
+          "query-input": "required name=search_term_string"
+        }
       }
     </script>
     <link rel="icon" type="image/png" href="/logo.png" />
@@ -73,6 +78,22 @@
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <main style="max-width:900px;margin:40px auto;padding:20px;font-family:sans-serif">
+        <h1>Zenkai — Watch Anime Online Free in HD · Movies, Series, Manga &amp; Novels</h1>
+        <p>
+          Stream anime online in HD with English Sub &amp; Dub, watch movies and TV series,
+          track airing schedules, and read manga and light novels on Zenkai.
+        </p>
+        <nav>
+          <a href="/browse">Browse Anime</a> |
+          <a href="/movies">Movies &amp; TV Series</a> |
+          <a href="/manga">Manga</a> |
+          <a href="/novels">Light Novels</a> |
+          <a href="/schedule">Airing Schedule</a>
+        </nav>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -793,9 +793,12 @@ export async function scanWebMovieServers(p: {
         const streams: MovieStream[] = data.streams.map((st: any) => {
           const ref = st.headers?.Referer || st.headers?.referer || ''
           const org = st.headers?.Origin || st.headers?.origin || ''
-          const autoProxy = !st.proxyUrl && ref
-            ? `${base}/api/public/proxy?url=${encodeURIComponent(st.url)}&referer=${encodeURIComponent(ref)}${org ? `&origin=${encodeURIComponent(org)}` : ''}`
-            : (st.proxyUrl || st.url)
+          const isLightspeed = String(st.url || '').includes('lightspeed.st')
+          const autoProxy = !st.proxyUrl && isLightspeed
+            ? `/api/cj-proxy?url=${encodeURIComponent(st.url)}&referer=${encodeURIComponent(ref || 'https://cinejoy.pk/')}${org ? `&origin=${encodeURIComponent(org)}` : ''}`
+            : !st.proxyUrl && ref
+              ? `${base}/api/public/proxy?url=${encodeURIComponent(st.url)}&referer=${encodeURIComponent(ref)}${org ? `&origin=${encodeURIComponent(org)}` : ''}`
+              : (st.proxyUrl || st.url)
           return {
             quality: st.quality || 'Auto',
             format: st.format || 'hls',
@@ -809,9 +812,12 @@ export async function scanWebMovieServers(p: {
         const subtitles = (data.subtitles || []).map((sub: any, idx: number) => {
           const sRef = sub.headers?.Referer || sub.headers?.referer || ''
           const sOrg = sub.headers?.Origin || sub.headers?.origin || ''
-          const subProxy = !sub.proxyUrl && sRef
-            ? `${base}/api/public/proxy?url=${encodeURIComponent(sub.url)}&referer=${encodeURIComponent(sRef)}${sOrg ? `&origin=${encodeURIComponent(sOrg)}` : ''}`
-            : (sub.proxyUrl || sub.url)
+          const isLightspeedSub = String(sub.url || '').includes('lightspeed.st')
+          const subProxy = !sub.proxyUrl && isLightspeedSub
+            ? `/api/cj-proxy?url=${encodeURIComponent(sub.url)}&referer=${encodeURIComponent(sRef || 'https://cinejoy.pk/')}${sOrg ? `&origin=${encodeURIComponent(sOrg)}` : ''}`
+            : !sub.proxyUrl && sRef
+              ? `${base}/api/public/proxy?url=${encodeURIComponent(sub.url)}&referer=${encodeURIComponent(sRef)}${sOrg ? `&origin=${encodeURIComponent(sOrg)}` : ''}`
+              : (sub.proxyUrl || sub.url)
           return {
             id: `websub_${srv.id}_${idx}`,
             label: sub.label || sub.language || 'Subtitle',
