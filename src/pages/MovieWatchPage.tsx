@@ -19,6 +19,7 @@ import {
   fetchEpisodes,
   fetchProviders,
   img,
+  DEFAULT_WEB_SERVERS,
   fetchMovieBoxStream,
   movieHref,
   resolveProvider,
@@ -85,7 +86,20 @@ export default function MovieWatchPage() {
     const ctrl = new AbortController()
     setWebServers([])
     setScanningWeb(true)
-    const ORDER: Record<string, number> = { 'web:acdn': 0, 'web:hdplay4u': 1, 'web:vidrock': 2, 'web:fmftp': 3 }
+    const ORDER: Record<string, number> = {
+      'web:acdn': 0,
+      'web:hdplay4u': 1,
+      'web:cinejoy_light': 2,
+      'web:cinejoy_nebula': 3,
+      'web:cinejoy_solara': 4,
+      'web:cinejoy_polaris': 5,
+      'web:vidrock': 6,
+      'web:fmftp': 7,
+      'web:movy': 8,
+      'web:rivestream': 9,
+      'web:cno': 10,
+      'web:hicine': 11,
+    }
     void scanWebMovieServers({
       tmdbId: id,
       imdbId: details.data.imdbId,
@@ -343,24 +357,28 @@ export default function MovieWatchPage() {
       ? dubs.map((d) => ({ id: DUB + d.id, name: `${p.label} · ${d.label}`, label: '', note: '', tags: [] as string[] }))
       : [{ id: p.id, name: p.label, label: '', note: '', tags: [] as string[] }]
   const serverValue = isMovieBoxVariant && dubs.length > 1 && curDub ? DUB + curDub : providerId ?? ''
-  const hdplaySrv = webServers.find((w) => w.id === 'web:hdplay4u')
-  const vidrockSrv = webServers.find((w) => w.id === 'web:vidrock')
   const fmftpSrvs = webServers.filter((w) => w.id === 'web:fmftp' || w.id.startsWith('web:fmftp_'))
-  const fmftpSrv = fmftpSrvs[0]
+  const acdnSrv = webServers.find((w) => w.id === 'web:acdn')
   const statusFor = (srv: WebScannedServer | undefined, availLabel: string) =>
     srv ? availLabel : scanningWeb ? 'Scanning…' : 'Show unavailable'
 
   const serverOpts = [
-    { id: 'web:hdplay4u', name: 'HDPlay4u', label: statusFor(hdplaySrv, 'Priority 1 · Direct HLS'), tags: ['HLS', 'Multi-Audio'] },
-    { id: 'web:vidrock', name: 'VidRock', label: statusFor(vidrockSrv, 'Priority 2 · Direct HLS'), tags: ['HLS', 'Fast'] },
-    ...(fmftpSrvs.length > 0
-      ? fmftpSrvs.map((s, idx) => ({
-          id: s.id,
-          name: s.name,
-          label: `Priority ${3 + idx} · Direct MP4/MKV`,
-          tags: s.tags,
-        }))
-      : [{ id: 'web:fmftp', name: 'FM FTP', label: statusFor(fmftpSrv, 'Priority 3 · Direct MP4/MKV'), tags: ['Direct', 'MP4/MKV'] }]),
+    ...(acdnSrv ? [{ id: acdnSrv.id, name: acdnSrv.name, label: 'Direct HLS · Multi-Audio', tags: acdnSrv.tags }] : []),
+    ...DEFAULT_WEB_SERVERS.flatMap((def, idx) => {
+      if (def.id === 'fmftp') {
+        return fmftpSrvs.length > 0
+          ? fmftpSrvs.map((s, fIdx) => ({
+              id: s.id,
+              name: s.name,
+              label: `Priority ${idx + 1 + fIdx} · Direct MP4/MKV`,
+              tags: s.tags,
+            }))
+          : [{ id: 'web:fmftp', name: 'FM FTP', label: statusFor(undefined, 'Direct MP4/MKV'), tags: def.tags }]
+      }
+      const found = webServers.find((w) => w.id === `web:${def.id}`)
+      const kindLbl = def.tags.includes('Direct') ? 'Direct' : 'Direct HLS'
+      return [{ id: `web:${def.id}`, name: def.name, label: statusFor(found, `Priority ${idx + 1} · ${kindLbl}`), tags: def.tags }]
+    }),
   ]
   const hrefFor = (n: number) => {
     const q = new URLSearchParams(params)

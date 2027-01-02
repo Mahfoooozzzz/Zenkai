@@ -9,13 +9,7 @@ import {
   probeHelperApk,
 } from '../lib/helperClient'
 
-export const DIRECT_MOVIE_SERVER_IDS = new Set([
-  'moviebox',
-  'moviebox-regional',
-  'hdhub4u',
-  'moviesdrive',
-  'bollyflix',
-  'rogmovies',
+export const DIRECT_MOVIE_SERVER_IDS = new Set<string>([
 ])
 
 export type MediaType = 'movie' | 'tv'
@@ -613,10 +607,18 @@ export function getAwsResolverBaseUrl(): string {
   return raw.replace(/\/+$/, '')
 }
 
-const DEFAULT_WEB_SERVERS = [
+export const DEFAULT_WEB_SERVERS = [
+  { id: 'hdplay4u', name: 'HDPlay4u', tags: ['HLS', 'Multi-Audio'], provider: 'aws' as const },
+  { id: 'cinejoy_light', name: 'Cinejoy Light', tags: ['HLS', '4K', 'Captions'], provider: 'aws' as const },
+  { id: 'cinejoy_nebula', name: 'Cinejoy Nebula', tags: ['HLS', 'Fast'], provider: 'aws' as const },
+  { id: 'cinejoy_solara', name: 'Cinejoy Solara', tags: ['HLS', 'Multi'], provider: 'aws' as const },
+  { id: 'cinejoy_polaris', name: 'Cinejoy Polaris', tags: ['HLS', 'Captions'], provider: 'aws' as const },
   { id: 'vidrock', name: 'VidRock', tags: ['HLS', 'Fast'], provider: 'lovable' as const },
   { id: 'fmftp', name: 'FM FTP', tags: ['Direct', 'MP4/MKV'], provider: 'lovable' as const },
-  { id: 'hdplay4u', name: 'HDPlay4u', tags: ['HLS', 'Multi-Audio'], provider: 'aws' as const },
+  { id: 'movy', name: 'Movy', tags: ['HLS', 'English', 'Hindi'], provider: 'aws' as const },
+  { id: 'rivestream', name: 'RiveStream', tags: ['HLS', 'Multi-Mirror', 'Hindi'], provider: 'aws' as const },
+  { id: 'cno', name: 'CNO', tags: ['HLS', '4K'], provider: 'aws' as const },
+  { id: 'hicine', name: 'Hicine', tags: ['Direct', '4K', 'Hindi'], provider: 'aws' as const },
 ]
 
 export async function scanWebMovieServers(p: {
@@ -788,23 +790,37 @@ export async function scanWebMovieServers(p: {
         const data = await res.json()
         if (!data?.ok || !Array.isArray(data.streams) || data.streams.length === 0) return
 
-        const streams: MovieStream[] = data.streams.map((st: any) => ({
-          quality: st.quality || 'Auto',
-          format: st.format || 'hls',
-          url: st.url,
-          streamUrl: st.proxyUrl || st.url,
-          proxyStreamUrl: st.proxyUrl || st.url,
-          rawStreamUrl: st.url,
-          downloadUrl: st.proxyUrl || st.url,
-        }))
-        const subtitles = (data.subtitles || []).map((sub: any, idx: number) => ({
-          id: `websub_${srv.id}_${idx}`,
-          label: sub.label || sub.language || 'Subtitle',
-          language: sub.language || 'en',
-          lang: sub.language || 'en',
-          url: sub.proxyUrl || sub.url,
-          source: sub.source || srv.name,
-        }))
+        const streams: MovieStream[] = data.streams.map((st: any) => {
+          const ref = st.headers?.Referer || st.headers?.referer || ''
+          const org = st.headers?.Origin || st.headers?.origin || ''
+          const autoProxy = !st.proxyUrl && ref
+            ? `${base}/api/public/proxy?url=${encodeURIComponent(st.url)}&referer=${encodeURIComponent(ref)}${org ? `&origin=${encodeURIComponent(org)}` : ''}`
+            : (st.proxyUrl || st.url)
+          return {
+            quality: st.quality || 'Auto',
+            format: st.format || 'hls',
+            url: st.url,
+            streamUrl: autoProxy,
+            proxyStreamUrl: autoProxy,
+            rawStreamUrl: st.url,
+            downloadUrl: autoProxy,
+          }
+        })
+        const subtitles = (data.subtitles || []).map((sub: any, idx: number) => {
+          const sRef = sub.headers?.Referer || sub.headers?.referer || ''
+          const sOrg = sub.headers?.Origin || sub.headers?.origin || ''
+          const subProxy = !sub.proxyUrl && sRef
+            ? `${base}/api/public/proxy?url=${encodeURIComponent(sub.url)}&referer=${encodeURIComponent(sRef)}${sOrg ? `&origin=${encodeURIComponent(sOrg)}` : ''}`
+            : (sub.proxyUrl || sub.url)
+          return {
+            id: `websub_${srv.id}_${idx}`,
+            label: sub.label || sub.language || 'Subtitle',
+            language: sub.language || sub.lang || 'en',
+            lang: sub.lang || sub.language || 'en',
+            url: subProxy,
+            source: sub.source || srv.name,
+          }
+        })
 
         const entry: WebScannedServer = {
           id: `web:${srv.id}`,

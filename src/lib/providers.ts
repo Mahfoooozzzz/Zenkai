@@ -18,22 +18,6 @@ interface ProviderDef {
 }
 
 const PROVIDER_DEFS: ProviderDef[] = [
-  // ── MovieBox (Direct stream player with multi-audio dubs) ──
-  {
-    id: 'moviebox', label: 'MovieBox (Direct HLS)',
-    searchType: 'tmdb', contentTypes: ['movie', 'tv'], priority: 0,
-    tags: ['Direct', 'Multi audio', '4K'],
-    movieUrl: (id) => `/api/movies/stream?id=${id}&type=movie`,
-    tvUrl:    (id, s, e) => `/api/movies/stream?id=${id}&type=tv&s=${s}&e=${e}`,
-  },
-  // ── Regional HLS Server (Direct stream player auto-selecting Indian & Regional dubs) ──
-  {
-    id: 'moviebox-regional', label: 'Regional HLS (Direct)',
-    searchType: 'tmdb', contentTypes: ['movie', 'tv'], priority: 1,
-    tags: ['Direct', 'Regional', 'Multi audio', '4K'],
-    movieUrl: (id) => `/api/movies/stream?id=${id}&type=movie&regional=true`,
-    tvUrl:    (id, s, e) => `/api/movies/stream?id=${id}&type=tv&s=${s}&e=${e}&regional=true`,
-  },
   // ── Helper APK Native IMDb & Multi-Audio Direct Servers ──
   {
     id: 'hdhub4u', label: 'HDHub4u',
